@@ -350,6 +350,21 @@ object Market {
     //  下载 / 安装
     // ------------------------------------------------------------------
 
+    /**
+     * 把清单里的下载地址解析成真正的 URL。
+     *
+     * 后台「上传」按钮回填的是仓库内相对路径（如 market/apk/foo.apk），
+     * 这里统一拼成仓库 raw 地址；已经是完整链接的原样返回。
+     */
+    private fun resolveDownloadUrl(raw: String): String {
+        val u = raw.trim()
+        return when {
+            u.startsWith("http://") || u.startsWith("https://") -> u
+            u.startsWith("/") -> RAW_BASE + u.drop(1)
+            else -> RAW_BASE + u
+        }
+    }
+
     fun download(
         c: Context,
         item: MarketItem,
@@ -370,13 +385,31 @@ object Market {
             val f = File(dir, "$safeId.apk")
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL(item.url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8000
+                // ★ 2026-11-28 修复（用户反馈「后台上传 APK 之后没用」）：
+                //   后台「上传」按钮回填的是仓库内相对路径（market/apk/xxx.apk），
+                //   原来这里直接 URL(item.url) —— 相对路径不是合法 URL，下载必失败。
+                //   现在相对路径自动拼成 raw 地址；直连失败再套镜像。
+                val fullUrl = resolveDownloadUrl(item.url)
+                conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
                     readTimeout = 20000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", UA)
                 }
-                val code = conn.responseCode
+                var code = conn.responseCode
+                // 直连不通就换镜像再试一次（GitHub 在国内容易超时）
+                if (code !in 200..299 && fullUrl.startsWith("https://raw.githubusercontent.com")) {
+                    runCatching { conn.disconnect() }
+                    val mirrored = MIRRORS[0] + fullUrl
+                    android.util.Log.w("MIMUPro/Market", "直连失败 $code，改走镜像")
+                    conn = (URL(mirrored).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5000
+                        readTimeout = 20000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", UA)
+                    }
+                    code = conn.responseCode
+                }
                 if (code !in 200..299) {
                     main.post { onDone(null, "HTTP $code") }
                     return@execute
