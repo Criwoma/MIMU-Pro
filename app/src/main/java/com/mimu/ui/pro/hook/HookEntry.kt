@@ -60,6 +60,8 @@ class HookEntry : IYukiHookXposedInit {
             safe("LaunchAnim") { LaunchAnimHook.installAll() }
             safe("Settings") { SettingsHook.installAll() }
             safe("SettingsHome") { SettingsHomeHook.installAll() }
+            // ★ 2026-11-28 新增：系统设置里的悬浮搜索（用户要求，独立 try/catch 避免拖垮其他 hook）
+            safe("SettingsSearch") { SettingsSearchHook.installAll() }
             safe("PhoneFix") { PhoneFixHook.installAll() }
             safe("Island") { IslandHook.installAll() }
             // 充电动画补功率：只对 com.android.systemui.CharingVideoActivity 生效
