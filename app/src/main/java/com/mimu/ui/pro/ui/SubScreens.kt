@@ -1867,6 +1867,14 @@ fun MarketScreen(a: MainActivity) {
         }
     }
 
+    // ★ 2026-11-28 修复（用户反馈「后台传了 APK 市场里看不到」）：
+    //   原来进页面只读「缓存 → 内置清单」，必须手动点刷新才会去拉 GitHub。
+    //   结果就是后台改了清单，用户打开市场还是那几条内置的，以为没接入。
+    //   现在进页面自动拉一次；拉不到也没关系，仍显示缓存/内置，不会白屏。
+    LaunchedEffect(Unit) {
+        if (!busy) refresh()
+    }
+
     fun browser(item: MarketItem) {
         try {
             a.startActivity(
