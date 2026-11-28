@@ -1,6 +1,6 @@
 {
   "name": "MIMU 市场",
-  "note": "由后台管理生成",
+  "note": "由控制台维护",
   "items": [
     {
       "id": "mimu-pro",
@@ -72,8 +72,8 @@
       "summary": "",
       "version": "1.0",
       "category": "工具",
-      "type": "link",
-      "url": ""
+      "type": "apk",
+      "url": "https://raw.githubusercontent.com/Criwoma/MIMU-Pro/main/market/apk/MIMU-Pro-Beta1 (1).apk"
     }
   ]
 }
