@@ -633,8 +633,49 @@ private fun readStatusSnap(a: MainActivity): String {
     // ★ 不再读 /sys/class/thermal：
     //   thermal 节点对普通应用是 SELinux 拒绝的（avc denied），每 2 秒刷一条审计日志，
     //   温度还永远是空 —— 既不准又白白拖 logd。只保留能真正读到的实时量。
-    return "${PerfEngine.MODE_NAME[PerfEngine.readMode(a)]} · " +
-            "${PerfEngine.currentFreqGhz()}GHz · ${PerfEngine.onlineCores()} 核在线"
+    //
+    // ★ 2026-11-28 补电池：用户反馈「电池信息读不到」。
+    //   电量 / 充电状态 / 电压走 BatteryManager + ACTION_BATTERY_CHANGED（sticky），
+    //   普通应用就能读，不需要 root，也不会有 SELinux 拒绝。
+    val perf = PerfEngine.MODE_NAME[PerfEngine.readMode(a)] + " · " +
+            PerfEngine.currentFreqGhz() + "GHz · " + PerfEngine.onlineCores() + " 核在线"
+
+    val bat = readBattery(a)
+    return if (bat.isBlank()) perf else perf + "\n" + bat
+}
+
+/** 电量 / 充电状态 / 电压 / 温度。读不到的部分自动省略，不会显示占位符。 */
+private fun readBattery(a: MainActivity): String {
+    return try {
+        val bm = a.getSystemService(android.content.Context.BATTERY_SERVICE)
+                as? android.os.BatteryManager ?: return ""
+        val pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        if (pct < 0) return ""
+
+        // sticky 广播：拿充电状态与电压（getIntProperty 拿不到这两项）
+        val it = a.registerReceiver(
+            null,
+            android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+        )
+        val status = it?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val mv = it?.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+
+        val charging = when (status) {
+            android.os.BatteryManager.BATTERY_STATUS_CHARGING -> "充电中"
+            android.os.BatteryManager.BATTERY_STATUS_FULL -> "已充满"
+            android.os.BatteryManager.BATTERY_STATUS_DISCHARGING -> "使用中"
+            else -> ""
+        }
+
+        val sb = StringBuilder()
+        sb.append(pct).append('%')
+        if (charging.isNotBlank()) sb.append(" · ").append(charging)
+        if (mv > 0) sb.append(" · ").append(String.format("%.2f", mv / 1000f)).append("V")
+        sb.toString()
+    } catch (t: Throwable) {
+        android.util.Log.w("MIMUPro/Status", "battery fail: ${t.message}")
+        ""
+    }
 }
 
 /** 卡片右下角的「心跳时间」，用来证明数据是活的（每 2 秒跳一次）。 */
@@ -736,7 +777,7 @@ private fun StatusCard(a: MainActivity) {
             BasicText(
                 text = snap,
                 style = TextStyle(
-                    fontSize = 12.sp,
+                    fontSize = 13.5.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             )
@@ -747,14 +788,14 @@ private fun StatusCard(a: MainActivity) {
                         text = charge,
                         modifier = Modifier.weight(1f),
                         style = TextStyle(
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     )
                     BasicText(
                         text = stamp,
                         style = TextStyle(
-                            fontSize = 10.sp,
+                            fontSize = 11.5.sp,
                             color = MiuixTheme.colorScheme.primary
                         )
                     )
@@ -764,7 +805,7 @@ private fun StatusCard(a: MainActivity) {
                 BasicText(
                     text = "更新 $stamp",
                     style = TextStyle(
-                        fontSize = 10.sp,
+                        fontSize = 11.5.sp,
                         color = MiuixTheme.colorScheme.primary
                     )
                 )

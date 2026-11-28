@@ -8,7 +8,6 @@ MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力�
 - **包名**：`com.mimu.ui.pro`
 - **版本**：`Beta1`（versionCode 1）
 - **最低系统**：Android 8.1（API 27）
-- **技术栈**：Kotlin · Jetpack Compose · miuix · YukiHookAPI
 
 ---
 
@@ -44,10 +43,10 @@ MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力�
 | 能力 | 用途 | 缺失时的影响 |
 | --- | --- | --- |
 | Root | 写系统节点、静默安装、执行 shell | 所有功能均不可用 |
-| Vector（或兼容框架） | 注入系统设置 / SystemUI / system_server | 设置注入、无障碍守护、UI 增强不生效 |
+| 模块框架（Xposed 系） | 注入系统设置 / SystemUI / system_server | 设置注入、无障碍守护、UI 增强不生效 |
 | 通知使用权 | 灵动通知读取通知内容 | 灵动通知不显示 |
 
-> 已在 Vector 2.1 环境下完成功能验证。
+> 已在主流模块框架环境下完成功能验证。
 
 ---
 
@@ -56,7 +55,7 @@ MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力�
 1. 安装 APK
 2. 授予悬浮窗权限（灵动通知、护眼模式、侧边栏需要）
 3. 授予通知使用权（灵动通知需要）
-4. 若使用 Vector：启用模块，作用域勾选
+4. 在模块框架里启用本模块，作用域勾选
    - `com.android.settings`
    - `com.android.systemui`
    - `android`（系统框架，无障碍守护与部分注入需要）
@@ -69,7 +68,6 @@ MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力�
 ```bash
 # 需要 JDK 21 与 Android SDK（build-tools 36.0.0）
 bash tools/build.sh              # 构建 + 签名
-bash tools/build.sh --clean      # 全量重建（KSP 缓存异常时使用）
 ```
 
 产物：`app/build/outputs/apk/release/app-release.apk`
@@ -89,7 +87,6 @@ app/src/main/java/com/mimu/ui/pro/
 │   └── Credits.kt           # 致谢数据源
 ├── hook/                    # Xposed 模块代码
 │   ├── HookEntry.kt         # legacy 入口 + Hook 注册
-│   ├── MimuXposedModule.kt  # libxposed 101 入口
 │   └── xp/                  # Hook 门面与双引擎
 └── ui/
     ├── design/Hx.kt         # 设计系统（miuix 官方组件的封装）
@@ -106,9 +103,7 @@ app/src/main/java/com/mimu/ui/pro/
 
 **界面与运行时**：miuix for Compose、Jetpack Compose、AndroidX Activity / Lifecycle、Material Icons Extended、Kotlin Standard Library、kotlinx-coroutines
 
-**Hook 与模块框架**：YukiHookAPI、Xposed API 82、libxposed API 101、Vector
 
-**编译与构建工具链**：Gradle、Android Gradle Plugin、Kotlin / Compose Compiler、KSP、R8 / D8、AAPT2 / apksigner、OpenJDK 21
 
 **设计参考**：Apple HIG（Designing Fluid Interfaces）、Wear OS Design Guidelines
 

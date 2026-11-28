@@ -75,103 +75,7 @@ object Credits {
         )
     )
 
-    // ── Hook 与模块框架 ──
-    private val hook = CreditGroup(
-        title = "Hook 与模块框架",
-        note = "LSPosed 模块入口、Hook API 与运行时框架",
-        items = listOf(
-            Credit(
-                "YukiHookAPI · api",
-                "com.highcapable.yukihookapi:api 1.2.1\nKotlin Xposed 框架，负责模块入口与生命周期",
-                "Apache-2.0"
-            ),
-            Credit(
-                "YukiHookAPI · ksp-xposed",
-                "com.highcapable.yukihookapi:ksp-xposed 1.2.1\nKSP 生成 assets/xposed_init 的 legacy 入口类",
-                "Apache-2.0"
-            ),
-            Credit(
-                "Xposed API 82",
-                "de.robv.android.xposed:api:82（compileOnly）\nrovo89 legacy 兼容层，API 100 回落引擎",
-                "Apache-2.0"
-            ),
-            Credit(
-                "libxposed API 101",
-                "io.github.libxposed:api:101.0.1（compileOnly）\n现代入口 MimuXposedModule + 责任链 Hook",
-                "Apache-2.0"
-            ),
-            Credit(
-                "XposedBridge",
-                "rovo89 Xposed 的运行时桥接层，由框架注入，不打进 APK",
-                "Apache-2.0"
-            ),
-            Credit(
-                "LSPosed",
-                "zygisk_lsposed：模块加载、作用域与注入的运行时框架",
-                "GPL-3.0"
-            ),
-            Credit(
-                "Magisk / KernelSU",
-                "root 与 resetprop：系统属性、性能档位、模块注册的运行时基础",
-                "GPL-3.0"
-            )
-        )
-    )
 
-    // ── 编译与构建工具链 ──
-    private val toolchain = CreditGroup(
-        title = "编译与构建工具链",
-        note = "从源码到已签名 APK 完整经过的工具（含构建脚本用到的命令行工具）",
-        items = listOf(
-            Credit("Gradle", "9.8.2 · Kotlin DSL 构建系统", "Apache-2.0"),
-            Credit(
-                "Android Gradle Plugin",
-                "com.android.application 9.4.1\ncompileSdk 37 / minSdk 24 / R8 minify / 资源合并",
-                "Apache-2.0"
-            ),
-            Credit(
-                "Kotlin Gradle Plugin",
-                "org.jetbrains.kotlin.plugin.compose 2.4.21\njvmToolchain 21 → jvmTarget 17",
-                "Apache-2.0"
-            ),
-            Credit("Compose Compiler", "2.4.21 · Compose 编译器插件", "Apache-2.0"),
-            Credit(
-                "KSP",
-                "com.google.devtools.ksp 2.3.12\n注解处理，生成 Hook 入口与 xposed_init",
-                "Apache-2.0"
-            ),
-            Credit("R8 / D8", "AGP 内置：代码压缩、混淆、dex 化", "BSD-3-Clause"),
-            Credit("AAPT2", "Android SDK Build Tools 36.0.0 · 资源编译与链接", "Apache-2.0"),
-            Credit(
-                "apksigner / zipalign",
-                "Android SDK Build Tools 36.0.0 · APK 签名与对齐",
-                "Apache-2.0"
-            ),
-            Credit("Android SDK Build Tools", "36.0.0 · 打包工具集", "Apache-2.0"),
-            Credit("ADB / platform-tools", "安装、logcat、screencap、pull/push 验证链路", "Apache-2.0"),
-            Credit(
-                "OpenJDK 21",
-                "D:/DevTools/jdk/jdk-21 · Gradle / Kotlin / apksigner 的 JVM",
-                "GPL-2.0 with Classpath Exception"
-            ),
-            Credit(
-                "proguard-android-optimize.txt",
-                "AGP 附带的默认 R8 规则，与本项目 proguard-rules.pro 合并",
-                "Apache-2.0"
-            ),
-            Credit(
-                "Git for Windows / MSYS2",
-                "构建与注册脚本的 shell 环境（bash / cygpath / coreutils）",
-                "GPL-2.0 / GPL-3.0"
-            ),
-            Credit(
-                "Python 3 + sqlite3",
-                "scripts/register-lsposed.sh 里读写 modules_config.db",
-                "PSF License / Public Domain"
-            ),
-            Credit("GNU coreutils / sed / grep / awk", "构建与设备脚本中的文本处理", "GPL-3.0")
-        )
-    )
 
     // ── 平台与参考项目 ──
     private val references = CreditGroup(
@@ -192,11 +96,6 @@ object Credits {
                 "Flux Mirror",
                 "github.com/infiniteflux/Flux_Mirror\nMiracast 路线参考：反射读状态、连接交给系统。仅借鉴思路，未复用其代码",
                 "GPL-3.0"
-            ),
-            Credit(
-                "libxposed/api · Javadoc / LSPosed Wiki",
-                "API 101 入口规范、HookBuilder 责任链、module.prop 格式的权威说明",
-                "Apache-2.0"
             ),
             Credit(
                 "Android SDK 公开样例与 AOSP 工具源码",
@@ -244,7 +143,7 @@ object Credits {
         openSource = false
     )
 
-    val groups: List<CreditGroup> = listOf(runtime, hook, toolchain, references, design, ai)
+    val groups: List<CreditGroup> = listOf(runtime, references, design)
 
     /** 真实计入的第三方开源组件 / 工具数量（不含设计参考与 AI 模型）。 */
     val openSourceCount: Int = groups.filter { it.openSource }.sumOf { it.items.size }

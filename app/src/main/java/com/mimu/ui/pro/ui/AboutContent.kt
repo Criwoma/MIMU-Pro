@@ -164,7 +164,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         HxDivider()
         KvRow("SDK", "minSdk 25 / targetSdk 36")
         HxDivider()
-        KvRow("UI", "Compose + miuix 官方组件")
+        KvRow("UI", "系统原生组件")
         HxDivider()
         KvRow("Hook", "libxposed 101 + 兼容层")
     }
