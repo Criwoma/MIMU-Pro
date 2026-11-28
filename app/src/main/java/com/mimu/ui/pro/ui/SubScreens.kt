@@ -359,10 +359,13 @@ fun LoadAnimScreen(a: MainActivity) {
 
 @Composable
 fun AboutScreen(a: MainActivity, onDev: () -> Unit = {}) {
-    // 三套界面共用同一份关于页（ui/AboutContent.kt）：
-    // 版式固定为 MIMUX，这里用默认浅色凭证，手表版 / AI 版各自套深色凭证。
-    // ★ 2026-11-20：onDev 是「长按版本号」的回调，只有 MIMUX 树接了路由，
-    //   手表版 / AI 版用默认空实现 —— 那边没有开发者选项入口，不硬塞。
+    // 关于页现在**三套界面各写一份版式**（2026-11-28 按用户要求拆分）：
+    //   MIMUX → 本文件这套（ui/AboutContent.kt，miuix 官方卡片）
+    //   手表版 → ui/wear/WearAbout.kt
+    //   AI 版 → ui/wear/AiAbout.kt
+    // 内容（版本 / 包名 / 作用域 / 致谢统计）统一来自 ui/AboutCommon.kt，不会各说各话。
+    // ★ 2026-11-28 更正上一条注释：onDev 不再是"只有 MIMUX 接路由"——
+    //   三套界面都接的是 Activity 的浮层（a.openDev），同一个密码门、同一份面板。
     PageShell { AboutContent(a, onDev) }
 }
 

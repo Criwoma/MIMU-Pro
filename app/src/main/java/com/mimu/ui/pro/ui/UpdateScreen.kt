@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +106,11 @@ fun UpdateScreen(a: MainActivity) {
     }
 
     PageShell {
+        // ★ 2026-11-28 用户要求：**进页面就自动检测**，
+        //   检测到新版本直接浮出窗口（更新日志 + 下载按钮），不用先点一下"检查更新"。
+        //   只跑一次（LaunchedEffect(Unit)），返回再进来不会反复打接口。
+        LaunchedEffect(Unit) { check() }
+
         InfoCard(
             "当前版本 " + BuildConfig.VERSION_NAME + "（" + BuildConfig.VERSION_CODE + "）。\n" +
                     "检查是否有新的发行版；有新版本可以直接在这里下载安装。"
@@ -173,6 +179,39 @@ fun UpdateScreen(a: MainActivity) {
                         else "这个发行版没有 APK 附件",
                         style = TextStyle(fontSize = 11.5.sp, color = c.secondary)
                     )
+                    // ★ 2026-11-28 用户要求：**应用内能看更新日志**。
+                    //   以前只有检查完那一下的弹窗里能看到，关掉就没了；
+                    //   现在页面里常驻一张「更新日志」卡 —— 想回头看随时能翻，
+                    //   不用再点一次检查、也不用跳浏览器去 GitHub。
+                    Spacer(Modifier.height(12.dp))
+                    BasicText(
+                        text = "更新日志",
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.onSurface
+                        )
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    BasicText(
+                        text = rel.notes.trim().ifBlank { "这个发行版没有填写说明。" },
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            lineHeight = 17.sp,
+                            color = c.onSurfaceVariantSummary
+                        )
+                    )
+                }
+            }
+
+            // 页面上也给一个下载入口：弹窗关掉之后照样能直接下（应用内下载）
+            if (newer && rel.apkUrl.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { startDownload(rel) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    BasicText(if (downloading) "下载中 " + progress + "%" else "下载并安装")
                 }
             }
         }
@@ -201,7 +240,10 @@ fun UpdateScreen(a: MainActivity) {
                 if (rel != null && rel.notes.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        text = rel.notes.take(400),
+                        // ★ 2026-11-28 用户要求「能在应用内看到更新日志」：
+                        //   弹窗里不再截断到 400 字 —— 发行说明本来就该完整看到，
+                        //   截断反而会让人以为"后面还有但没写"。
+                        text = rel.notes.trim(),
                         style = TextStyle(
                             fontSize = 11.5.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

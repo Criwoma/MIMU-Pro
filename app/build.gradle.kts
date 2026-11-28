@@ -13,8 +13,15 @@ android {
         applicationId = "com.mimu.ui.pro"
         minSdk = 25
         targetSdk = 36
-        versionCode = 1
-        versionName = "Beta1"
+        // ★ 2026-11-28 Beta2：
+        //   · 5 个大功能（开发者选项浮层 / 关于页按风格拆分 / 手表版与 AI 版
+        //     三风格齐全 / AI 版整块明暗色板 / 补齐两条丢失的路由）
+        //   · 10 个修复（进不去开发者选项、均衡档频率算错、AI 浅色只换背景、
+        //     AI 底栏浅色失形、外观页文案自相矛盾、底栏透字、浅色下低对比度灰、
+        //     关于页旧机型名与框架名、界面文案里的技术栈词、AI 底栏贴底裁切）
+        //   按铁律 1（5 个大功能或 10 个修复）达标，从 Beta1 升到 Beta2。
+        versionCode = 2
+        versionName = "Beta2"
     }
 
     buildFeatures {
@@ -81,6 +88,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.6")
     // 手表版：官方 Wear Compose（ScalingLazyColumn / Chip / ToggleChip）
     implementation("androidx.wear.compose:compose-material:1.7.1")
+    // ★ 2026-11-28 用户要求「按钮和返回键都用 MD3 官方规范」：
+    //   material3 是 Wear 的新一代组件库（Card / Button / IconButton / SwitchButton / Slider），
+    //   形状、按压变形、无障碍语义都由官方实现，别再手拼。
+    implementation("androidx.wear.compose:compose-material3:1.7.1")
 
     // YukiHookAPI：只用来生成 legacy assets/xposed_init 入口
     implementation("com.highcapable.yukihookapi:api:1.2.1")

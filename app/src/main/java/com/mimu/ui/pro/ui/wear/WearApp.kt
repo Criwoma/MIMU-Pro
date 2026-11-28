@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.InlineSlider
 import androidx.wear.compose.material.MaterialTheme
@@ -117,6 +117,15 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
     var route by remember { mutableStateOf(initialRoute) }
     val back: () -> Unit = { route = "" }
     val reduced = StylePref.reducedMotion(a)
+
+    // ★ 2026-11-28：共享浮层（开发者选项）发来的跳转请求 ——
+    //   浮层在三棵树外面，只能"发请求"，这里收到后落到自己的 route 上。
+    //   以前手表版的开发者选项压根进不去，所以也不需要这条通道。
+    val navReq = a.navRequest.value
+    LaunchedEffect(navReq) {
+        val req = navReq ?: return@LaunchedEffect
+        if (req.route.isNotEmpty()) route = req.route
+    }
 
     // ★ 2026-11-20：Wear MD3 支持深/浅切换。
     //   dark 由「偏好 + 系统 uiMode」共同决定（见 WatchThemePref），
@@ -239,8 +248,16 @@ internal fun WearPage(
     val state = rememberScalingLazyListState()
     ScalingLazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 30.dp),
+        // ★ 2026-11-28：整列上提 62dp。
+        //   ScalingLazyColumn 把第一项停在屏幕正中是官方行为（旋转表冠的锚点），
+        //   但在这块 368×448 的屏上，"正中"离顶栏有 150px 空白，看着像页面没排完。
+        //   autoCentering.itemOffset 只影响**滚动时**的自动居中，初始布局不吃它
+        //   （试过，画面一动不动），所以直接用 offset 把视口整体上移：
+        //   顶部空白从 150px 收到 ~60px，底部还能多露一行。
+        modifier = Modifier.fillMaxSize().offset(y = (-62).dp),
+        // ★ 2026-11-28：删掉底部这段 30dp 留白 —— 现在没有贴边底栏了（底栏在
+        //   分类页上不存在），这段留白只会让"最后一屏"少显示一行。
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (!subtitle.isNullOrBlank()) {
@@ -248,7 +265,7 @@ internal fun WearPage(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.caption3,
-                    color = Color(0x889AA0AA),
+                    color = WearSubText,
                     modifier = Modifier.padding(start = 10.dp, bottom = 2.dp)
                 )
             }
@@ -274,27 +291,15 @@ internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
             .height(46.dp)
     ) {
         if (onBack != null) {
-            val src = remember { MutableInteractionSource() }
-            val pressed by src.collectIsPressedAsState()
-            val sc by animateFloatAsState(if (pressed) 0.9f else 1f, UiMotion.still(), label = "back")
-            Box(
-                Modifier
+            // ★ 2026-11-28 重做：原来是一个 Box + 一个"‹"字符 + 手写的按压缩放。
+            //   现在换成 MD3 官方 IconButton + 官方箭头图标（见 WearM3.kt）：
+            //   48dp 热区、按压表面变形、无障碍语义全归官方管，不会再"看着能点、其实只有 30dp"。
+            WM3BackButton(
+                onBack = onBack,
+                modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 10.dp)
-                    .size(30.dp)
-                    .graphicsLayer { scaleX = sc; scaleY = sc }
-                    .clip(CircleShape)
-                    // 返回按钮的底：深色下是"白 13%"的磨砂圆，浅色下必须换成"黑 8%"，
-                    // 否则白底上画白圆等于没有
-                    .background(
-                        if (LocalWatchDark.current) Color(0x22FFFFFF) else Color(0x14000000)
-                    )
-                    .clickable(interactionSource = src, indication = null, onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                // 箭头颜色跟随明暗：写死白色在浅底上就消失了
-                Text("‹", fontSize = 20.sp, color = WearTitle)
-            }
+                    .padding(start = 8.dp)
+            )
         }
         Crossfade(
             targetState = title,
@@ -397,59 +402,30 @@ private val WearSubText: Color
 private val WearAccent: Color
     @Composable get() = if (LocalWatchDark.current) Color(0xFF64A8FF) else Color(0xFF0A84FF)
 
-/** 可点的 Chip：自带按压缩放，点下去有回应。 */
+/**
+ * 可点的一行 —— 2026-11-28 改为 **MD3 官方 Card(onClick)**。
+ *
+ * 以前这里是 Row + clip(22dp) + background + clickable + graphicsLayer 缩放，
+ * 按压表现是自己写的；现在换成官方组件，形状/变形/涟漪/无障碍语义都归官方管。
+ * 函数签名保持不变，全站 20 多处调用点一行不用改。
+ */
 @Composable
 internal fun WNav(
-    index: Int,
+    @Suppress("UNUSED_PARAMETER") index: Int,
     title: String,
     summary: String? = null,
     icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    // 按下 110ms 快速下沉（手指要有即时回应），抬起用弹簧回弹（不排队）
-    val pressSpec = if (pressed) UiMotion.out<Float>(110) else UiMotion.still<Float>()
-    val scale by animateFloatAsState(
-        if (pressed) 0.96f else 1f, pressSpec, label = "navPress"
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (pressed) WearCardPressed else WearCard)
-            .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            WearIcon(icon)
-            Spacer(Modifier.width(9.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.body1,
-                color = WearTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!summary.isNullOrBlank()) {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.caption3,
-                    color = WearSubText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Text("›", fontSize = 17.sp, color = WearSubText)
-    }
+    WM3Row(title = title, summary = summary, icon = icon, onClick = onClick)
 }
 
-/** 开关项。 */
+/**
+ * 开关项 —— 2026-11-28 改为 **MD3 官方 Card + SwitchButton**。
+ *
+ * 以前是 Row + M2 的 Switch；现在开关本体是官方 SwitchButton（带握柄形变动画），
+ * 整行不再可点（MD3 规范里开关是独立可聚焦控件，整行可点会让读屏读两遍）。
+ */
 @Composable
 internal fun WToggle(
     title: String,
@@ -458,54 +434,13 @@ internal fun WToggle(
     checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(WearCard)
-            .clickable { onChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            WearIcon(icon)
-            Spacer(Modifier.width(9.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.body1,
-                color = WearTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!summary.isNullOrBlank()) {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.caption3,
-                    color = WearSubText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        // ★ Wear 的 Switch 默认配色是从 MaterialTheme.primary 推的，
-        //   在我们的深色体系里会变成琥珀色（和蓝 accent 打架，看着像别的风格的控件）。
-        //   这里显式指定，和本套的蓝色 accent 保持一致。
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = WearAccent,
-                // 未选中态也要跟随明暗：深色下是"白 20% 的半透轨道"，
-                // 浅色下那样等于白底上画白轨道，开关会整块消失
-                uncheckedThumbColor = if (LocalWatchDark.current) Color(0xFF6E7686) else Color(0xFF9AA3AF),
-                uncheckedTrackColor = if (LocalWatchDark.current) Color(0x33FFFFFF) else Color(0x1F000000)
-            )
-        )
-    }
+    WM3Toggle(
+        title = title,
+        summary = summary,
+        icon = icon,
+        checked = checked,
+        onChange = onChange
+    )
 }
 
 /** 图标：白底 12% 的圆角块 + 主题色 glyph。 */
@@ -530,7 +465,11 @@ internal fun WearIcon(icon: ImageVector) {
     }
 }
 
-/** 参数滑杆项。必须挂在 ScalingLazyListScope 上，内部才能用 enter()。 */
+/**
+ * 参数滑杆项 —— 2026-11-28 改为 **MD3 官方 Slider**。
+ *
+ * 必须挂在 ScalingLazyListScope 上，内部才能用 enter() 做入场动画。
+ */
 internal fun ScalingLazyListScope.WSliderItem(
     index: Int,
     title: String,
@@ -540,22 +479,13 @@ internal fun ScalingLazyListScope.WSliderItem(
     onChange: (Int) -> Unit
 ) {
     enter(index) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            Text(
-                text = "$title　$value$unit",
-                style = MaterialTheme.typography.caption1,
-                color = WearSubText,
-                modifier = Modifier.padding(start = 8.dp, bottom = 1.dp)
-            )
-            InlineSlider(
-                value = value,
-                onValueChange = { v -> onChange(v.coerceIn(range)) },
-                valueProgression = range,
-                increaseIcon = { Text("+", style = MaterialTheme.typography.caption1) },
-                decreaseIcon = { Text("−", style = MaterialTheme.typography.caption1) },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        WM3SliderRow(
+            title = title,
+            value = value,
+            range = range,
+            unit = unit,
+            onChange = onChange
+        )
     }
 }
 
@@ -593,7 +523,7 @@ private fun WHome(a: MainActivity, go: (String) -> Unit) {
             Text(
                 text = "上限 ${PerfEngine.currentFreqGhz()} GHz · ${PerfEngine.onlineCores()} 核在线",
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp)
             )
         }
@@ -614,7 +544,7 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
                 Text(
                     "这个分类不存在：$key",
                     style = MaterialTheme.typography.caption2,
-                    color = Color(0x889AA0AA),
+                    color = WearSubText,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
             }
@@ -632,7 +562,7 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
             Text(
                 text = "${group.items.size} 项 · 左右滑动返回",
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x667D8593),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp)
             )
         }
@@ -648,28 +578,44 @@ private fun WAppearance(a: MainActivity, back: () -> Unit) {
     val p = a.prefs()
     val cur = a.uiStyleState.value
     var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
+    // ★ 2026-11-28：AI 版的浅色开关在这里也能调 —— 三套界面的「外观」页面对齐：
+    //   以前只有 MIMUX 的设置页有它，切到手表版/AI 版之后就再也找不到。
+    var aiLight by remember { mutableStateOf(AiTheme.light) }
 
     WearPage("外观", "当前：${cur.label}", back) {
-        enter(0) {
-            WToggle(
-                "官方 Wear 界面",
-                "弧形滚动 + Chip 列表",
-                Icons.Rounded.Settings,
-                cur == UiStyle.WATCH
-            ) { if (it) a.setUiStyle(UiStyle.WATCH) else a.setUiStyle(UiStyle.MIUIX) }
+        // ★ 三套界面**全部可选**（以前这里只有「官方 Wear 界面」和「MIMUX」两项，
+        //   AI 自绘版在手表版里根本切不到；想切过去只能先进 MIMUX 再切，很绕）。
+        //   用 3 个互斥开关而不是单选组：Wear 的 Switch 在这块屏上按下就有反馈，
+        //   单选圆点太小（368px 屏上触摸热区不够）。
+        UiStyle.values().forEachIndexed { i, style ->
+            enter(i) {
+                WToggle(
+                    title = style.label,
+                    summary = style.blurb,
+                    icon = styleIcon(style),
+                    checked = cur == style
+                ) { v ->
+                    // 已经是当前风格时再"关"它没有意义（总得有一套界面），
+                    // 所以取消勾选一律视为"保持不动"。
+                    if (v) a.setUiStyle(style)
+                }
+            }
         }
-        // ★ 2026-11-20：AI 自绘版从日常入口撤下（用户：和 MIMUX 太像），
-        //   只能从「开发者选项 → 实验」切。这里必须保留 MIMUX 这一项 ——
-        //   已经切到 AI 版的人要靠它切回来，否则会被锁在 AI 界面里出不去。
-        enter(1) {
-            WToggle(
-                "MIMUX（miuix）",
-                "原有界面，功能最全",
-                Icons.Rounded.Bolt,
-                cur == UiStyle.MIUIX
-            ) { if (it) a.setUiStyle(UiStyle.MIUIX) else a.setUiStyle(UiStyle.WATCH) }
+        if (cur == UiStyle.AI) {
+            enter(3) {
+                WToggle(
+                    "AI 版浅色",
+                    if (aiLight) "浅色底 + 深色字" else "深色底（默认）",
+                    Icons.Rounded.Visibility,
+                    aiLight
+                ) { v ->
+                    aiLight = v
+                    // 写属性 + 改 Compose 状态（AiTheme 负责两件事一起做）
+                    AiTheme.set(v)
+                }
+            }
         }
-        enter(3) {
+        enter(4) {
             WToggle(
                 "减少动态效果",
                 "只保留 180ms 交叉淡入",
@@ -683,13 +629,23 @@ private fun WAppearance(a: MainActivity, back: () -> Unit) {
         }
         item {
             Text(
-                text = "三套界面彼此独立，切换即时生效，不需要重启 Activity。",
+                // ★ 原来写「切换即时生效，不需要重启 Activity」——"Activity"是源码里的词。
+                text = "三套界面彼此独立，切换即时生效，不用重启。",
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                // ★ 这里原来是写死的 0x889AA0AA：深色下勉强能看，浅色主题里
+                //   等于在冷白底上画浅灰 —— 几乎看不见。改跟随主题的 WearSubText。
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
     }
+}
+
+/** 风格 → 图标（手表版的三个入口各用一枚不同的 glyph，扫一眼能分清）。 */
+private fun styleIcon(s: UiStyle): ImageVector = when (s) {
+    UiStyle.WATCH -> Icons.Rounded.Settings
+    UiStyle.AI -> Icons.Rounded.PlayArrow
+    UiStyle.MIUIX -> Icons.Rounded.Menu
 }
 
 // =====================================================================
@@ -851,7 +807,7 @@ private fun WA11y(a: MainActivity, back: () -> Unit) {
                     trace.take(700)
                 },
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -892,7 +848,7 @@ private fun WPerf(a: MainActivity, back: () -> Unit) {
             Text(
                 text = temp?.let { "SoC ${"%.1f".format(it)}°C · 直接写 sysfs" } ?: "直接写 sysfs",
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(start = 10.dp, bottom = 4.dp)
             )
         }
@@ -997,7 +953,7 @@ private fun WLoadAnim(a: MainActivity, back: () -> Unit) {
                 "最短 ${MotionSpec.LOADER_MIN_MS}ms（保证能看到一次填满），" +
                         "到上限无条件放行。",
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -1020,7 +976,7 @@ private fun WWeather(a: MainActivity, back: () -> Unit) {
                 Text(
                     "还没有缓存，点下面刷新（需要联网）。",
                     style = MaterialTheme.typography.caption2,
-                    color = Color(0x889AA0AA),
+                    color = WearSubText,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
             } else {
@@ -1060,18 +1016,12 @@ private fun WWeather(a: MainActivity, back: () -> Unit) {
 
 @Composable
 private fun WAbout(a: MainActivity, back: () -> Unit) {
-    // 关于页三套风格统一用 MIMUX 版式，只有配色不同：
-    // 手表版套 watchColorsOf(LocalWatchDark.current)（OLED 黑底 + systemBlue）。
-    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp)
-        ) {
-            AboutContent(a)
-        }
-    }
+    // ★ 2026-11-28：关于页**不再共用 MIMUX 版式**（用户要求"按不同的风格做不同的"）。
+    //   以前这里是把 MIMUX 那套卡片塞进 watchColors 里，圆角/行高/分组标题
+    //   全都不是手表版的语言，一眼出戏。
+    //   现在用 ui/wear/WearAbout.kt 的手表版原生版式；数据仍来自 ui/AboutCommon.kt。
+    //   长按版本条 → a.openDev()（三套界面同一个入口，同一个密码门）。
+    WAboutContent(a) { a.openDev() }
 }
 
 @Composable
@@ -1105,7 +1055,7 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
                     else -> "和命令行 tools/diag.sh 采的是同一批数据。"
                 },
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -1251,7 +1201,7 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
             Text(
                 "数据源在市场页配置：GitHub 官方 / 镜像加速 / 自定义地址三选一。",
                 style = MaterialTheme.typography.caption3,
-                color = Color(0x889AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }

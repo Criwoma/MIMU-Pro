@@ -70,13 +70,80 @@ import kotlin.math.roundToInt
 // ---------------------------------------------------------------------
 //  色板
 // ---------------------------------------------------------------------
+/**
+ * AiTheme —— AI 自绘版的明暗开关（整块色板跟着它走）。
+ *
+ * ★ 为什么需要它（2026-11-28）：
+ *   上一版"AI 版浅色"只换了**背景渐变**，卡片和文字仍然取自写死的深色色板 ——
+ *   切到浅色后就是"近白底 + 一块块深灰卡片"，正是用户在手表版浅色上骂过的
+ *   "浅底上一块黑胶布"（见 WatchTheme 里那次教训）。
+ *
+ * ★ 为什么放在这里而不是 core/：它只服务 AI 这一套界面的配色，
+ *   不是业务配置；离开这棵树它没有任何意义。
+ *
+ * ★ 为什么用 mutableStateOf：开关拨下去 → 写属性给被注入进程看 →
+ *   同时改这里的 state → 整棵 AI 树重组。只写属性不写 state 的话，
+ *   界面要等下一次别的原因重组才变色（"拨了没反应"）。
+ */
+object AiTheme {
+
+    private const val PROP = "persist.mimupro.ai_light"
+
+    private val state = mutableStateOf(readProp())
+
+    /** 当前是否浅色。读它会订阅重组。 */
+    val light: Boolean get() = state.value
+
+    /** 改开关：落属性（被注入进程/系统侧也能读到）+ 改 state（界面立刻变）。 */
+    fun set(v: Boolean) {
+        state.value = v
+        try {
+            com.mimu.ui.pro.core.Root.setProp(PROP, if (v) 1 else 0)
+        } catch (_: Throwable) {
+            // 没 root 时只影响本进程内的观感，不影响功能
+        }
+    }
+
+    private fun readProp(): Boolean = try {
+        val c = Class.forName("android.os.SystemProperties")
+        val m = c.getMethod("get", String::class.java, String::class.java)
+        (m.invoke(null, PROP, "0") as? String) == "1"
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+/**
+ * AI 自绘版色板。
+ *
+ * ★ 2026-11-28：**跟随明暗**。
+ *   跟渲染相关的 6 个颜色（bg / card / cardHi / text / sub / sep）改成
+ *   `@Composable get()`，读 [AiTheme.light] 现算；语义色（accent/green/red …）
+ *   两套明暗下都够用，保持常量。
+ *
+ *   这样改的原因与手表版 2026-11-20 那次一致：色板是一个整体，
+ *   只换背景不换卡片 = 半截主题。调用点一行没动，全部自动跟随。
+ */
 object WC {
-    val bg = Color(0xFF000000)
-    val card = Color(0xFF1C1C1E)
-    val cardHi = Color(0xFF2C2C2E)
-    val text = Color(0xFFFFFFFF)
-    val sub = Color(0xFF9A9AA0)
-    val sep = Color(0xFF2E2E33)
+    val bg: Color
+        @Composable get() = if (AiTheme.light) Color(0xFFF7F9FC) else Color(0xFF000000)
+
+    val card: Color
+        @Composable get() = if (AiTheme.light) Color(0xFFFFFFFF) else Color(0xFF1C1C1E)
+
+    val cardHi: Color
+        @Composable get() = if (AiTheme.light) Color(0xFFE9EDF4) else Color(0xFF2C2C2E)
+
+    val text: Color
+        @Composable get() = if (AiTheme.light) Color(0xFF111114) else Color(0xFFFFFFFF)
+
+    val sub: Color
+        @Composable get() = if (AiTheme.light) Color(0xFF6B7280) else Color(0xFF9A9AA0)
+
+    val sep: Color
+        @Composable get() = if (AiTheme.light) Color(0xFFE3E7EE) else Color(0xFF2E2E33)
+
+    // ── 语义色：两套明暗共用（浅色底上蓝色/绿色依然清楚，不必分叉）──
     val accent = Color(0xFF0A84FF)
     val green = Color(0xFF30D158)
     val orange = Color(0xFFFF9F0A)
@@ -87,13 +154,29 @@ object WC {
     val pink = Color(0xFFFF375F)
 }
 
-private val T_TITLE = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = WC.text)
-private val T_HEAD = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = WC.text)
-private val T_ROW = TextStyle(fontSize = 15.sp, color = WC.text)
-private val T_SUB = TextStyle(fontSize = 11.sp, color = WC.sub, lineHeight = 15.sp)
-private val T_SECTION = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = WC.sub)
-private val T_VALUE = TextStyle(fontSize = 13.sp, color = WC.sub)
-private val T_BIG = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Light, color = WC.text)
+// ★ 2026-11-28：这七个文字样式从「常量」改成**每次取值现算**。
+//   原因：WC 的颜色现在跟随明暗（@Composable get），常量会在类初始化时把
+//   当时那一套颜色永久固化下来 —— 切到浅色后文字还是白的，等于半截主题。
+private val T_TITLE: TextStyle
+    @Composable get() = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = WC.text)
+
+private val T_HEAD: TextStyle
+    @Composable get() = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = WC.text)
+
+private val T_ROW: TextStyle
+    @Composable get() = TextStyle(fontSize = 15.sp, color = WC.text)
+
+private val T_SUB: TextStyle
+    @Composable get() = TextStyle(fontSize = 11.sp, color = WC.sub, lineHeight = 15.sp)
+
+private val T_SECTION: TextStyle
+    @Composable get() = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = WC.sub)
+
+private val T_VALUE: TextStyle
+    @Composable get() = TextStyle(fontSize = 13.sp, color = WC.sub)
+
+private val T_BIG: TextStyle
+    @Composable get() = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Light, color = WC.text)
 
 // ---------------------------------------------------------------------
 //  页面骨架

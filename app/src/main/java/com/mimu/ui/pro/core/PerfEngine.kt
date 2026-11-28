@@ -77,11 +77,23 @@ object PerfEngine {
         return 1_600_000L
     }
 
-    /** 节能档 = 峰值 69%（1.6G→1.1G，1.4G→0.9G），取整到 100MHz。 */
-    private fun ecoFreq(max: Long): Long = (max * 69 / 100) / 100_000 * 100_000
+    /**
+     * 节能档 = 峰值 69%（1.6G→1.1G，1.4G→0.97→1.0G）。
+     *
+     * ★ 2026-11-28 修正：原来是**向下取整**到 100MHz ——
+     *   1.6GHz × 81%（均衡档）= 1296000，直接整除 100000 得 1200000，
+     *   界面就写成「上限 1.2 GHz」，而实际写进内核的也是 1.2G：
+     *   比设计的 1.3G 少了整整一档，性能和文案一起错。
+     *   现在改成**四舍五入**到最近的 100MHz（1296000 → 1.3G），
+     *   文案与写入值仍然同一个来源，不会再出现"说的和做的不一样"。
+     */
+    private fun ecoFreq(max: Long): Long = roundTo100Mhz(max * 69 / 100)
 
-    /** 均衡档 = 峰值 81%（1.6G→1.3G，1.4G→1.1G），取整到 100MHz。 */
-    private fun balFreq(max: Long): Long = (max * 81 / 100) / 100_000 * 100_000
+    /** 均衡档 = 峰值 81%（1.6G→1.3G，1.4G→1.1G）。 */
+    private fun balFreq(max: Long): Long = roundTo100Mhz(max * 81 / 100)
+
+    /** 取到最近的 100MHz 档位（本机可用档位是 768/900/1100/1300/1400/1500/1600）。 */
+    private fun roundTo100Mhz(f: Long): Long = (f + 50_000) / 100_000 * 100_000
 
     /** 频率 → "1.6 GHz" / "900 MHz" 这种人读的写法。 */
     private fun ghz(f: Long): String =

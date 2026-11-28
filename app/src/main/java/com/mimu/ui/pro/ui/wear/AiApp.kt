@@ -104,6 +104,13 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
     val reduced = StylePref.reducedMotion(a)
     val cur = groups[tab.coerceIn(0, groups.lastIndex)]
 
+    // ★ 2026-11-28：开发者选项浮层发来的跳转请求（它改不了这里的 route）。
+    val navReq = a.navRequest.value
+    LaunchedEffect(navReq) {
+        val req = navReq ?: return@LaunchedEffect
+        if (req.route.isNotEmpty()) route = req.route
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -150,6 +157,12 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     "mood" -> WMood(a, back)
                     "update" -> WUpdate(a, back)
                     // 补齐的六个（之前 AI 版直接落到 WTool 占位页）
+                    // ★ 2026-11-28：再补两个 —— 快充加速 / iOS 动效的页面其实早就写好了
+                    //   （见文件末尾那两个包装），只是 `when` 里忘了接，
+                    //   于是点进去落到 WTool 的"这个页面还没做"占位页 ——
+                    //   功能在、路不通，是比功能缺失更难发现的一种残缺。
+                    "chargeboost" -> AChargeBoost(a, back)
+                    "iosmotion" -> AIosMotion(a, back)
                     "webview" -> AWebView(a, back)
                     "spoof" -> ASpoof(a, back)
                     "console" -> AConsole(a, back)
@@ -182,17 +195,24 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
 private fun AiDock(tab: Int, onTab: (Int) -> Unit) {
     val groups = Catalog.groups
     val shape = RoundedCornerShape(20.dp)
+    // ★ 2026-11-28 两处修：
+    //   ① 底色原来是写死的 `Color.White.copy(alpha=0.06f)` + 白色描边 ——
+    //      浅色主题下等于"白底上画白框"，底栏直接消失。改成跟随明暗的 WC 色板。
+    //   ② 底栏原来是通栏贴到屏幕最底（y=448），圆角被屏幕弧边裁掉一截。
+    //      加 6dp 底部内缩，和 MIMUX 的胶囊底栏对齐。
+    val dockBg = if (AiTheme.light) Color(0xFFF1F4FA) else Color.White.copy(alpha = 0.06f)
+    val dockBorder = if (AiTheme.light) Color(0x14202838) else Color.White.copy(alpha = 0.10f)
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+                .background(dockBg)
+                .border(1.dp, dockBorder, shape)
                 .padding(horizontal = 4.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -294,20 +314,52 @@ private fun AiCatPage(
 @Composable
 private fun WAppearance(a: MainActivity, back: () -> Unit) {
     val p = a.prefs()
-    var watch by remember { mutableStateOf(a.uiStyleState.value == UiStyle.WATCH) }
+    val cur = a.uiStyleState.value
     var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
+    // ★ 2026-11-28：AI 版自己的深浅色开关搬到这里（以前只在 MIMUX 的设置页里，
+    //   切到 AI 版之后就找不到"怎么变浅"了）。三套界面的外观页现在一一对齐。
+    var aiLight by remember { mutableStateOf(AiTheme.light) }
 
     WPage(title = "外观", onBack = back) {
         WCard {
+            // ★ 三套界面全部可选（以前只有「手表适配版」一个开关，
+            //   关掉就默认跳 MIMUX —— 等于在 AI 版里既回不到 AI，也选不了别的）。
+            UiStyle.values().forEachIndexed { i, style ->
+                if (i > 0) WDivider()
+                WSwitchRow(
+                    title = style.label,
+                    icon = when (style) {
+                        UiStyle.WATCH -> Icons.Rounded.Settings
+                        UiStyle.AI -> Icons.Rounded.PlayArrow
+                        UiStyle.MIUIX -> Icons.Rounded.Menu
+                    },
+                    tint = when (style) {
+                        UiStyle.WATCH -> WC.purple
+                        UiStyle.AI -> WC.pink
+                        UiStyle.MIUIX -> WC.accent
+                    },
+                    // 描述只有一份（core/StylePref.kt 的 blurb），三套界面共用
+                    sub = style.blurb,
+                    checked = cur == style
+                ) { v ->
+                    // 取消勾选没有意义（总得有一套界面），所以只在勾选时切换
+                    if (v) a.setUiStyle(style)
+                }
+            }
+        }
+
+        WSection("AI 版配色")
+        WCard {
             WSwitchRow(
-                title = "手表适配版",
-                icon = Icons.Rounded.Settings,
-                tint = WC.purple,
-                sub = "为这块屏单独排的版，不是换主题",
-                checked = watch
+                title = "浅色主题",
+                icon = Icons.Rounded.Visibility,
+                tint = WC.teal,
+                sub = if (aiLight) "浅色底 + 深色字" else "深色底（默认）",
+                checked = aiLight
             ) { v ->
-                watch = v
-                a.setUiStyle(if (v) UiStyle.WATCH else UiStyle.MIUIX)
+                aiLight = v
+                // 写属性 + 改 Compose 状态（见 AiTheme：只写属性界面不会立刻变）
+                AiTheme.set(v)
             }
             WDivider()
             WSwitchRow(
@@ -322,10 +374,7 @@ private fun WAppearance(a: MainActivity, back: () -> Unit) {
                 Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
             }
         }
-        WHint(
-            "手表版：行高 52dp、卡片圆角 20dp、3 列图标网格、数值就地可调。\n" +
-                    "MIMUX：原来的 miuix 界面，功能更全（控制台、伪装、投屏等）。"
-        )
+        WHint("三套界面彼此独立，切换即时生效，不用重启。")
     }
 }
 
@@ -672,17 +721,10 @@ private fun WWeather(a: MainActivity, back: () -> Unit) {
 
 @Composable
 private fun WAbout(a: MainActivity, back: () -> Unit) {
-    // 关于页三套风格统一 MIMUX 版式，AI 版只把强调色换成紫色以示区分。
-    MiuixTheme(colors = aiColors()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp)
-        ) {
-            AboutContent(a)
-        }
-    }
+    // ★ 2026-11-28：关于页改成 AI 版自己的版式（ui/wear/AiAbout.kt）——
+    //   以前是把 MIMUX 的白卡片塞进 aiColors 里，和这套"深色 + 紫强调"的语言不搭。
+    //   长按版本条 → a.openDev()。
+    AAboutContent(a) { a.openDev() }
 }
 
 @Composable
@@ -893,14 +935,15 @@ private fun AIosMotion(a: MainActivity, back: () -> Unit) {
 //  现在统一走下面两个函数，由 persist.mimupro.ai_light 决定。
 //  开关入口在「设置 → 外观」。
 
-/** 读浅色开关（属性写法与项目其它开关保持一致）。 */
-private fun aiLightOn(): Boolean = try {
-    val c = Class.forName("android.os.SystemProperties")
-    val m = c.getMethod("get", String::class.java, String::class.java)
-    (m.invoke(null, "persist.mimupro.ai_light", "0") as? String) == "1"
-} catch (_: Throwable) {
-    false
-}
+/**
+ * 读浅色开关。
+ *
+ * ★ 2026-11-28：改读 [AiTheme.light] ——
+ *   以前这里是直接反射读系统属性，**不是 Compose 状态**：
+ *   拨开关时界面不会重组，要等别的原因触发重组才变色（"拨了没反应"）。
+ *   AiTheme 里既有属性落盘、又有 mutableState，读它就自动订阅。
+ */
+private fun aiLightOn(): Boolean = AiTheme.light
 
 /** AI 风格的配色：深色用 watchColors(true)，浅色用 watchColorsLight()，强调色统一紫色。 */
 @Composable

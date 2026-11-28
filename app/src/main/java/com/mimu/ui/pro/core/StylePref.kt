@@ -8,11 +8,26 @@ import android.provider.Settings
  *   · WATCH —— 官方 Wear Compose（ScalingLazyColumn 弧形滚动 + Chip），默认
  *   · AI    —— 纯 Compose Foundation 手绘（52dp 行 / 3 列网格 / 自绘开关滑块）
  *   · MIUIX —— 原有 miuix 界面，功能最全
+ *
+ * ★ 2026-11-28：加了 [blurb]（界面上的一句话说明）。
+ *   之前三套界面各自在设置页里写自己的描述，措辞不一样，
+ *   而且其中两处写的是实现细节（"Wear Compose"、"Foundation 手绘"、"miuix 官方组件"）——
+ *   这些是源码里的事，不该出现在用户看到的文字里（见铁律：界面不得出现框架名）。
+ *   现在描述只有这一份，三套界面共用。
  */
-enum class UiStyle(val key: String, val label: String, val short: String) {
-    WATCH("watch", "手表适配版", "WATCH"),
-    AI("ai", "AI 自绘版", "AI"),
-    MIUIX("miuix", "MIMUX · HyperOS", "MIMUX");
+enum class UiStyle(val key: String, val label: String, val short: String, val blurb: String) {
+    WATCH(
+        "watch", "手表适配版", "WATCH",
+        "为这块圆屏单独排的版 · 弧形滚动 · 大圆角行"
+    ),
+    AI(
+        "ai", "AI 自绘版", "AI",
+        "手绘风格 · 三列网格 · 深色大胆配色"
+    ),
+    MIUIX(
+        "miuix", "MIMUX · 经典版", "MIMUX",
+        "设置式列表 · 功能最全 · 浅色"
+    );
 
     companion object {
         /** 默认手表版；历史值 "ios" 等无效值一律落回默认，不会把用户卡在失效值上。 */

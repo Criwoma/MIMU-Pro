@@ -92,6 +92,7 @@ import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.ui.design.HxSwitch
 import com.mimu.ui.pro.ui.watch.LocalWatch
+import com.mimu.ui.pro.ui.wear.AiTheme
 import androidx.compose.ui.graphics.Brush
 
 /**
@@ -129,58 +130,17 @@ private const val R_A11Y = "a11y"
 private const val R_DIAG = "diag"
 private const val R_MARKET = "market"
 
-/**
- * 开发者选项。
+/*
+ * ★ 2026-11-28：开发者选项（含密码门）**已经不在这棵树里了**。
  *
- * ★ 2026-11-20 用户要求：**只能从「关于与诊断 → 长按版本号」进入**。
- *   这个页面里才放「市场与后台」—— 正常路径（应用分类 / 底栏）里没有它的入口，
- *   也就打不开。这么做的原因：市场会装包、连蓝奏云，
- *   属于开发期工具，不该出现在日常界面里。
+ *   原来这里是两个路由 `dev` / `devgate`，加上 DEV_PASSWORD_SHA256 与
+ *   DEV_UNLOCKED 两个常量 —— 结果只有 MIMUX 进得去：手表版 / AI 版的关于页
+ *   长按版本条是个空回调，而"从这三套界面里切到另外两套"的入口也各缺一半。
+ *
+ *   现在它整体搬到 `ui/DevPanel.kt`，由 MainActivity 挂在**三棵树外面**
+ *   （DevHost）：三套界面共用同一个密码门、同一份面板、同一个界面风格切换器。
+ *   这里的关于页只需要调 `a.openDev()`，不关心具体长什么样。
  */
-private const val R_DEV = "dev"
-
-/**
- * 开发者选项的密码门。
- *
- * ★ 2026-11-20 用户要求：开发者选项要用密码进，密码 **1120**。
- *   所以长按版本号不再直接进 dev，而是先进这个只有"一个输入框 + 一个按钮"的页面。
- *
- * 为什么不做成系统 AlertDialog：
- *   184dp 宽的表盘上，系统弹窗要把键盘顶上来，剩下的可视区只有一条缝，
- *   输入框会被遮住一半。整页做一个输入界面反而最稳。
- *
- * 密码是硬编码常量（见 [DEV_PASSWORD]），不做"可改密码" ——
- * 那需要额外的存储与找回流程，对一个个人工具是负担。
- */
-private const val R_DEV_GATE = "devgate"
-
-/** 开发者选项密码。改这里就改密码。 */
-/**
- * 开发者选项密码的 **SHA256 哈希**（2026-11-27 开源前改动）。
- *
- * ★ 为什么改成哈希：
- *   原先是明文常量 "1120"，开源后任何人翻源码就能进开发者选项 —— 锁形同虚设。
- *   现在只存哈希，输入密码时算一次 SHA256 比对即可。
- *
- * ⚠️ SHA256 是单向哈希，**不可逆、不能"解密"**：
- *   不是"存密文再解出来比"，而是"输入 → 算哈希 → 和这里存的哈希比"。
- *   效果等价（密码错就进不去），但仓库里不再出现明文。
- *
- * 对应明文由项目维护者保管，不写进代码。
- */
-/** 计算字符串的 SHA256 十六进制（小写），用于开发者密码校验。 */
-private fun sha256Hex(input: String): String = try {
-    val md = java.security.MessageDigest.getInstance("SHA-256")
-    md.digest(input.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-} catch (_: Throwable) {
-    ""
-}
-
-private const val DEV_PASSWORD_SHA256 =
-    "829f00a11ddfdebb51b67a913981eddb7937c3f8f01f4140415a24ff1cc29609"
-
-/** 开发者选项的总开关状态（落盘，退出 App 不丢）。 */
-private const val DEV_UNLOCKED = "dev_unlocked"
 
 /** 设置里的两个新页面（2026-11-20）。 */
 private const val R_SHORTCUT = "shortcut"
@@ -215,8 +175,6 @@ private fun routeTitle(r: String): String = when (r) {
     R_A11Y -> "无障碍守护"
     R_DIAG -> "诊断与测试"
     R_MARKET -> "市场与后台"
-    R_DEV -> "开发者选项"
-    R_DEV_GATE -> "需要密码"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -258,14 +216,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     //   栈深只有 3~4（分类 / 功能 / 关于 / 开发者选项 / 市场），用 list 足够。
     val backStack = remember { mutableStateListOf<String>() }
 
-    // ★ 开发者选项的解锁状态：**只在本次进程内有效**。
-    //   刻意不落盘 —— App 冷启动后再进要重新输密码，
-    //   否则"密码"就退化成了"第一次输一次，以后永远开着"，没有意义。
-    // ★ 2026-11-22 用户要求：像 Android 一样，开发者选项一旦开启就**保持开启**，
-    //   除非手动关掉。所以状态必须落盘，不能只放在 remember 里（那样退出 App 就重置）。
-    var devUnlocked by remember {
-        mutableStateOf(a.prefs().getBoolean(DEV_UNLOCKED, false))
-    }
+    // ★ 开发者选项的解锁状态**已经不在这一层了**（见 ui/DevPanel.kt + MainActivity）：
+    //   它现在归属于 Activity，三套界面共用同一个「是否已解锁」。
+    //   这里保留 no-op 说明，避免以后有人又在前台树里加一份状态导致两处不同步。
 
     fun navTo(target: String) {
         backStack.add(route)
@@ -273,6 +226,15 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     }
     fun navBack() {
         route = if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex) else ""
+    }
+
+    // ★ 2026-11-28：共享浮层（开发者选项）发来的跳转请求。
+    //   浮层在三棵树外面，改不了这里的 route，只能"发请求"；这棵树收到后自己落地。
+    //   走 navTo 而不是直接赋值 —— 这样从市场/捷径页返回时会回到关于页，不会莫名弹回 tab。
+    val navReq = a.navRequest.value
+    LaunchedEffect(navReq) {
+        val req = navReq ?: return@LaunchedEffect
+        if (req.route.isNotEmpty()) navTo(req.route)
     }
 
     val inSub = route.isNotEmpty()
@@ -364,8 +326,11 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_CAST -> CastScreen(a)
                         R_SIDEBAR -> SidebarScreen(a)
                         R_ABOUT -> AboutScreen(a) {
-                            // 长按版本条：已解锁就直接进，没解锁先过密码门
-                            navTo(if (devUnlocked) R_DEV else R_DEV_GATE)
+                            // 长按版本条 → 开发者选项。
+                            // ★ 2026-11-28：入口交给 Activity（a.openDev），
+                            //   因为它要浮在三套界面之上 —— 自己 navTo 只会在 MIMUX 里生效，
+                            //   手表版 / AI 版就永远进不去（这就是用户说的"应该也得能进去"）。
+                            a.openDev()
                         }
                         R_WEATHER -> WeatherScreen(a)
                         R_TORCH -> TorchScreen(a) { navBack() }
@@ -374,24 +339,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_A11Y -> A11yScreen(a)
                         R_DIAG -> DiagScreen(a)
                         R_MARKET -> MarketScreen(a)
-                        // 开发者选项：长按版本号 → 密码门 → 才进得去
-                        R_DEV_GATE -> DevUnlockScreen {
-                            devUnlocked = true
-                            a.prefs().edit().putBoolean(DEV_UNLOCKED, true).apply()
-                            // 直接用 route 覆盖，不压栈 —— 解锁页不该留在返回路径里
-                            route = R_DEV
-                        }
-                        R_DEV -> DevOptionsScreen(
-                            a = a,
-                            go = { navTo(it) },
-                            onLock = {
-                                // 手动关闭总开关：清掉落盘状态，并退回上一页。
-                                // 下次想再进来必须重新输密码 —— 跟 Android 的行为一致。
-                                devUnlocked = false
-                                a.prefs().edit().putBoolean(DEV_UNLOCKED, false).apply()
-                                navBack()
-                            }
-                        )
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)
@@ -457,17 +404,45 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
 
     // 子页面隐藏底栏，避免误触
     if (!inSub) {
+        // ★ 2026-11-28：底栏区域加一层渐隐。
+        //
+        //   底栏是半透明玻璃（贴底 0.94 / 悬浮 0.80），内容滚到它下面时会**透过胶囊显形**：
+        //   真机截图里能清楚看到「运行环境」那张卡的灰字压在「系统 / 应用」上，
+        //   读起来像两行文字叠在一起（用户对这类"糊"是最敏感的）。
+        //
+        //   这里不改玻璃的透明度 —— 那是「液态玻璃」的观感来源，也是用户要的 ——
+        //   而是在它下面铺一条 background → transparent 的渐变，
+        //   让内容滚到这一带先淡出，既保住观感，又不会出现两行字重叠。
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
         ) {
-            BottomBar(
-                floating = floating,
-                tab = tab,
-                onTab = { tab = it }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(88.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.42f to MiuixTheme.colorScheme.background.copy(alpha = 0.88f),
+                            1f to MiuixTheme.colorScheme.background
+                        )
+                    )
             )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+            ) {
+                BottomBar(
+                    floating = floating,
+                    tab = tab,
+                    onTab = { tab = it }
+                )
+            }
         }
     }
     }
@@ -1060,6 +1035,9 @@ private fun SettingsScreen(
                 delay(3_000L)
             }
         }
+        // ★ 这一张是「运行环境」的实时快照卡（root / 模块 / 作用域）。
+        //   2026-11-28 整理外观区块时被误删过一次，已补回 —— 它和下面的外观设置不是一回事，
+        //   别当成重复卡片再删。
         Card(Modifier.fillMaxWidth()) {
             BasicText(
                 text = envText,
@@ -1077,19 +1055,17 @@ private fun SettingsScreen(
         //   这个入口就没了 —— 从 MIMUX 里再也切不到手表版 / AI 版。现在放回设置页，
         //   并且做成「一行三选一」，比原来的两个开关更直白。
         ItemCard {
-            // ★ 2026-11-20 用户要求：AI 自绘版和 MIMUX 太像，从日常设置里撤下。
-            //   **代码完全保留**（AiApp.kt 没删），只是不给普通入口 ——
-            //   想切过去在「开发者选项 → 实验」里，切回来同样在那里。
-            //   所以这里 filter 掉 AI，三选一变两选一（手表适配版 / MIMUX）。
-            UiStyle.values().forEach { style ->   // 2026-11-28: 三种风格全部可选
+            // ★ 2026-11-20 曾经把 AI 自绘版从日常入口撤下（当时用户觉得它和 MIMUX 太像）。
+            // ★ 2026-11-28 又放回来了（用户要求"三套风格都得能进去"）：
+            //   现在三套界面**处处都齐** —— 这里三选一、开发者选项里也有三选一，
+            //   手表版与 AI 版的外观页同样补齐三项（以前那两页各缺一项，
+            //   于是"切到某套界面后就回不去"）。
+            UiStyle.values().forEach { style ->
                 if (style != UiStyle.values().first()) HxDivider()
                 BasicComponent(
                     title = style.label,
-                    summary = when (style) {
-                        UiStyle.WATCH -> "官方 Wear Compose · 弧形滚动 · Chip 列表"
-                        UiStyle.AI -> "Foundation 手绘 · 52dp 行 · 3 列网格"
-                        UiStyle.MIUIX -> "miuix 官方组件 · 功能最全"
-                    },
+                    // 描述只有一份：core/StylePref.kt 里的 UiStyle.blurb（三套界面共用）
+                    summary = style.blurb,
                     endActions = {
                         Switch(
                             checked = a.uiStyleState.value == style,
@@ -1103,27 +1079,29 @@ private fun SettingsScreen(
         // ★ 2026-11-27 用户要求：AI 风格保留并增加浅色。
         //   只有当前是 AI 风格时才显示这个开关（别的风格没有这个概念）。
         if (a.uiStyleState.value == UiStyle.AI) {
-            var aiLight by remember { mutableStateOf(Root.prop("persist.mimupro.ai_light", "0") == "1") }
+            var aiLight by remember { mutableStateOf(AiTheme.light) }
             HxSwitch(
                 title = "浅色主题",
                 summary = if (aiLight) "浅色背景 + 浅色卡片，适合白天" else "深色背景（默认）",
                 checked = aiLight,
                 onCheckedChange = { v ->
                     aiLight = v
-                    Root.setProp("persist.mimupro.ai_light", if (v) 1 else 0)
+                    // 写属性 + 改 Compose 状态（AiTheme 负责两件事一起做）
+                    AiTheme.set(v)
                 }
             )
         }
 
+        // ★ 2026-11-28 删掉两张注水卡片：
+        //   ① 原文写着「AI 自绘版已收进开发者选项（不再占普通入口）」——
+        //      而它就在上面那张卡里明晃晃地列着，**文案和界面自相矛盾**（用户最烦这种）；
+        //   ② 另一张列「当前配色 #3482FF / 尺寸 ScalingLazyColumn · Chip」——
+        //      那是写给写代码的人看的自我汇报，对用户没有任何用处，还夹着框架名。
+        //   现在只留一句真正有用的。
         Card(Modifier.fillMaxWidth()) {
             BasicText(
-                text = if (a.uiStyleState.value == UiStyle.AI) {
-                    // 已经切到 AI 版的人要能看见"我现在在哪"以及"怎么回去"
-                    "当前是 AI 自绘版（实验风格）。切回上面任意一项即可退出；" +
-                            "需要再切回来时，进「关于与诊断 → 长按版本号 → 开发者选项 → 实验」。"
-                } else {
-                    "AI 自绘版已收进开发者选项（实验风格，观感和 MIMUX 接近，不再占普通入口）。"
-                },
+                text = "三套界面彼此独立，切换立即生效，不用重启。\n" +
+                        "手表版与 AI 版的深浅色，在各自「外观」页里调。",
                 modifier = Modifier.padding(14.dp),
                 style = TextStyle(
                     fontSize = 11.sp,
@@ -1277,309 +1255,16 @@ private fun SettingsScreen(
 }
 
 // =====================================================================
-//  ③-b 开发者选项的密码门
+//  ③-b 开发者选项
 // =====================================================================
-
-/**
- * DevUnlockScreen —— 进开发者选项前的一步验证。
- *
- * 只有一个输入框和一个按钮，不做多余装饰：
- * 这个页面的唯一任务是"把不该进来的人挡在外面"，越简单越不容易出错。
- *
- * 输对了直接 [onUnlock]（AppRoot 会把 route 直接换成 dev，不压栈）；
- * 输错了只提示、不锁、不清空 —— 手表上重新敲一遍很烦，
- * 保留已输入的字符更友好。
- */
-@Composable
-private fun DevUnlockScreen(onUnlock: () -> Unit) {
-    val c = MiuixTheme.colorScheme
-    val state = rememberTextFieldState("")
-    var err by remember { mutableStateOf("") }
-
-    fun tryUnlock() {
-        if (sha256Hex(state.text.toString().trim()) == DEV_PASSWORD_SHA256) {
-            err = ""
-            onUnlock()
-        } else {
-            err = "密码不对，再试一次"
-        }
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            // ★ 必须可滚动：184×224dp 的表盘减去 46dp 顶栏只剩 138dp，
-            //   说明卡 + 输入框 + 按钮加起来约 190dp —— 不滚动的话
-            //   「解锁」按钮会被挤到屏幕外面，等于没法解锁（自查时发现的）。
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = LocalWatch.current.pageInset)
-    ) {
-        // ★ 用户要求：进入时**只显示输入密码**，不要再解释这里有什么。
-        Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth()) {
-            TextField(
-                state = state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                label = "密码"
-            )
-        }
-
-        if (err.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                text = err,
-                style = TextStyle(fontSize = 11.sp, color = c.error)
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { tryUnlock() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            BasicText("解锁")
-        }
-    }
-}
-
-// =====================================================================
-//  ④ 开发者选项（隐藏入口）
-// =====================================================================
-
-/**
- * DevOptionsScreen —— 开发者选项。
- *
- * ★ 2026-11-20 用户要求：「市场与后台」只在开发者选项里，
- *   正常路径（应用分类、底栏、设置页）都点不到它。
- *
- * 进入方式（唯一）：
- *   底栏「设置」→「关于与诊断」→ **长按顶部的版本号** → 开发者选项
- *
- * 为什么把市场藏起来：它会起本地 HTTP 后台、往 /sdcard 装包、连蓝奏云，
- * 属于开发期工具。放在日常界面里既占位置，也容易让普通使用误触安装来源。
- */
-@Composable
-private fun DevOptionsScreen(
-    a: MainActivity,
-    go: (String) -> Unit,
-    onLock: () -> Unit
-) {
-    val c = MiuixTheme.colorScheme
-
-    // ── 调试区要用的状态 ──
-    var debug by remember { mutableStateOf(a.prefs().getBoolean("debug_log", false)) }
-    var showPref by remember { mutableStateOf(false) }
-    var prefText by remember { mutableStateOf("") }
-    var confirmClear by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf("") }
-
-    fun setDebug(v: Boolean) {
-        debug = v
-        a.prefs().edit().putBoolean("debug_log", v).apply()
-        Root.setProp("persist.mimupro.debug", if (v) 1 else 0)
-    }
-
-    fun loadPref() {
-        prefText = try {
-            val f = java.io.File(
-                "/data/data/com.mimu.ui.pro/shared_prefs/mimu_settings.xml"
-            )
-            if (f.exists()) f.readText() else "(没有偏好文件)"
-        } catch (t: Throwable) {
-            "读取失败：${t.message}"
-        }
-        showPref = true
-    }
-
-    // ★ 2026-11-22 重构：页面骨架收到 HxPage 里。
-    //   滚动、底部留白（避开悬浮导航栏）、左右边距三件事原来每个页面各写一遍，
-    //   现在只在 design/Hx.kt 里维护一处。以后调页面边距不用再翻十几个文件。
-    HxPage {
-        // ── 总开关 ──
-        // ★ 2026-11-22 按 Android 的行为重做：
-        //   顶部一个「开发者选项」开关，关掉就等于退出这个模式，
-        //   下次要进来必须重新输密码；不关就一直是开着的（状态落盘）。
-        // ★ 2026-11-22 UI 重写：改用官方 SuperSwitch（经 HxSwitch）。
-        HxSwitch(
-            title = "开发者选项",
-            summary = "已开启 · 退出本页后仍然保留，除非在这里关掉",
-            // 这个是"总开关"，永远是 on 状态展示；拨一下就退出开发者选项。
-            checked = true,
-            onCheckedChange = { _ -> onLock() }
-        )
-        Spacer(Modifier.height(10.dp))
-
-        SectionTitleMx("实验功能")
-        // ★ 2026-11-27 用户要求：尚不成熟的功能收进开发者选项，不对外露出。
-        HxRow(
-            title = "灵动通知",
-            summary = "通知胶囊悬浮窗（实验：稳定性与兼容性仍在验证）",
-            onClick = { go(R_ISLAND) }
-        )
-        HxRow(
-            title = "检查更新",
-            summary = "GitHub Releases 版本检查（实验：待稳定后再放出）",
-            onClick = { go(R_UPDATE) }
-        )
-
-        SectionTitleMx("工具")
-        // ★ 2026-11-27 UI 重写：三条跳转行统一换成官方 SuperArrow（经 HxRow 封装）。
-        //   改前是 ItemCard 里手拼三个 BasicComponent + 两条分隔线，
-        //   SuperArrow 自带卡片、箭头与按压涟漪，视觉与交互都归官方管。
-        HxRow(
-            title = "市场与后台",
-            summary = "GitHub 清单 · 下载安装 · 蓝奏云",
-            onClick = { go(R_MARKET) }
-        )
-        // ★ 2026-11-20：设置捷径 / 应用更新在设置页也能进，
-        //   这里再放一遍是给调试用的 —— 改完配置要马上看效果，
-        //   不必从「设置 tab → 关于」绕一圈。
-        HxRow(
-            title = "设置捷径",
-            summary = "把应用挂进系统设置首页",
-            onClick = { go(R_SHORTCUT) }
-        )
-        // ★ 2026-11-27 用户要求：GitHub 检查更新尚不成熟，入口移到开发者选项
-        //   （用户说"等一下我说移，你再移出来"，所以这里先撤下，不移除代码）
-
-        SectionTitleMx("注入")
-        // 只读展示：引擎与入口是启动时定死的，这里给个地方能一眼看到，
-        // 不用每次都去 logcat 里 grep。
-        // ★ 为什么不是直接问 hook 层要：引擎信息只活在**被注入的进程**里
-        //   （system_server / systemui），App 自己的进程根本不知道。
-        //   这里读的是 hook 层顺手落下的系统属性；没落下就如实写「见日志」，
-        //   不编一个看起来很像的值。
-        var hookText by remember { mutableStateOf("检测中…") }
-        LaunchedEffect(Unit) {
-            hookText = withContext(Dispatchers.IO) {
-                val engine = Root.prop("persist.mimupro.engine")
-                val entry = Root.prop("persist.mimupro.entry")
-                buildString {
-                    append("引擎　").append(engine.ifBlank { "见日志 MIMUPro" }).append('\n')
-                    append("入口　").append(entry.ifBlank { "见日志 MIMUPro" }).append('\n')
-                    append("作用域　systemui / settings / phone / system")
-                }
-            }
-        }
-        Card(Modifier.fillMaxWidth()) {
-            BasicText(
-                text = hookText,
-                modifier = Modifier.padding(16.dp),
-                style = TextStyle(
-                    fontSize = 11.5.sp,
-                    lineHeight = 18.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-        }
-
-        // ─────────────────────────────────────────────────────────────
-        //  调试
-        // ─────────────────────────────────────────────────────────────
-        //  ★ 2026-11-20 用户要求：调试类和不成熟的东西都收到这里，
-        //    不要散落在日常设置页里 —— 那一页只留"用户需要且看得懂"的开关。
-        SectionTitleMx("调试")
-        ItemCard {
-            BasicComponent(
-                title = "调试日志",
-                summary = "把内部状态写入日志，排障用",
-                endActions = { Switch(debug, { setDebug(it) }) },
-                onClick = { setDebug(!debug) }
-            )
-            HxDivider()
-            BasicComponent(
-                title = if (showPref) "收起偏好原文" else "查看偏好原文",
-                summary = if (showPref) "点一下收起" else "读 mimu_settings.xml 的当前内容",
-                onClick = { if (showPref) showPref = false else loadPref() }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "重启设置进程",
-                summary = "改完设置捷径后强制重新注入",
-                onClick = {
-                    Root.exec(
-                        "am force-stop com.android.settings",
-                        dedupKey = "dev:restart-settings"
-                    ) {
-                        msg = "已重启设置进程，下次进设置会重新注入"
-                    }
-                }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "连发 3 条测试通知",
-                summary = "验证灵动通知堆叠与去重",
-                onClick = {
-                    repeat(3) { i ->
-                        a.sendBroadcast(
-                            Intent(TestNotiReceiver.ACTION)
-                                .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-                                .putExtra("t", "调试测试 ${i + 1}")
-                                .putExtra("c", "第 ${i + 1} 条 · 堆叠检查")
-                        )
-                    }
-                    msg = "已发 3 条测试通知"
-                }
-            )
-        }
-
-        if (showPref) {
-            Spacer(Modifier.height(6.dp))
-            Card(Modifier.fillMaxWidth()) {
-                BasicText(
-                    text = prefText,
-                    modifier = Modifier.padding(12.dp),
-                    style = TextStyle(
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                )
-            }
-        }
-
-        // ─────────────────────────────────────────────────────────────
-        //  实验（原来 AI 风格住在这里，2026-11-28 起已公开到「外观」页）
-        // ─────────────────────────────────────────────────────────────
-        // ★ 2026-11-28 用户要求：AI 风格不再藏在开发者选项里，
-        //   改为在「外观」页与另外两套风格并列可选（三种全部可选）。
-        //   这里原本的「AI 自绘版界面」开关已移除，避免两处重复入口。
-
-        // ─────────────────────────────────────────────────────────────
-        //  危险操作
-        // ─────────────────────────────────────────────────────────────
-        SectionTitleMx("危险操作")
-        ItemCard {
-            BasicComponent(
-                // 手表上没有确认弹窗（184dp 弹窗会盖掉半个屏），
-                // 所以用「点一次变文案、再点一次才执行」的二次确认。
-                title = if (confirmClear) "再点一次确认清空" else "清空所有偏好",
-                summary = "会重置外观、灵动通知、性能档、开机动画等全部设置",
-                onClick = {
-                    if (!confirmClear) {
-                        confirmClear = true
-                        msg = "再点一次才会真的清空"
-                    } else {
-                        confirmClear = false
-                        a.prefs().edit().clear().apply()
-                        msg = "已清空，重启 App 后生效"
-                    }
-                }
-            )
-        }
-
-        if (msg.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                text = msg,
-                style = TextStyle(fontSize = 11.sp, color = c.primary)
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-
+//
+// ★ 2026-11-28：密码门（DevUnlockScreen）与面板（DevOptionsScreen）**整段搬走**了。
+//
+//   为什么搬：它们以前只作为 MIMUX 这棵树里的两个路由存在 ——
+//     · 手表适配版 / AI 自绘版的关于页长按版本条是空回调，等于**进不去**；
+//     · 面板里也没有「界面风格」入口，切到别的界面之后想回来全靠记路线。
+//   用户原话：「开发者选项 WmD 三风格应该也得能进去」。
+//
+//   现在在 `ui/DevPanel.kt`：三套界面共用同一个密码门与同一份面板，
+//   由 MainActivity 的 DevHost 浮在三棵树之上（不属于任何风格）。
+//   本文件只保留"关于页长按 → a.openDev()"这一个调用点。

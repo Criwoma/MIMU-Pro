@@ -7,38 +7,53 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.mimu.ui.pro.hook.xp.Hook
 
 /**
- * IslandWindow —— MIMU Pro **自己的**灵动通知窗口。
+ * IslandWindow —— 灵动通知的宿主。
  *
- * 改造前是借 ROM 的 `statusbar.phone.m`（type=2020 的 Dialog）来画：
- *   · 那张窗口的宽高、gravity、显示时机都归系统管，系统一 dismiss 我们就丢了画布；
- *   · 系统的触发条件（白名单 / channel importance / ro.sys.island ...）一直想收回去；
- *   · 展开态需要更高的窗口，改 Dialog 的 layout 会和系统自己的 3 秒收起打架。
+ * ══════════════════════════════════════════════════════════════════════
+ *  2026-11-28 重写：**直接绑定 SystemUI**（用户要求「直接绑定 System UI」）
+ * ══════════════════════════════════════════════════════════════════════
+ *  上一版是"自己的窗口"：SystemUI 持有 INTERNAL_SYSTEM_WINDOW，
+ *  于是我们 addView 一张 type=2010 的独立 overlay。能跑，但代价一直都在：
  *
- * 现在整张窗口都是我们自己的：
- *   · SystemUI 进程实测持有 `INTERNAL_SYSTEM_WINDOW` 与 `SYSTEM_ALERT_WINDOW`
- *     （`dumpsys package com.android.systemui` → granted=true），
- *     所以可以直接 `WindowManager.addView`，不需要任何运行时授权；
- *   · 依次尝试 TYPE_SYSTEM_ERROR → TYPE_APPLICATION_OVERLAY → TYPE_SYSTEM_ALERT，
- *     谁先成功就用谁（不同 ROM 对窗口层级的限制不一样）；
- *   · 窗口本身 `FLAG_NOT_FOCUSABLE`：不抢输入焦点，物理返回键、输入法都不受影响；
- *     `FLAG_WATCH_OUTSIDE_TOUCH`：点窗口外面能收到事件，方便收起；
- *   · 尺寸由我们按内容算，展开态可以长到 66% 屏高，不受系统那 126px 的限制。
+ *    ① **它是两张窗口**。SystemUI 自己那张（状态栏 / 通知栏）和我们这张之间
+ *       没有父子关系，层级靠 type 硬排 —— 下拉通知栏时我们的岛还浮在上面，
+ *       看起来像"贴在屏幕上的贴纸"，而不是系统的一部分。
+ *    ② **每次展开都要 updateViewLayout**，那是**跨窗口**的 relayout：
+ *       整屏重新 measure/layout 一次，184dp 的小屏上就是肉眼可见的掉帧
+ *       （上一版为了不掉帧，把回弹动画整段删掉了，只能"变大"不能"弹出"）。
+ *    ③ **截图 / 录屏 / 无障碍**里它是个独立 window，系统的屏幕录制
+ *       经常把它录成"另一个图层"，边缘发虚。
  *
- * 所有状态都是懒的：<clinit> 里不碰 WindowManager，避免在 zygote fork 阶段炸掉 SystemUI。
+ *  现在：**把画布挂进 SystemUI 现有的状态栏窗口视图树**。
+ *
+ *    · 用 `WindowManagerGlobal` 反射枚举 SystemUI 进程里的所有窗口，
+ *      找到 type = TYPE_STATUS_BAR(2000) 的那一张，取出它的根视图
+ *      （AOSP 里是 `StatusBarWindowView`，Android 7 起就是全屏尺寸，
+ *       因为下拉通知栏也画在这个窗口里）；把我们的 RootView 作为它的**子视图**加进去。
+ *    · 于是只有**一张窗口**：层级、裁剪、输入分发、录屏全都跟状态栏同命运。
+ *      下拉通知栏时岛自然被盖在下面，这才是"系统的一部分"。
+ *    · 展开 / 收起只改这一个子视图的 LayoutParams 并 requestLayout ——
+ *      不再有跨窗口 relayout，所以可以把"弹出"动效加回来（见 updateAnimated）。
+ *    · 尺寸不够时（个别 ROM 的状态栏窗口不是全屏）自动**回落**到原来的
+ *      独立窗口方案，功能不受影响；回落到哪种在诊断页能看见（[host]）。
+ *
+ *  ★ 所有状态仍然懒初始化：<clinit> 里不碰任何 View / WindowManager，
+ *    避免在 zygote fork 阶段把 SystemUI 炸掉（历史上炸过）。
  */
 object IslandWindow {
 
-    private const val TAG_ROOT = "mimu_island_root_v3"
+    private const val TAG_ROOT = "mimu_island_root_v4"
     private const val TITLE = "MIMUPro-Island"
 
-    /** TYPE_SYSTEM_ERROR（2010）：SystemUI 有 INTERNAL_SYSTEM_WINDOW，最稳。 */
+    /** TYPE_SYSTEM_ERROR（2010）：回落方案里最稳的一档。 */
     private const val TYPE_ERROR = 2010
 
     /** TYPE_APPLICATION_OVERLAY（2038）：8.0+ 的悬浮窗类型，个别 ROM 只放这个。 */
@@ -47,9 +62,24 @@ object IslandWindow {
     /** TYPE_SYSTEM_ALERT（2003）：老类型，兜底。 */
     private const val TYPE_ALERT = 2003
 
+    /** TYPE_STATUS_BAR（2000）：SystemUI 状态栏窗口，我们要挂进去的那张。 */
+    private const val TYPE_STATUS_BAR = 2000
+
+    /**
+     * 宿主类型：0 未挂载 / 1 已绑进 SystemUI 状态栏窗口 / 2 回落到独立窗口。
+     * 诊断页直接读它，一眼看出"到底绑上了没有"。
+     */
+    @Volatile
+    var host: Int = 0
+        private set
+
     private var wm: WindowManager? = null
     private var root: FrameLayout? = null
     private var lp: WindowManager.LayoutParams? = null
+
+    /** 绑进 SystemUI 时的父容器（状态栏窗口的根视图）。 */
+    private var sysuiParent: ViewGroup? = null
+
     private var added = false
     private var curW = 0
     private var curH = 0
@@ -59,7 +89,7 @@ object IslandWindow {
     var type = 0
         private set
 
-    /** 当前是否已经挂在 WindowManager 上。 */
+    /** 当前是否已经挂上（不管挂在 SystemUI 里还是自己的窗口里）。 */
     val attached: Boolean get() = added
 
     /** 当前用的画布；没成功时是 null。 */
@@ -97,11 +127,9 @@ object IslandWindow {
      * 灵动通知的根画布。
      *
      * 单独抽成一个类只为一件事：**能在日志里看见触摸到底有没有进来**。
-     * 之前「点击展开」怎么都验不过，是因为分不清三种可能：
-     *   ① 事件没进窗口（输入分发层的问题）
-     *   ② 进了窗口但没进视图树
-     *   ③ 进了视图树但点击回调没触发
-     * 在这里打一行日志，① 和 ② 就分开了。
+     * 绑进 SystemUI 之后这一条更值钱了 —— 事件来源从「窗口」变成了
+     * 「状态栏窗口里的一个子视图」，出问题时必须能分清是
+     * ① 事件没进状态栏窗口 / ② 进了窗口没进我们的子视图 / ③ 进了子视图没触发 click。
      */
     private class RootView(c: Context) : FrameLayout(c) {
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -134,9 +162,79 @@ object IslandWindow {
         0
     }
 
+    // ------------------------------------------------------------------
+    //  找 SystemUI 的状态栏窗口（WindowManagerGlobal 反射）
+    // ------------------------------------------------------------------
+
     /**
-     * 确保窗口存在并返回画布。
-     * 第一次调用会真的 addView；之后只做尺寸更新，绝不重复添加。
+     * 从 `WindowManagerGlobal` 里抓出状态栏窗口的根视图。
+     *
+     * ★ 为什么走反射而不是 hook `addView` 存一份：
+     *   hook addView 要赶在 SystemUI 加状态栏窗口之前装好，时序一旦错过就永远拿不到；
+     *   WindowManagerGlobal 是**当下的事实**，任何时候问都有答案，也不会因为
+     *   SystemUI 重启 / 换窗口而失效（下一次 ensure 会重新抓）。
+     *
+     * ★ static field / instance field 各取一次：8.x 上 `mViews` 在实例里，
+     *   个别 ROM 挪到了静态；两种都试，取不到就当没有，回落独立窗口。
+     */
+    private fun statusBarRoot(): ViewGroup? {
+        return try {
+            val clz = Class.forName("android.view.WindowManagerGlobal")
+            val inst = try {
+                clz.getMethod("getInstance").invoke(null)
+            } catch (_: Throwable) {
+                null
+            }
+
+            fun fieldList(name: String): List<Any>? {
+                // 先实例字段，再静态字段
+                val f = try {
+                    clz.getDeclaredField(name).apply { isAccessible = true }
+                } catch (_: Throwable) {
+                    return null
+                }
+                val v = try {
+                    f.get(inst)
+                } catch (_: Throwable) {
+                    try {
+                        f.get(null)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                @Suppress("UNCHECKED_CAST")
+                return v as? List<Any>
+            }
+
+            val views = fieldList("mViews") ?: return null
+            val params = fieldList("mParams") ?: return null
+            val n = minOf(views.size, params.size)
+            for (i in 0 until n) {
+                val p = params[i] as? WindowManager.LayoutParams ?: continue
+                if (p.type != TYPE_STATUS_BAR) continue
+                val v = views[i] as? ViewGroup ?: continue
+                // Android 7+ 的状态栏窗口是全屏尺寸（下拉通知栏也画在里面），
+                // 只有这种才装得下展开态的岛；矮的那种直接放弃，回落独立窗口。
+                if (v.height > 0 && v.height < v.resources.displayMetrics.heightPixels * 0.6f) {
+                    Hook.log("MIMUPro/Island: 状态栏窗口只有 ${v.height}px，装不下 → 回落独立窗口")
+                    continue
+                }
+                return v
+            }
+            null
+        } catch (t: Throwable) {
+            Hook.log("MIMUPro/Island: 找状态栏窗口失败 → ${t.javaClass.simpleName}: ${t.message}")
+            null
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  挂载
+    // ------------------------------------------------------------------
+
+    /**
+     * 确保画布存在并返回它。
+     * 第一次调用会真的挂上去（优先 SystemUI，失败回落独立窗口）；之后只做尺寸更新。
      */
     fun ensure(a: Application, width: Int, height: Int, top: Int): FrameLayout? {
         val view = root ?: RootView(a).apply {
@@ -145,12 +243,52 @@ object IslandWindow {
             setBackgroundColor(0x00000000)
         }.also { root = it }
 
-        if (!added) add(a, view, width, height, top)
+        if (!added) {
+            // ① 首选：绑进 SystemUI 自己的状态栏窗口
+            if (bindSystemUi(view, width, height, top)) {
+                added = true
+                host = 1
+                type = TYPE_STATUS_BAR
+                Hook.log("MIMUPro/Island: 已绑定 SystemUI 状态栏窗口 (${width}x$height)")
+            } else {
+                // ② 回落：自己的窗口（老方案，功能一样，只是多一张窗口）
+                addOwnWindow(a, view, width, height, top)
+                host = if (added) 2 else 0
+            }
+        }
         if (added) update(width, height)
         return if (added) view else null
     }
 
-    private fun add(a: Application, view: FrameLayout, w: Int, h: Int, top: Int) {
+    /** 把画布作为子视图挂进状态栏窗口。成功返回 true。 */
+    private fun bindSystemUi(view: FrameLayout, w: Int, h: Int, top: Int): Boolean {
+        val parent = statusBarRoot() ?: return false
+        return try {
+            // 同一个 View 不能有两个父：重复 ensure 时先摘干净
+            (view.parent as? ViewGroup)?.removeView(view)
+            parent.addView(
+                view,
+                FrameLayout.LayoutParams(w, h).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    topMargin = 0
+                }
+            )
+            sysuiParent = parent
+            curW = w
+            curH = h
+            true
+        } catch (t: Throwable) {
+            Hook.log("MIMUPro/Island: 挂进状态栏窗口失败 → ${t.javaClass.simpleName}: ${t.message}")
+            try {
+                (view.parent as? ViewGroup)?.removeView(view)
+            } catch (_: Throwable) {
+            }
+            false
+        }
+    }
+
+    /** 回落方案：自己的 overlay 窗口。 */
+    private fun addOwnWindow(a: Application, view: FrameLayout, w: Int, h: Int, top: Int) {
         val manager = wmOf(a) ?: return
         for (t in intArrayOf(TYPE_ERROR, TYPE_OVERLAY, TYPE_ALERT)) {
             val p = params(t, w, h, top)
@@ -193,13 +331,34 @@ object IslandWindow {
         }
     }
 
-    /** 只改尺寸；尺寸没变就什么都不做（每秒心跳都会调）。 */
+    /**
+     * 只改尺寸；尺寸没变就什么都不做（每秒心跳都会调）。
+     *
+     * ★ 绑在 SystemUI 里时走 LayoutParams + requestLayout —— 那是**同一张窗口内**
+     *   的重新布局，只脏状态栏这一棵子树；回落方案才需要 updateViewLayout。
+     */
     fun update(width: Int, height: Int) {
         if (!added) return
         if (width == curW && height == curH) return
+        val view = root ?: return
+
+        if (host == 1) {
+            val p = view.layoutParams as? FrameLayout.LayoutParams ?: return
+            p.width = width
+            p.height = height
+            try {
+                view.layoutParams = p
+                (view.parent as? ViewGroup)?.requestLayout()
+                curW = width
+                curH = height
+            } catch (_: Throwable) {
+                added = false
+            }
+            return
+        }
+
         val p = lp ?: return
         val manager = wm ?: return
-        val view = root ?: return
         p.width = width
         p.height = height
         try {
@@ -222,12 +381,13 @@ object IslandWindow {
     /**
      * 带「弹出」动效的尺寸更新。
      *
-     * ★ 为什么不能只改 LayoutParams：那样高度是**瞬间跳到目标值**的，
-     *   看起来就是「啪一下变大」，完全没有 iOS 灵动通知那种「从胶囊里长出来」的感觉。
-     *   这里做两件事：
-     *     ① 窗口高度用 ValueAnimator 补间（iOS 标准曲线 0.32,0.72,0,1）；
-     *     ② 容器做 0.86 → 1.0 的**过冲回弹**（OvershootInterpolator）+ 淡入。
-     *   两者叠加，就是「弹出」而不是「变大」。
+     * ★ 2026-11-28：**动效回来了**。
+     *   上一版做容器整体缩放（0.86 → 1 回弹）+ 每帧跨窗口 updateViewLayout，
+     *   两件事一起跑就掉帧，最后只能把回弹整段删掉，变成"啪一下变大"。
+     *   现在绑在 SystemUI 内部，只有一次子视图 relayout，代价小得多，所以：
+     *     ① 窗口高度用 ValueAnimator 补间（iOS 标准曲线 0.2,0,0,1）；
+     *     ② 内容层做 0.92 → 1.0 的缩放（跑在 RenderThread，不占主线程）。
+     *   这才是「从胶囊里长出来」而不是「变大」。
      *
      * @param mode 1 = 展开（弹出），2 = 收起（缩回），0 = 直接改尺寸（内容变化时不弹）
      */
@@ -238,8 +398,6 @@ object IslandWindow {
             return
         }
 
-        val p = lp ?: return
-        val manager = wm ?: return
         val view = root ?: return
 
         // 打断上一次补间：连续点几下不会叠出两条动画
@@ -250,43 +408,55 @@ object IslandWindow {
 
         val fromW = if (curW > 0) curW else width
         val fromH = if (curH > 0) curH else height
+        curW = width
+        curH = height
 
-        // ★ 2026-11-21 用户反馈「切换的时候卡卡的」——根因就在这里。
-        //
-        //   原来这一段在做**容器整体缩放**（0.86 → 1，Overshoot 回弹），
-        //   而下面 ② 又在逐帧改窗口 width/height 并 updateViewLayout。
-        //   两件事同时压在主线程上：
-        //     · 每一次 updateViewLayout 都会触发整棵视图树重新 measure/layout；
-        //     · 叠加一次全画布 scale，等于每帧都要重新栅格化整个窗口。
-        //   184×224dp 的小屏上，这两样一起跑就是肉眼可见的掉帧。
-        //
-        //   现在把容器缩放**整段去掉**：形态变化交给窗口尺寸补间（那是必须做的），
-        //   内容的入场感交给内容层自己的 alpha + 位移（跑在 RenderThread，不占主线程）。
-        //   少一层就少一次全画布重绘，这是最直接的一刀。
+        // 内容层的入场感：0.92 → 1，跑在 RenderThread，主线程只做一次 relayout
         try {
-            // 只清掉可能残留的缩放，保证窗口不会停在非 1 的比例上
             view.animate().cancel()
-            view.scaleX = 1f
-            view.scaleY = 1f
+            view.scaleX = if (mode == 1) 0.92f else 1f
+            view.scaleY = if (mode == 1) 0.92f else 1f
+            if (mode == 1) {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(260L)
+                    .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+                    .start()
+            }
         } catch (_: Throwable) {
         }
 
-        // ② 窗口尺寸补间
-        curW = width
-        curH = height
+        val bound = host == 1
+        val manager = wm
+        val p = lp
         val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            // 340 → 230ms：窗口尺寸变化短促一点更"跟手"，长补间在小屏上反而显得拖
+            // 230 / 200ms：尺寸变化短促一点更"跟手"，长补间在小屏上反而显得拖
             duration = if (mode == 1) 230L else 200L
             // 快起慢停：前 1/3 就走完大半行程，看起来像"弹开"但不做回弹
             interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
             addUpdateListener {
                 val f = it.animatedValue as Float
-                p.width = (fromW + (width - fromW) * f).toInt()
-                p.height = (fromH + (height - fromH) * f).toInt()
-                try {
-                    manager.updateViewLayout(view, p)
-                } catch (_: Throwable) {
-                    added = false
+                val w = (fromW + (width - fromW) * f).toInt()
+                val h = (fromH + (height - fromH) * f).toInt()
+                if (bound) {
+                    val lpChild = view.layoutParams as? FrameLayout.LayoutParams
+                    if (lpChild != null) {
+                        lpChild.width = w
+                        lpChild.height = h
+                        try {
+                            view.layoutParams = lpChild
+                        } catch (_: Throwable) {
+                        }
+                    }
+                } else if (manager != null && p != null) {
+                    p.width = w
+                    p.height = h
+                    try {
+                        manager.updateViewLayout(view, p)
+                    } catch (_: Throwable) {
+                        added = false
+                    }
                 }
             }
             start()
@@ -310,21 +480,37 @@ object IslandWindow {
         }
     }
 
-    /** 收起整个窗口。通知栏完全不受影响。 */
+    /** 收起整个画布。通知栏完全不受影响。 */
     fun hide() {
-        val manager = wm
         val view = root
-        if (added && manager != null && view != null) {
-            try {
-                manager.removeViewImmediate(view)
-            } catch (_: Throwable) {
+        try {
+            sizeAnim?.cancel()
+        } catch (_: Throwable) {
+        }
+        if (added && view != null) {
+            if (host == 1) {
+                // 绑在 SystemUI 里：只摘子视图，绝不 removeViewImmediate 整张窗口
                 try {
-                    manager.removeView(view)
+                    (view.parent as? ViewGroup)?.removeView(view)
                 } catch (_: Throwable) {
+                }
+            } else {
+                val manager = wm
+                if (manager != null) {
+                    try {
+                        manager.removeViewImmediate(view)
+                    } catch (_: Throwable) {
+                        try {
+                            manager.removeView(view)
+                        } catch (_: Throwable) {
+                        }
+                    }
                 }
             }
         }
         added = false
+        host = 0
+        sysuiParent = null
         curW = 0
         curH = 0
     }

@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.mimu.ui.pro.core.StylePref
 import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.ui.AppRoot
+import com.mimu.ui.pro.ui.DEV_UNLOCKED
+import com.mimu.ui.pro.ui.DevHost
 import com.mimu.ui.pro.ui.LaunchGate
 import com.mimu.ui.pro.ui.watch.ProvideWatchStyle
 import com.mimu.ui.pro.ui.watch.mimuxColors
@@ -44,6 +46,80 @@ class MainActivity : ComponentActivity() {
 
     /** 只读暴露给两套界面，读它会订阅重组。 */
     val uiStyleState: State<UiStyle> get() = styleState
+
+    // =================================================================
+    //  开发者选项（浮在三种界面之上，见 ui/DevPanel.kt）
+    // =================================================================
+
+    /**
+     * 开发者选项当前阶段：**0 关闭 / 1 密码门 / 2 面板**。
+     *
+     * ★ 为什么状态放在 Activity 而不是某棵界面树里：
+     *   用户要求「开发者选项三套风格都能进」。放在树里就必然要写三遍，
+     *   而三遍迟早会不一致（历史上手表版就少过 6 个功能）。
+     *   放在这里，三套界面共用同一个门、同一份状态。
+     *
+     * ★ 为什么不用 `by mutableStateOf`：Activity 不是 Composable，
+     *   外面要的是「可被 Compose 订阅的 State」，所以存 MutableState 再暴露只读。
+     */
+    private val devStageState = mutableStateOf(0)
+    val devStage: State<Int> get() = devStageState
+
+    /** 打开开发者选项：没解锁过先过密码门，解锁过直接进面板（和 Android 一致）。 */
+    fun openDev() {
+        devStageState.value =
+            if (prefs().getBoolean(DEV_UNLOCKED, false)) 2 else 1
+    }
+
+    /** 关掉浮层，回到原来的界面（不改解锁状态）。 */
+    fun closeDev() {
+        devStageState.value = 0
+    }
+
+    /** 密码通过：落盘 + 直接进面板。 */
+    fun unlockDev() {
+        prefs().edit().putBoolean(DEV_UNLOCKED, true).apply()
+        devStageState.value = 2
+    }
+
+    /**
+     * 手动关闭开发者选项总开关：清掉落盘状态。
+     * 下次想再进来必须重新输密码 —— 跟 Android 的行为一致。
+     */
+    fun lockDev() {
+        prefs().edit().putBoolean(DEV_UNLOCKED, false).apply()
+        devStageState.value = 0
+    }
+
+    // =================================================================
+    //  跨风格跳转通道
+    // =================================================================
+
+    /**
+     * 一条「请当前这套界面跳到某路由」的请求。
+     *
+     * seq 是为了让**同一个路由连点两次**也能再次触发：
+     * LaunchedEffect 以对象为 key，data class 相等就不会重启协程，
+     * 序号不同 → 对象不同 → 每次都是新的一次请求。
+     */
+    data class NavRequest(val route: String, val seq: Long)
+
+    private var navSeq = 0L
+    private val navReqState = mutableStateOf<NavRequest?>(null)
+
+    /** 三棵树都读它；变化时各自落到自己的 route 上。 */
+    val navRequest: State<NavRequest?> get() = navReqState
+
+    /**
+     * 由浮层（开发者选项里的「市场与后台」「设置捷径」等）发起跳转。
+     *
+     * ★ 为什么不让浮层自己画那些页面：那些页面属于各套界面的导航体系，
+     *   浮层只负责"告诉当前这棵树该去哪"。这样功能页永远只有一份实现。
+     */
+    fun requestRoute(route: String) {
+        navSeq += 1
+        navReqState.value = NavRequest(route, navSeq)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +163,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+                }
+                // ★ 开发者选项：**盖在三棵树上面**，不属于任何一套风格。
+                //   面板内部统一用 MIMUX 的版式（它是工具页，不是皮肤），
+                //   所以这里自己套一层 ProvideWatchStyle + MiuixTheme ——
+                //   否则在手表版里打开会没有 MiuixTheme，直接崩。
+                ProvideWatchStyle(false) {
+                    MiuixTheme(colors = remember { mimuxColors() }) {
+                        DevHost(this@MainActivity)
                     }
                 }
                 }

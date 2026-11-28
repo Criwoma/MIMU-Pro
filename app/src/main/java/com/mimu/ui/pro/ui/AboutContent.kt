@@ -106,14 +106,17 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "DW99 · 展锐 SL8541E · Android 8.1",
+                        // ★ 2026-11-28：品牌按系统属性（M53 / sc8541e）写，
+                        //   旧文案里的 "DW99 · SL8541E" 是早期误记的机型名。
+                        text = AboutData.DEVICE,
                         style = TextStyle(
                             fontSize = 10.5.sp,
                             color = c.onSurfaceVariantSummary
                         )
                     )
                     Text(
-                        text = "普通应用 + LSPosed 模块，一个 APK 两种身份",
+                        // ★ 不写框架名（铁律 5）：说"系统模块"就够了
+                        text = AboutData.TAGLINE,
                         style = TextStyle(
                             fontSize = 10.5.sp,
                             color = c.onSurfaceVariantSummary
@@ -158,37 +161,29 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     SmallTitle(text = "构建信息")
     Spacer(Modifier.height(6.dp))
     Card(Modifier.fillMaxWidth()) {
-        KvRow("包名", "com.mimu.ui.pro")
-        HxDivider()
-        KvRow("版本", "${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}")
-        HxDivider()
-        KvRow("SDK", "minSdk 25 / targetSdk 36")
-        HxDivider()
-        KvRow("UI", "系统原生组件")
-        HxDivider()
-        KvRow("Hook", "libxposed 101 + 兼容层")
+        // ★ 2026-11-28：行内容统一来自 AboutData.buildRows() ——
+        //   以前这里写着「UI：系统原生组件」「Hook：libxposed 101 + 兼容层」，
+        //   后半句是框架名（铁律 5 明令不许出现在界面），对用户也毫无意义。
+        //   现在三套关于页说的是同一组事实。
+        AboutData.buildRows().forEachIndexed { i, (k, v) ->
+            if (i > 0) HxDivider()
+            KvRow(k, v)
+        }
     }
 
     // ── ③ 运行状态：Root 实时检测（沿用旧版异步逻辑）──
     Spacer(Modifier.height(14.dp))
     SmallTitle(text = "运行状态")
     Spacer(Modifier.height(6.dp))
-    var rootOk by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(Unit) {
-        rootOk = withContext(Dispatchers.IO) {
-            runCatching { Root.available() }.getOrDefault(false)
-        }
-    }
+    // ★ 2026-11-28：Root 状态的读法收到 ui/AboutCommon.kt（rememberRootState / rootText），
+    //   三套关于页共用，措辞也统一 —— 以前各写一份，"未授权 / 未检测"混着用。
+    val rootOk = rememberRootState()
     Card(Modifier.fillMaxWidth()) {
         KvRow("界面风格", a.uiStyleState.value.label)
         HxDivider()
-        KvRow("Root", when (rootOk) {
-            null -> "检测中…"
-            true -> "已授权"
-            false -> "未授权"
-        })
+        KvRow("Root", rootText(rootOk))
         HxDivider()
-        KvRow("注入作用域", "systemui / settings / phone / system")
+        KvRow("注入作用域", AboutData.SCOPE)
     }
     Spacer(Modifier.height(6.dp))
     Text(
@@ -212,9 +207,10 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     SmallTitle(text = "开源致谢")
     Spacer(Modifier.height(6.dp))
     Text(
-        text = "第三方开源组件与工具 ${Credits.openSourceCount} 项 · " +
-                "设计参考 ${Credits.designCount} 项 · 开发期 AI 模型 ${Credits.aiModelCount} 项。\n" +
-                "覆盖运行时依赖、Hook 框架，以及从源码到已签名 APK 的完整编译工具链。",
+        // ★ 2026-11-28：统计口径与另外两套一致（AboutData.creditsSummary），
+        //   并删掉"Hook 框架 / 编译工具链"那句 —— 那是实现细节，
+        //   摆在关于页等于把技术栈摊给用户看（铁律 5）。
+        text = AboutData.creditsSummary(),
         style = TextStyle(
             fontSize = 10.5.sp,
             lineHeight = 15.sp,
