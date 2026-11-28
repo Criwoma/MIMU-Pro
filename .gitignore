@@ -1,0 +1,14 @@
+app/build/
+modules/ios-motion/build/
+.gradle/
+local.properties
+*.apk
+*.zip
+/D:/DevTools
+
+# JVM 崩溃日志
+hs_err_pid*.log
+replay_pid*.log
+
+# 构建报告（不应入库）
+build/

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- libxposed API 101 模块描述：framework 从 android:description 读取 -->
+    <string name="module_desc">MIMU Pro 界面增强</string>
+
+    <!-- 保活探针服务的说明（系统设置 → 无障碍 里显示这段文字） -->
+    <string name="a11y_keepalive_desc">MIMU Pro 保活探针：只订阅窗口状态变化，不读取任何界面内容。用于验证「无障碍守护」能否在被系统关闭后自动写回。</string>
+
+    <!--
+      LSPosed 作用域声明。
+
+      加了这段之后，用户在 LSPosed 里首次启用 MIMU Pro 时，
+      下面这些包会被**默认勾选**，不用再手动去作用域列表里一个个找。
+      用户仍然可以事后修改，但默认是「开箱即用」。
+
+      · com.android.settings —— 系统设置里注入 MIMU Pro 入口卡片
+      · com.hsc.launcher3 / com.hsc.launchers —— 这个 ROM 的桌面
+      · com.android.phone —— 只为一件事：拦住防盗插件的 startService，
+        否则 PhoneApp.onCreate 每次开机都抛 SecurityException、进程 FATAL。
+        （R8 之后模块 dex 只有 2.8MB，在电话进程里加载约 200ms，
+          远低于 AMS 的 10 秒启动超时 —— 之前 42MB 时才会把开机拖死。）
+      · com.android.systemui —— 灵动岛改造（v2.3 重新加入）。
+        需要在 SystemUI 里接管 com.android.systemui.statusbar.phone.m 这个
+        Dialog 的内容视图并读取 NotificationData，所以必须注入。
+        所有 hook 回调都独立 try/catch，静态状态全部懒初始化，不会再碰状态栏。
+
+      ★ A/B 双系统已在 v2.2 整体移除；当时删掉 systemui 作用域是因为只剩锁屏
+        密码分叉，现在灵动岛需要它，重新加回。
+    -->
+    <string-array name="xposedscope">
+        <item>com.android.settings</item>
+        <item>com.hsc.launcher3</item>
+        <item>com.hsc.launchers</item>
+        <item>com.android.phone</item>
+        <item>com.android.systemui</item>
+        <!--
+          system_server：无障碍守护必须在 system_server 里拦 Settings.Secure 的写入，
+          AccessibilityManagerService 就在这个进程；不注入就完全拦不到。
+          风险控制：A11yHook 第一行就判 Process.myUid()==1000，且每个回调整体
+          try/catch，异常一律放行原逻辑 —— 不会因为本模块把 system_server 拖崩。
+
+          ★ 2026-11-14 实测：Vector 2.1（API 101）里让 system_server 注入生效的
+            scope 名字是 **system**，不是 android。只写 android 时框架压根不会尝试装载
+            本模块（模块日志里 system_server 只有别的模块，没有我们），而且没有任何报错，
+            非常容易误判成「hook 装上了但拦不住」。两个都留着：不同框架版本认的名字不一样。
+        -->
+        <item>system</item>
+        <item>android</item>
+    </string-array>
+</resources>

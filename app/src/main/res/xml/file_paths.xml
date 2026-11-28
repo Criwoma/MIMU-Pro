@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider 路径声明（2026-11-28 新增）。
+
+  用途：应用内下载更新包后，通过 content:// 把 APK 交给系统安装器。
+  Android 7.0+ 禁止直接用 file:// 传递文件，必须走 FileProvider，
+  否则会抛 FileUriExposedException。
+
+  这里只暴露 cache/update 目录 —— 只够装更新包用，不把整个缓存目录暴露出去。
+-->
+<paths>
+    <cache-path name="update" path="update/" />
+</paths>

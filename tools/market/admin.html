@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIMU 市场后台</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b21; --line:#272b33; --text:#e8eaed; --sub:#9aa0aa; --accent:#0a84ff; --danger:#ff453a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  header { padding:18px 22px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  h1 { font-size:16px; font-weight:500; margin:0; }
+  .tip { color:var(--sub); font-size:12px; }
+  .tip b { color:var(--accent); font-weight:500; }
+  main { max-width:960px; margin:0 auto; padding:18px 22px 60px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 14px; font-size:13px; cursor:pointer; }
+  button:hover { border-color:#3a4048; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--danger); }
+  .item { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; }
+  .row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:8px; }
+  .row.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  label { display:block; font-size:11px; color:var(--sub); margin-bottom:3px; }
+  input, select { width:100%; background:#0f1115; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:7px 9px; font-size:13px; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); }
+  .item-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .badge { font-size:11px; background:#20242b; color:var(--sub); padding:2px 8px; border-radius:99px; }
+  .status { position:fixed; right:20px; bottom:20px; background:#1d2b1f; color:#7fd4a0; border:1px solid #2c3d2e; padding:9px 16px; border-radius:9px; font-size:13px; opacity:0; transition:opacity .25s; }
+  .status.show { opacity:1; }
+  .status.err { background:#2b1d1d; color:#ff8f88; border-color:#3d2c2c; }
+  .empty { color:var(--sub); text-align:center; padding:40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MIMU 市场后台</h1>
+  <span class="tip">手机填：<b id="addr">http://—/market.json</b></span>
+</header>
+<main>
+  <div class="bar">
+    <button class="primary" onclick="addItem()">新增条目</button>
+    <button onclick="save()">保存清单</button>
+    <button onclick="reload()">重新载入</button>
+    <button onclick="document.getElementById('file').click()">上传 APK</button>
+    <input id="file" type="file" accept=".apk" style="display:none" onchange="upload(this)">
+  </div>
+  <div id="list"></div>
+</main>
+<div id="status" class="status"></div>
+<script>
+let data = { name: "MIMU 市场", items: [] };
+
+function addr() {
+  return location.protocol + "//" + location.host + "/market.json";
+}
+
+function toast(msg, err) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.className = "status show" + (err ? " err" : "");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = "status", 2200);
+}
+
+async function reload() {
+  try {
+    const r = await fetch("/market.json?t=" + Date.now());
+    data = await r.json();
+    if (!Array.isArray(data.items)) data.items = [];
+    render();
+    toast("已载入 " + data.items.length + " 条");
+  } catch (e) {
+    toast("载入失败：" + e.message, true);
+  }
+}
+
+function render() {
+  document.getElementById("addr").textContent = addr();
+  const box = document.getElementById("list");
+  if (!data.items.length) {
+    box.innerHTML = '<div class="empty">还没有条目，点「新增条目」开始</div>';
+    return;
+  }
+  box.innerHTML = data.items.map((it, i) => `
+    <div class="item">
+      <div class="item-head">
+        <span class="badge">#${i + 1}</span>
+        <b>${escapeHtml(it.name || "未命名")}</b>
+        <span class="badge">${escapeHtml(it.type || "apk")}</span>
+        <button class="danger" style="margin-left:auto" onclick="del(${i})">删除</button>
+      </div>
+      <div class="row two">
+        <div><label>名称</label><input value="${esc(it.name)}" oninput="set(${i},'name',this.value)"></div>
+        <div><label>简介</label><input value="${esc(it.summary)}" oninput="set(${i},'summary',this.value)"></div>
+      </div>
+      <div class="row">
+        <div><label>版本</label><input value="${esc(it.version)}" oninput="set(${i},'version',this.value)"></div>
+        <div><label>分类</label><input value="${esc(it.category)}" oninput="set(${i},'category',this.value)"></div>
+        <div><label>图标字符</label><input value="${esc(it.icon)}" maxlength="2" oninput="set(${i},'icon',this.value)"></div>
+        <div><label>类型</label>
+          <select onchange="set(${i},'type',this.value)">
+            <option value="apk" ${it.type === "apk" ? "selected" : ""}>apk（直链安装）</option>
+            <option value="link" ${it.type === "link" ? "selected" : ""}>link（浏览器打开）</option>
+          </select>
+        </div>
+      </div>
+      <div class="row two">
+        <div><label>地址（apk 直链 / 蓝奏云分享页 / 网页）</label><input value="${esc(it.url)}" oninput="set(${i},'url',this.value)"></div>
+        <div><label>大小 KB（可留空）</label><input value="${esc(it.sizeKb)}" oninput="set(${i},'sizeKb',this.value)"></div>
+      </div>
+      <div class="row two">
+        <div><label>作者</label><input value="${esc(it.author)}" oninput="set(${i},'author',this.value)"></div>
+        <div><label>SHA-256（可选，填了就校验）</label><input value="${esc(it.sha256)}" oninput="set(${i},'sha256',this.value)"></div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function esc(v) { return escapeHtml(v == null ? "" : v).replace(/"/g, "&quot;"); }
+
+function set(i, k, v) {
+  if (k === "sizeKb") v = parseInt(v || "0", 10) || 0;
+  data.items[i][k] = v;
+}
+
+function addItem() {
+  data.items.push({
+    id: "item-" + Date.now(),
+    name: "",
+    summary: "",
+    version: "",
+    category: "工具",
+    type: "apk",
+    url: "",
+    sizeKb: 0,
+    author: "",
+    icon: "",
+    sha256: ""
+  });
+  render();
+}
+
+function del(i) {
+  if (!confirm("删除「" + (data.items[i].name || "未命名") + "」？")) return;
+  data.items.splice(i, 1);
+  render();
+}
+
+async function save() {
+  try {
+    const r = await fetch("/api/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    const j = await r.json();
+    if (j.ok) toast("已保存 " + j.count + " 条");
+    else toast(j.msg || "保存失败", true);
+  } catch (e) {
+    toast("保存失败：" + e.message, true);
+  }
+}
+
+async function upload(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  toast("上传中 " + f.name + " …");
+  try {
+    const r = await fetch("/api/upload?name=" + encodeURIComponent(f.name), {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: f
+    });
+    const j = await r.json();
+    if (!j.ok) { toast("上传失败", true); return; }
+    data.items.push({
+      id: f.name.replace(/\.apk$/i, ""),
+      name: f.name.replace(/\.apk$/i, ""),
+      summary: "通过后台上传",
+      version: "",
+      category: "工具",
+      type: "apk",
+      url: location.origin + j.url,
+      sizeKb: Math.round(j.size / 1024),
+      author: "",
+      icon: "",
+      sha256: ""
+    });
+    render();
+    await save();
+    toast("已上传并加入清单，记得点保存");
+  } catch (e) {
+    toast("上传失败：" + e.message, true);
+  }
+  input.value = "";
+}
+
+reload();
+</script>
+</body>
+</html>

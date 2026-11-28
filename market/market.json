@@ -1,0 +1,79 @@
+{
+  "name": "MIMU 市场",
+  "note": "由后台管理生成",
+  "items": [
+    {
+      "id": "mimu-pro",
+      "name": "MIMU Pro",
+      "summary": "本应用 · 系统增强模块",
+      "version": "Beta1",
+      "category": "本机",
+      "type": "link",
+      "url": "https://github.com/Criwoma/MIMU-Pro",
+      "author": "Criwoma",
+      "icon": "M"
+    },
+    {
+      "id": "mt-manager",
+      "name": "MT 管理器",
+      "summary": "APK 编辑 / 反编译 / 文件管理",
+      "version": "2.19",
+      "category": "工具",
+      "type": "link",
+      "url": "https://mt2.cn/",
+      "author": "binmt",
+      "icon": "M"
+    },
+    {
+      "id": "scene",
+      "name": "Scene",
+      "summary": "性能调度 / 温控 / 状态监控",
+      "version": "8",
+      "category": "工具",
+      "type": "link",
+      "url": "https://vtools.omarea.com/",
+      "author": "omarea",
+      "icon": "S"
+    },
+    {
+      "id": "vector",
+      "name": "Vector",
+      "summary": "模块框架（本项目作用域注入依赖）",
+      "version": "2.1",
+      "category": "框架",
+      "type": "link",
+      "url": "https://github.com/JingMatrix/Vector",
+      "author": "JingMatrix",
+      "icon": "V"
+    },
+    {
+      "id": "magisk",
+      "name": "Magisk",
+      "summary": "Root 管理（resetprop / 模块）",
+      "version": "27",
+      "category": "框架",
+      "type": "link",
+      "url": "https://github.com/topjohnwu/Magisk",
+      "author": "topjohnwu",
+      "icon": "M"
+    },
+    {
+      "id": "item-1795831579595",
+      "name": "新条目",
+      "summary": "测试",
+      "version": "1.0",
+      "category": "工具",
+      "type": "link",
+      "url": "baidu.com"
+    },
+    {
+      "id": "item-1795831580652",
+      "name": "新条目",
+      "summary": "",
+      "version": "1.0",
+      "category": "工具",
+      "type": "link",
+      "url": ""
+    }
+  ]
+}

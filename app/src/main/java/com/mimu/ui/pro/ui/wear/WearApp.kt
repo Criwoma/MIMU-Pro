@@ -1,0 +1,1333 @@
+package com.mimu.ui.pro.ui.wear
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import com.mimu.ui.pro.ui.watch.LocalWatchDark
+import com.mimu.ui.pro.ui.watch.WatchThemePref
+import com.mimu.ui.pro.ui.watch.watchColorsOf
+import com.mimu.ui.pro.ui.Catalog
+import com.mimu.ui.pro.ui.AboutContent
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Accessibility
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material.Button
+import androidx.wear.compose.material.Chip
+import androidx.wear.compose.material.InlineSlider
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Switch
+import androidx.wear.compose.material.SwitchDefaults
+import androidx.wear.compose.material.Text
+import androidx.wear.compose.material.ToggleChip
+import com.mimu.ui.pro.MainActivity
+import com.mimu.ui.pro.core.A11yCfg
+import com.mimu.ui.pro.core.Credits
+import com.mimu.ui.pro.core.EyeCare
+import com.mimu.ui.pro.core.IslandCfg
+import com.mimu.ui.pro.core.PerfEngine
+import com.mimu.ui.pro.core.MotionSpec
+import com.mimu.ui.pro.core.Root
+import com.mimu.ui.pro.core.Sidebar
+import com.mimu.ui.pro.core.StylePref
+import com.mimu.ui.pro.core.TestNotiReceiver
+import com.mimu.ui.pro.core.UiStyle
+import com.mimu.ui.pro.core.Weather
+import com.mimu.ui.pro.core.market.Lanzou
+import com.mimu.ui.pro.core.market.Market
+import com.mimu.ui.pro.core.market.MarketItem
+import com.mimu.ui.pro.ui.UiMotion
+import com.mimu.ui.pro.ui.ChargeBoostContent
+import com.mimu.ui.pro.ui.IosMotionContent
+import com.mimu.ui.pro.ui.UiTransitions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * WearApp —— 主风格「手表适配版」。
+ *
+ * ★ 用官方 Wear Compose 的 ScalingLazyColumn：
+ *   它的滚动是**真的动画** —— 每一项按到屏幕中线的距离做缩放/透明度/弧线位移，
+ *   滚起来是"贴着手腕转"的感觉。普通 LazyColumn 做不到这个。
+ *
+ * ★ 动效补齐（上一版最缺的就是这个）：
+ *   ① 列表项入场：stagger 45ms，淡入 + 上移 16dp，ease-out 260ms
+ *   ② 按压：0.96 缩放下沉（弹簧），抬起回弹 —— 手指按下去就有回应
+ *   ③ 页面切换：右进左出 / 返回镜像，进入 280ms、退出 200ms
+ *   ④ 开关：Wear Switch 自带滑块动画；滑块用 InlineSlider 的连续插值
+ *
+ * ★ 背景：不再是纯黑。深海军蓝纵向渐变 + 顶部蓝色光晕，
+ *   让黑色 OLED 上也有层次，卡片浮起来而不是贴死。
+ */
+@Composable
+fun WearAppRoot(a: MainActivity, initialRoute: String) {
+    var route by remember { mutableStateOf(initialRoute) }
+    val back: () -> Unit = { route = "" }
+    val reduced = StylePref.reducedMotion(a)
+
+    // ★ 2026-11-20：Wear MD3 支持深/浅切换。
+    //   dark 由「偏好 + 系统 uiMode」共同决定（见 WatchThemePref），
+    //   往下用 CompositionLocal 传给每一个子页面 —— 这样切主题时
+    //   整棵树一起重组，不会出现"标题浅了、卡片还是黑的"这种半截状态。
+    val dark = WatchThemePref.isDark(a)
+
+    CompositionLocalProvider(LocalWatchDark provides dark) {
+        MaterialTheme {
+            WearBackdrop {
+                Column(Modifier.fillMaxSize()) {
+                    // ★ 顶栏固定在外层：切页时只有内容滑动，标题不会跟着横移 —— 这是"连贯"的关键
+                    WearHeader(
+                        title = titleOf(route),
+                        onBack = if (route.isNotEmpty()) ({ route = "" }) else null
+                    )
+                    AnimatedContent(
+                        targetState = route,
+                        transitionSpec = { UiTransitions.page(targetState.isNotEmpty(), reduced) },
+                        label = "wearNav",
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    ) { r ->
+                        when {
+                            r.isEmpty() -> WHome(a) { route = it }
+                            // 分类页：一个分类一页（系统增强 / 应用与投屏 / 外观与动效 / 日常工具 / 设置）
+                            r.startsWith(Catalog.CAT_PREFIX) ->
+                                WCat(a, r.removePrefix(Catalog.CAT_PREFIX)) { route = it }
+                            // 功能页：一个功能一页
+                            r == "appearance" -> WAppearance(a, back)
+                            r == "island" -> WIsland(a, back)
+                            r == "a11y" -> WA11y(a, back)
+                            r == "perf" -> WPerf(a, back)
+                            r == "sidebar" -> WSidebar(a, back)
+                            r == "eyecare" -> WEyeCare(a, back)
+                            r == "loadanim" -> WLoadAnim(a, back)
+                            r == "weather" -> WWeather(a, back)
+                            r == "about" -> WAbout(a, back)
+                            r == "diag" -> WDiag(a, back)
+                            r == "market" -> WMarket(a, back)
+                            r == "chargeboost" -> WChargeBoost(a, back)
+                            r == "iosmotion" -> WIosMotion(a, back)
+                            // 设置里的两个新页面（2026-11-20）
+                            r == "shortcut" -> WShortcut(a, back)
+                            r == "mood" -> WMood(a, back)
+                            r == "update" -> WUpdate(a, back)
+                            // 这次补齐的六个：之前手表版没有，MIMUX 有 → 功能残缺
+                            r == "webview" -> WWebView(a, back)
+                            r == "spoof" -> WSpoof(a, back)
+                            r == "console" -> WConsole(a, back)
+                            r == "cast" -> WCast(a, back)
+                            r == "torch" -> WTorch(a, back)
+                            r == "timer" -> WTimer(a, back)
+                            else -> WTool(r, back)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  背景 / 骨架
+// =====================================================================
+
+/** 背景渐变 + 顶部光晕。深色走 OLED 真黑，浅色走冷白，两者都留一点层次。 */
+@Composable
+private fun WearBackdrop(content: @Composable () -> Unit) {
+    val dark = LocalWatchDark.current
+    // 深色：深海军蓝 → 纯黑（OLED 省电，同时避免纯黑死板）
+    // 浅色：冷白 → 浅灰（卡片是纯白，靠这层淡灰把卡片衬出来）
+    val bg = if (dark) {
+        Brush.verticalGradient(
+            0f to Color(0xFF0D1526),
+            0.35f to Color(0xFF070B13),
+            1f to Color(0xFF000000)
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to Color(0xFFF8FBFF),
+            0.40f to Color(0xFFEFF3F9),
+            1f to Color(0xFFE6EBF2)
+        )
+    }
+    // 光晕：深色用蓝，浅色用同色系但透明度再压一半，否则浅底上会脏
+    val glow = if (dark) Color(0x332E7CF6) else Color(0x1A2E7CF6)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(bg)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(190.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(glow, Color(0x00000000))
+                    )
+                )
+        )
+        content()
+    }
+}
+
+/**
+ * 页面 = 顶栏 + ScalingLazyColumn。
+ * 内容按 item 排（不要塞进一个大 Column），否则弧形缩放只在整块上生效，等于没有。
+ */
+@Composable
+internal fun WearPage(
+    @Suppress("UNUSED_PARAMETER") title: String,
+    subtitle: String? = null,
+    @Suppress("UNUSED_PARAMETER") onBack: (() -> Unit)? = null,
+    content: ScalingLazyListScope.() -> Unit
+) {
+    // 顶栏已经在 WearAppRoot 外层固定了，这里只排内容；
+    // subtitle 作为列表第一行小字，跟着内容一起滚
+    val state = rememberScalingLazyListState()
+    ScalingLazyColumn(
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 30.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (!subtitle.isNullOrBlank()) {
+            item {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.caption3,
+                    color = Color(0x889AA0AA),
+                    modifier = Modifier.padding(start = 10.dp, bottom = 2.dp)
+                )
+            }
+        }
+        content()
+    }
+}
+
+/**
+ * 固定顶栏：返回按钮缩放下沉，标题淡入切换。
+ *
+ * ★ 2026-11-20 用户要求：标题要**居中在正上方**。
+ *   上一版是 Row：返回键 + 标题挤在左边，看起来像"导航栏没做完"。
+ *   手表上顶栏本来就窄，标题居中才是 MD3/Wear 的标准形态，
+ *   返回键单独浮在左上角、不参与标题的对齐。
+ *   所以这里换成 Box 叠层：返回键 align(CenterStart)，标题 align(Center)。
+ */
+@Composable
+internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+    ) {
+        if (onBack != null) {
+            val src = remember { MutableInteractionSource() }
+            val pressed by src.collectIsPressedAsState()
+            val sc by animateFloatAsState(if (pressed) 0.9f else 1f, UiMotion.still(), label = "back")
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .size(30.dp)
+                    .graphicsLayer { scaleX = sc; scaleY = sc }
+                    .clip(CircleShape)
+                    // 返回按钮的底：深色下是"白 13%"的磨砂圆，浅色下必须换成"黑 8%"，
+                    // 否则白底上画白圆等于没有
+                    .background(
+                        if (LocalWatchDark.current) Color(0x22FFFFFF) else Color(0x14000000)
+                    )
+                    .clickable(interactionSource = src, indication = null, onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                // 箭头颜色跟随明暗：写死白色在浅底上就消失了
+                Text("‹", fontSize = 20.sp, color = WearTitle)
+            }
+        }
+        Crossfade(
+            targetState = title,
+            label = "wearTitle",
+            modifier = Modifier.align(Alignment.Center)
+        ) { t ->
+            Text(
+                text = t,
+                style = MaterialTheme.typography.title3,
+                // ★ 标题色必须跟随明暗：上一版写死 Color.White，
+                //   切到浅色后「MIMU Pro」在浅蓝底上几乎看不见（真机截图确认）。
+                color = WearTitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** 路由 → 静态标题（顶栏用）。 */
+internal fun titleOf(route: String): String = when (route) {
+    "" -> "MIMU Pro"
+    "appearance" -> "外观"
+    "island" -> "灵动通知"
+    "a11y" -> "无障碍守护"
+    "perf" -> "性能选择"
+    "sidebar" -> "侧边栏"
+    "eyecare" -> "护眼"
+    "loadanim" -> "启动动画"
+    "weather" -> "天气"
+    "about" -> "关于"
+    "diag" -> "诊断"
+    "market" -> "市场"
+    // ★ 分类页（cat:sys / cat:apps ...）必须走 Catalog —— 这里以前自己维护一张表，
+    //   漏了 cat: 前缀，结果每个分类页的顶栏都写成「功能」，看着就像串页了。
+    else -> Catalog.titleOf(route)
+}
+
+// =====================================================================
+//  动效组件
+// =====================================================================
+
+/** 列表项入场：stagger 淡入 + 上移，只在前 10 项做，避免滚动回弹时反复播。 */
+@Composable
+private fun EnterItem(index: Int, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay((index.coerceIn(0, 8) * 28).toLong())
+        shown = true
+    }
+    val p by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = UiMotion.out(260),
+        label = "enter"
+    )
+    Box(
+        Modifier.graphicsLayer {
+            alpha = p
+            translationY = (1f - p) * 18.dp.toPx()
+        }
+    ) {
+        content()
+    }
+}
+
+internal fun ScalingLazyListScope.enter(index: Int, content: @Composable () -> Unit) {
+    item { EnterItem(index) { content() } }
+}
+
+// =====================================================================
+//  基础控件
+// =====================================================================
+
+// =====================================================================
+//  手表版专属配色 —— watchOS 深色
+//
+//  ★ 为什么不用 Wear 的 Chip 默认色：`androidx.wear.compose.material` 的默认
+//    Colors 把 primary 定成 #AECBFA（浅蓝），而 `ChipDefaults.primaryChipColors()`
+//    直接拿 primary 当底色 —— 于是深色背景上出现一排**浅蓝胶囊**，
+//    和另外两套（HyperOS 浅色 / AI 手绘深色）完全串味。
+//    这里改成 watchOS 的形态：深灰行、白字、蓝色只用在图标上。
+// =====================================================================
+// ★ 2026-11-20：这五个颜色从 `val` 常量改成**跟随明暗的 composable getter**。
+//   上一版写成常量，导致切到浅色后背景变白了、卡片还是深灰、字还是白的
+//   （真机截图确认：浅底 + 深卡片，像贴了一块黑胶布）。
+//   改成 @Composable get 之后，同一个名字在深/浅两套下各自取到正确的值，
+//   调用点一行都不用动 —— 这也是当初把它们集中成常量的好处。
+private val WearCard: Color
+    @Composable get() = if (LocalWatchDark.current) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
+
+private val WearCardPressed: Color
+    @Composable get() = if (LocalWatchDark.current) Color(0xFF262C38) else Color(0xFFE7ECF3)
+
+private val WearTitle: Color
+    @Composable get() = if (LocalWatchDark.current) Color(0xFFF2F4F8) else Color(0xFF111114)
+
+private val WearSubText: Color
+    @Composable get() = if (LocalWatchDark.current) Color(0xCC97A0B0) else Color(0xFF6B7280)
+
+private val WearAccent: Color
+    @Composable get() = if (LocalWatchDark.current) Color(0xFF64A8FF) else Color(0xFF0A84FF)
+
+/** 可点的 Chip：自带按压缩放，点下去有回应。 */
+@Composable
+internal fun WNav(
+    index: Int,
+    title: String,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit
+) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    // 按下 110ms 快速下沉（手指要有即时回应），抬起用弹簧回弹（不排队）
+    val pressSpec = if (pressed) UiMotion.out<Float>(110) else UiMotion.still<Float>()
+    val scale by animateFloatAsState(
+        if (pressed) 0.96f else 1f, pressSpec, label = "navPress"
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (pressed) WearCardPressed else WearCard)
+            .clickable(interactionSource = src, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            WearIcon(icon)
+            Spacer(Modifier.width(9.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.body1,
+                color = WearTitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.caption3,
+                    color = WearSubText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Text("›", fontSize = 17.sp, color = WearSubText)
+    }
+}
+
+/** 开关项。 */
+@Composable
+internal fun WToggle(
+    title: String,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(WearCard)
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            WearIcon(icon)
+            Spacer(Modifier.width(9.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.body1,
+                color = WearTitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.caption3,
+                    color = WearSubText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        // ★ Wear 的 Switch 默认配色是从 MaterialTheme.primary 推的，
+        //   在我们的深色体系里会变成琥珀色（和蓝 accent 打架，看着像别的风格的控件）。
+        //   这里显式指定，和本套的蓝色 accent 保持一致。
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = WearAccent,
+                // 未选中态也要跟随明暗：深色下是"白 20% 的半透轨道"，
+                // 浅色下那样等于白底上画白轨道，开关会整块消失
+                uncheckedThumbColor = if (LocalWatchDark.current) Color(0xFF6E7686) else Color(0xFF9AA3AF),
+                uncheckedTrackColor = if (LocalWatchDark.current) Color(0x33FFFFFF) else Color(0x1F000000)
+            )
+        )
+    }
+}
+
+/** 图标：白底 12% 的圆角块 + 主题色 glyph。 */
+@Composable
+internal fun WearIcon(icon: ImageVector) {
+    Box(
+        Modifier
+            .size(26.dp)
+            .clip(RoundedCornerShape(9.dp))
+            // 图标块的底：深色是白 12%，浅色必须换成黑 6%，否则白底上看不见
+            .background(if (LocalWatchDark.current) Color(0x1FFFFFFF) else Color(0x0F000000)),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.graphics.vector.rememberVectorPainter(icon),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                if (LocalWatchDark.current) Color(0xFF9EC5FF) else Color(0xFF0A84FF)
+            )
+        )
+    }
+}
+
+/** 参数滑杆项。必须挂在 ScalingLazyListScope 上，内部才能用 enter()。 */
+internal fun ScalingLazyListScope.WSliderItem(
+    index: Int,
+    title: String,
+    value: Int,
+    range: IntRange,
+    unit: String = "",
+    onChange: (Int) -> Unit
+) {
+    enter(index) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Text(
+                text = "$title　$value$unit",
+                style = MaterialTheme.typography.caption1,
+                color = WearSubText,
+                modifier = Modifier.padding(start = 8.dp, bottom = 1.dp)
+            )
+            InlineSlider(
+                value = value,
+                onValueChange = { v -> onChange(v.coerceIn(range)) },
+                valueProgression = range,
+                increaseIcon = { Text("+", style = MaterialTheme.typography.caption1) },
+                decreaseIcon = { Text("−", style = MaterialTheme.typography.caption1) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  首页
+// =====================================================================
+
+// ★ 以前这里有一份「首页平铺 11 个功能」的 HOME 列表（HomeEntry + 11 条目）。
+//   改成「底栏分类 → 分类页」之后它已经没人用了，但里面还留着过期的文案
+//   （例如侧边栏写着「两组」）。留着它 = 留着会骗人的死数据，直接删掉。
+
+@Composable
+private fun WHome(a: MainActivity, go: (String) -> Unit) {
+    val p = a.prefs()
+    val mode = remember { PerfEngine.readMode(a) }
+    val guard = remember { p.getBoolean("a11y_guard", true) }
+    val island = remember { p.getBoolean("island_on", true) }
+
+    WearPage(
+        title = "MIMU Pro",
+        subtitle = listOfNotNull(
+            PerfEngine.MODE_NAME[mode],
+            if (island) "灵动通知开" else null,
+            if (guard) "守护中" else null
+        ).joinToString(" · ")
+    ) {
+        // 一级 = 分类。点进去才是功能列表 —— 手表上一屏只放 5 行，绝不能堆 15 个功能。
+        Catalog.groups.forEachIndexed { i, g ->
+            enter(i) {
+                WNav(i, g.title, g.summary, g.icon) { go(Catalog.catRoute(g.key)) }
+            }
+        }
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "上限 ${PerfEngine.currentFreqGhz()} GHz · ${PerfEngine.onlineCores()} 核在线",
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 分类页：一个分类一页。
+ * 这里只列该分类下的功能项，点进去就是独立的功能页 —— 也就是「一个选项、一个项目分类一页」。
+ */
+@Composable
+private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
+    val group = Catalog.group(key)
+    if (group == null) {
+        // 路由拼错时不崩、不白屏，给一条可返回的提示
+        WearPage("未知分类", key, null) {
+            enter(0) {
+                Text(
+                    "这个分类不存在：$key",
+                    style = MaterialTheme.typography.caption2,
+                    color = Color(0x889AA0AA),
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+        }
+        return
+    }
+    WearPage(group.title, group.summary, null) {
+        group.items.forEachIndexed { i, f ->
+            enter(i) {
+                WNav(i, f.title, f.summary, f.icon) { go(f.route) }
+            }
+        }
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "${group.items.size} 项 · 左右滑动返回",
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x667D8593),
+                modifier = Modifier.padding(horizontal = 10.dp)
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  外观
+// =====================================================================
+
+@Composable
+private fun WAppearance(a: MainActivity, back: () -> Unit) {
+    val p = a.prefs()
+    val cur = a.uiStyleState.value
+    var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
+
+    WearPage("外观", "当前：${cur.label}", back) {
+        enter(0) {
+            WToggle(
+                "官方 Wear 界面",
+                "弧形滚动 + Chip 列表",
+                Icons.Rounded.Settings,
+                cur == UiStyle.WATCH
+            ) { if (it) a.setUiStyle(UiStyle.WATCH) else a.setUiStyle(UiStyle.MIUIX) }
+        }
+        // ★ 2026-11-20：AI 自绘版从日常入口撤下（用户：和 MIMUX 太像），
+        //   只能从「开发者选项 → 实验」切。这里必须保留 MIMUX 这一项 ——
+        //   已经切到 AI 版的人要靠它切回来，否则会被锁在 AI 界面里出不去。
+        enter(1) {
+            WToggle(
+                "MIMUX（miuix）",
+                "原有界面，功能最全",
+                Icons.Rounded.Bolt,
+                cur == UiStyle.MIUIX
+            ) { if (it) a.setUiStyle(UiStyle.MIUIX) else a.setUiStyle(UiStyle.WATCH) }
+        }
+        enter(3) {
+            WToggle(
+                "减少动态效果",
+                "只保留 180ms 交叉淡入",
+                Icons.Rounded.Visibility,
+                reduced
+            ) { v ->
+                reduced = v
+                p.edit().putBoolean("reduced_motion", v).apply()
+                Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
+            }
+        }
+        item {
+            Text(
+                text = "三套界面彼此独立，切换即时生效，不需要重启 Activity。",
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  灵动通知
+// =====================================================================
+
+@Composable
+private fun WIsland(a: MainActivity, back: () -> Unit) {
+    val p = a.prefs()
+    var on by remember { mutableStateOf(p.getBoolean("island_on", true)) }
+    var media by remember { mutableStateOf(p.getBoolean("island_media", true)) }
+    var ignoreSys by remember { mutableStateOf(p.getBoolean("island_ignore_sys", true)) }
+    var max by remember { mutableStateOf(p.getInt("island_max", IslandCfg.DEF_MAX)) }
+    var item by remember { mutableStateOf(p.getInt("island_item", IslandCfg.DEF_ITEM)) }
+    var timeout by remember { mutableStateOf(p.getInt("island_timeout", IslandCfg.DEF_TIMEOUT)) }
+
+    fun persist() {
+        p.edit()
+            .putBoolean("island_on", on)
+            .putBoolean("island_media", media)
+            .putBoolean("island_ignore_sys", ignoreSys)
+            .putInt("island_max", max)
+            .putInt("island_item", item)
+            .putInt("island_timeout", timeout)
+            .apply()
+        Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
+        Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
+        Root.setProp(IslandCfg.P_IGNORE_SYS, if (ignoreSys) 1 else 0)
+        Root.setProp(IslandCfg.P_MAX, max)
+        Root.setProp(IslandCfg.P_ITEM, item)
+        Root.setProp(IslandCfg.P_TIMEOUT, timeout)
+    }
+
+    WearPage("灵动通知", if (on) "已启用" else "已关闭", back) {
+        enter(0) {
+            WToggle("有通知就直接显示", "忽略一切触发条件", Icons.Rounded.Notifications, on) {
+                on = it; persist()
+            }
+        }
+        enter(1) {
+            WToggle("音乐大卡片", "封面 · 歌名 · 播放控制", Icons.Rounded.PlayArrow, media) {
+                media = it; persist()
+            }
+        }
+        enter(2) {
+            WToggle("忽略系统提示", "USB 调试 / 开发者选项", Icons.Rounded.BugReport, ignoreSys) {
+                ignoreSys = it; persist()
+            }
+        }
+        WSliderItem(3, "最多显示", max, IslandCfg.MIN_MAX..IslandCfg.MAX_MAX, " 条") {
+            max = it; persist()
+        }
+        WSliderItem(4, "卡片高度", item, IslandCfg.MIN_ITEM..IslandCfg.MAX_ITEM, " dp") {
+            item = it; persist()
+        }
+        WSliderItem(5, "普通通知停留", timeout, IslandCfg.MIN_TIMEOUT..IslandCfg.MAX_TIMEOUT, " 秒") {
+            timeout = it; persist()
+        }
+        enter(6) {
+            Button(
+                onClick = {
+                    repeat(3) { i ->
+                        a.sendBroadcast(
+                            Intent(TestNotiReceiver.ACTION)
+                                .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
+                                .putExtra("t", "灵动通知测试 ${i + 1}")
+                                .putExtra("c", "第 ${i + 1} 条 · 堆叠")
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("连发 3 条测试通知") }
+        }
+        enter(7) {
+            Button(
+                onClick = {
+                    a.sendBroadcast(
+                        Intent(TestNotiReceiver.ACTION_CLEAR)
+                            .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("清除测试通知") }
+        }
+    }
+}
+
+// =====================================================================
+//  无障碍守护
+// =====================================================================
+
+@Composable
+private fun WA11y(a: MainActivity, back: () -> Unit) {
+    val p = a.prefs()
+    var on by remember { mutableStateOf(p.getBoolean("a11y_guard", true)) }
+    var flag by remember { mutableStateOf("…") }
+    var services by remember { mutableStateOf("读取中…") }
+    var trace by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    suspend fun refresh() = withContext(Dispatchers.IO) {
+        flag = Root.execAndWait("settings get secure ${A11yCfg.K_ENABLED}").trim()
+        services = Root.execAndWait("settings get secure ${A11yCfg.K_SERVICES}")
+            .trim().ifEmpty { "空" }
+        trace = Root.execAndWait("cat ${A11yCfg.F_TRACE} 2>/dev/null").trim()
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    WearPage(
+        "无障碍守护",
+        if (on) "拦截中 · 系统关掉就写回" else "已关闭 · 不干预",
+        back
+    ) {
+        enter(0) {
+            WToggle("守护开关", "退出应用也不会掉", Icons.Rounded.Accessibility, on) { v ->
+                on = v
+                p.edit().putBoolean("a11y_guard", v).apply()
+                Root.setProp(A11yCfg.P_ON, if (v) 1 else 0)
+            }
+        }
+        enter(1) {
+            WNav(
+                1,
+                "当前状态",
+                if (flag == "1") "已开启 · $services" else "已关闭（$flag）",
+                Icons.Rounded.Info
+            ) { scope.launch { refresh(); msg = "已刷新" } }
+        }
+        enter(2) {
+            Button(
+                onClick = {
+                    Root.exec(
+                        "S=\$(cat ${A11yCfg.F_SNAPSHOT} 2>/dev/null); " +
+                                "if [ -n \"\$S\" ]; then settings put secure ${A11yCfg.K_SERVICES} \"\$S\"; " +
+                                "settings put secure ${A11yCfg.K_ENABLED} 1; echo 已写回; " +
+                                "else echo 没有快照; fi",
+                        dedupKey = "a11y:restore"
+                    ) { out -> msg = out.trim(); scope.launch { refresh() } }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("按快照立即恢复") }
+        }
+        if (msg.isNotBlank()) {
+            item {
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.caption3,
+                    color = Color(0xFF7FD4A0),
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+        }
+        item {
+            Text(
+                text = if (trace.isBlank()) {
+                    "还没有拦截记录。把无障碍打开、退出本应用等十几秒再刷新。"
+                } else {
+                    trace.take(700)
+                },
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  性能
+// =====================================================================
+
+@Composable
+private fun WPerf(a: MainActivity, back: () -> Unit) {
+    var mode by remember { mutableStateOf(PerfEngine.readMode(a)) }
+    var freq by remember { mutableStateOf(PerfEngine.currentFreqGhz()) }
+    var temp by remember { mutableStateOf(PerfEngine.cpuTemp()) }
+
+    LaunchedEffect(mode) {
+        freq = PerfEngine.currentFreqGhz()
+        temp = PerfEngine.cpuTemp()
+    }
+
+    WearPage("性能选择", PerfEngine.MODE_DESC[mode], back) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 10.dp, top = 4.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(freq, style = MaterialTheme.typography.display3)
+                Text(
+                    " GHz",
+                    style = MaterialTheme.typography.caption1,
+                    color = Color(0x99FFFFFF),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
+        }
+        item {
+            Text(
+                text = temp?.let { "SoC ${"%.1f".format(it)}°C · 直接写 sysfs" } ?: "直接写 sysfs",
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(start = 10.dp, bottom = 4.dp)
+            )
+        }
+        for (i in 0 until 3) {
+            enter(i + 1) {
+                WNav(
+                    i + 1,
+                    PerfEngine.MODE_NAME[i],
+                    PerfEngine.MODE_DESC[i] + if (mode == i) " · 当前" else "",
+                    Icons.Rounded.Bolt
+                ) {
+                    mode = i
+                    PerfEngine.apply(i, a)
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  侧边栏 / 护眼 / 启动动画
+// =====================================================================
+
+@Composable
+private fun WSidebar(a: MainActivity, back: () -> Unit) {
+    var on by remember { mutableStateOf(Sidebar.isOn(a)) }
+    val count = remember { Sidebar.apps(a).size }
+    val canDraw = remember { Sidebar.canDraw(a) }
+
+    WearPage("侧边栏", if (on) "已启用 · $count 个 · 两列" else "已关闭", back) {
+        enter(0) {
+            WToggle("启用侧边栏", "右缘热区唤出", Icons.Rounded.Menu, on) { v ->
+                on = v; Sidebar.set(a, v)
+            }
+        }
+        enter(1) {
+            WNav(
+                1,
+                "悬浮窗权限",
+                if (canDraw) "已授予" else "未授予，点这里去授权",
+                Icons.Rounded.Info
+            ) {
+                if (!canDraw) {
+                    try {
+                        a.startActivity(
+                            Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:${a.packageName}")
+                            )
+                        )
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WEyeCare(a: MainActivity, back: () -> Unit) {
+    var on by remember { mutableStateOf(EyeCare.isOn(a)) }
+    var alpha by remember { mutableStateOf(EyeCare.alphaPercent(a)) }
+
+    WearPage("护眼模式", if (on) "琥珀遮罩 $alpha%" else "已关闭", back) {
+        enter(0) {
+            WToggle("启用护眼", "全屏遮罩，不依赖 HAL", Icons.Rounded.Visibility, on) {
+                on = it; EyeCare.set(a, it, alpha)
+            }
+        }
+        WSliderItem(1, "浓度", alpha, 8..32, "%") { v ->
+            alpha = v
+            if (on) EyeCare.set(a, true, v)
+        }
+    }
+}
+
+@Composable
+private fun WLoadAnim(a: MainActivity, back: () -> Unit) {
+    val p = a.prefs()
+    var on by remember { mutableStateOf(p.getBoolean("anim_on", true)) }
+    // 默认 900：三环一次填满 620ms + 收尾，正好走完一个完整动作
+    var ms by remember { mutableStateOf(p.getInt("anim_ms", MotionSpec.LOADER_CAP_MS.toInt())) }
+
+    WearPage("启动加载态", if (on) "上限 ${ms}ms" else "已关闭", back) {
+        enter(0) {
+            WToggle("显示加载态", "三环一次填满，不循环", Icons.Rounded.PlayArrow, on) { v ->
+                on = v
+                // 只写偏好：闸门（LaunchGate）读的是 prefs，原生层只负责窗口背景
+                p.edit().putBoolean("anim_on", v).apply()
+            }
+        }
+        // 上限而不是"停留时长"：准备完就放行，只有卡住时才会用到这个上限
+        WSliderItem(
+            1, "最长等待", ms,
+            MotionSpec.LOADER_MIN_MS.toInt()..MotionSpec.LOADER_MAX_MS.toInt(), "ms"
+        ) { v ->
+            ms = v
+            p.edit().putInt("anim_ms", v).apply()
+        }
+        item {
+            Text(
+                "最短 ${MotionSpec.LOADER_MIN_MS}ms（保证能看到一次填满），" +
+                        "到上限无条件放行。",
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  天气 / 关于 / 诊断 / 工具
+// =====================================================================
+
+@Composable
+private fun WWeather(a: MainActivity, back: () -> Unit) {
+    var w by remember { mutableStateOf(Weather.cached(a)) }
+    var loading by remember { mutableStateOf(false) }
+    val cur = w
+
+    WearPage("天气", cur?.city ?: "未缓存", back) {
+        item {
+            if (cur == null) {
+                Text(
+                    "还没有缓存，点下面刷新（需要联网）。",
+                    style = MaterialTheme.typography.caption2,
+                    color = Color(0x889AA0AA),
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 10.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text("${cur.temp}", style = MaterialTheme.typography.display2)
+                    Text(
+                        "°",
+                        style = MaterialTheme.typography.title2,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+                Text(
+                    "${Weather.desc(cur.code).first} · ${cur.hi}° / ${cur.lo}°",
+                    style = MaterialTheme.typography.caption1,
+                    color = Color(0xCC9AA0AA),
+                    modifier = Modifier.padding(start = 10.dp, bottom = 4.dp)
+                )
+            }
+        }
+        enter(1) {
+            Button(
+                onClick = {
+                    loading = true
+                    Weather.refresh(a) { r ->
+                        w = r
+                        loading = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (loading) "刷新中…" else "刷新") }
+        }
+    }
+}
+
+@Composable
+private fun WAbout(a: MainActivity, back: () -> Unit) {
+    // 关于页三套风格统一用 MIMUX 版式，只有配色不同：
+    // 手表版套 watchColorsOf(LocalWatchDark.current)（OLED 黑底 + systemBlue）。
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp)
+        ) {
+            AboutContent(a)
+        }
+    }
+}
+
+@Composable
+private fun WDiag(a: MainActivity, back: () -> Unit) {
+    var report by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+
+    WearPage("诊断与测试", "注入 · 无障碍 · 状态", back) {
+        enter(0) {
+            Button(
+                onClick = {
+                    msg = "采集中…"
+                    Root.exec(
+                        "echo '--- root ---'; id; " +
+                                "echo '--- 模块 ---'; pm path com.mimu.ui.pro; " +
+                                "echo '--- 注入 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12; " +
+                                "echo '--- 无障碍 ---'; settings get secure ${A11yCfg.K_SERVICES}; " +
+                                "settings get secure ${A11yCfg.K_ENABLED}; " +
+                                "echo '--- 抓栈 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null",
+                        dedupKey = "wear:diag"
+                    ) { out -> report = out; msg = "完成" }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("采集状态") }
+        }
+        item {
+            Text(
+                text = when {
+                    report.isNotBlank() -> report.take(1200)
+                    msg.isNotBlank() -> msg
+                    else -> "和命令行 tools/diag.sh 采的是同一批数据。"
+                },
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WTool(route: String, back: () -> Unit) {
+    val title = when (route) {
+        "spoof" -> "系统伪装"
+        "console" -> "root 控制台"
+        "cast" -> "无线投屏"
+        "webview" -> "WebView"
+        "timer" -> "秒表 / 倒计时"
+        else -> "功能"
+    }
+    WearPage(title, "手表屏不适合表单输入", back) {
+        item {
+            Text(
+                "这个功能需要表单或命令行输入，切到 MIMUX 界面使用完整版本。",
+                style = MaterialTheme.typography.caption2,
+                color = Color(0xCC9AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp)
+            )
+        }
+        enter(1) {
+            Button(onClick = back, modifier = Modifier.fillMaxWidth()) { Text("返回") }
+        }
+    }
+}
+// =====================================================================
+//  市场
+// =====================================================================
+
+@Composable
+private fun WMarket(a: MainActivity, back: () -> Unit) {
+    var items by remember { mutableStateOf(Market.load(a)) }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var activeId by remember { mutableStateOf("") }
+    var pct by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val srcName = when (Market.source(a)) {
+        Market.SRC_GITHUB -> "GitHub 官方"
+        Market.SRC_MIRROR -> "镜像加速"
+        else -> "自定义"
+    }
+
+    fun download(it: MarketItem) {
+        activeId = it.id
+        pct = 0
+        msg = "下载中…"
+        Market.download(
+            a, it,
+            onProgress = { p -> pct = p },
+            onDone = { file, err ->
+                activeId = ""
+                if (file == null) {
+                    msg = err ?: "下载失败"
+                } else {
+                    msg = "安装中…"
+                    Market.install(a, file) { ok, m -> msg = if (ok) "已安装：${it.name}" else m }
+                }
+            }
+        )
+    }
+
+    fun start(item: MarketItem) {
+        if (item.type != "apk") {
+            try {
+                a.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(item.url))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (t: Throwable) {
+                msg = "打不开：${t.message}"
+            }
+            return
+        }
+        if (item.url.isBlank()) {
+            msg = "这一条没有下载地址"
+            return
+        }
+        if (Lanzou.looksLikeLanzou(item.url)) {
+            activeId = item.id
+            msg = "解析蓝奏云直链…"
+            scope.launch(Dispatchers.IO) {
+                val r = Lanzou.resolve(item.url)
+                withContext(Dispatchers.Main) {
+                    if (!r.ok) {
+                        activeId = ""
+                        msg = "解析失败：${r.msg}"
+                    } else {
+                        download(item.copy(url = r.direct))
+                    }
+                }
+            }
+        } else {
+            download(item)
+        }
+    }
+
+    WearPage("市场", "$srcName · ${items.size} 项", back) {
+        enter(0) {
+            Button(
+                onClick = {
+                    busy = true
+                    msg = "拉取中…"
+                    Market.refresh(a) { ok, m, list ->
+                        busy = false
+                        msg = m
+                        items = list
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "刷新中…" else "刷新清单") }
+        }
+        if (msg.isNotBlank()) {
+            item {
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.caption3,
+                    color = Color(0xFF7FD4A0),
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+        }
+        items.forEachIndexed { i, item ->
+            enter(i + 1) {
+                WNav(
+                    i + 1,
+                    item.name,
+                    when {
+                        activeId == item.id -> "下载中 $pct%"
+                        item.summary.isNotBlank() -> item.summary
+                        else -> item.category
+                    },
+                    null
+                ) { if (activeId.isBlank()) start(item) }
+            }
+        }
+        item {
+            Text(
+                "数据源在市场页配置：GitHub 官方 / 镜像加速 / 自定义地址三选一。",
+                style = MaterialTheme.typography.caption3,
+                color = Color(0x889AA0AA),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+
+// =====================================================================
+//  复用 MIMUX 内容的页面（快充加速 / iOS 动效）
+//
+//  ★ 这两页的实现只有一份（ui/SubScreens.kt 的 ChargeBoostContent、
+//   ui/IosMotionContent.kt 的 IosMotionContent），这里只负责套本套的深色配色，
+//   和「关于页」用的是同一套路 —— 避免同一个功能在三套界面里各写一遍慢慢走样。
+// =====================================================================
+
+/** 快充加速（手表版配色：OLED 黑底 + systemBlue）。 */
+@Composable
+private fun WChargeBoost(a: MainActivity, back: () -> Unit) {
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp)
+        ) {
+            ChargeBoostContent(a)
+        }
+    }
+}
+
+/** iOS 动效模块的安装 / 卸载。 */
+@Composable
+private fun WIosMotion(a: MainActivity, back: () -> Unit) {
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp)
+        ) {
+            IosMotionContent(a)
+        }
+    }
+}
+
+// =====================================================================
+//  设置里的两个新页面（手表版，2026-11-20）
+// =====================================================================
+
+/**
+ * 设置捷径 / 应用更新在手表版里直接复用 MIMUX 的实现。
+ *
+ * 为什么不各写一套手表版：这两个都是**低频、偏工具**的页面，
+ * 一套列表 + 一个输入框，写第二遍只会让两边慢慢走样
+ * （项目里已经吃过这个亏：三套界面各写一遍，改一处忘两处）。
+ * 这里只负责套上当前明暗的手表色板，内容完全复用。
+ */
+@Composable
+internal fun WShortcut(a: com.mimu.ui.pro.MainActivity, back: () -> Unit) {
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        com.mimu.ui.pro.ui.SettingsShortcutScreen(a)
+    }
+}
+
+@Composable
+internal fun WUpdate(a: com.mimu.ui.pro.MainActivity, back: () -> Unit) {
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        com.mimu.ui.pro.ui.UpdateScreen(a)
+    }
+}
+
+
+/** 情绪测量（手表版）：复用 MIMUX 的实现，只换当前明暗的手表色板。 */
+@Composable
+internal fun WMood(a: com.mimu.ui.pro.MainActivity, back: () -> Unit) {
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        com.mimu.ui.pro.ui.MoodScreen(a)
+    }
+}

@@ -1,0 +1,134 @@
+package com.mimu.ui.pro.core
+
+import android.os.Handler
+import android.os.Looper
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+
+/**
+ * Root —— root 命令通道（Kotlin 重写版）。
+ *
+ * 设计要点（都是旧版踩过的坑，这里直接规避）：
+ *   ① **永不阻塞主线程**：对外只暴露异步 API，没有同步 run 供 UI 调用
+ *   ② **单线程串行队列**：su 进程一次只跑一个，避免滑块拖动时堆出上百个进程
+ *   ③ **同 key 只保留最后一次**：连续写同一个属性时，中间值直接丢弃
+ *   ④ **超时强杀**：su 弹窗无人应答时 6 秒杀掉，不会永久挂住
+ *   ⑤ **主线程回调**：需要刷新 UI 时用 runOnMain，不用自己 post
+ */
+object Root {
+
+    private const val TIMEOUT_MS = 6000L
+
+    private val pool = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "mimu-root").apply { isDaemon = true }
+    }
+
+    private val pending = ConcurrentHashMap<String, String>()
+    private val main = Handler(Looper.getMainLooper())
+
+    /** 上一次执行是否成功（用于状态展示）。 */
+    @Volatile
+    var lastOk: Boolean = false
+        private set
+
+    /**
+     * 异步执行，不阻塞、不堆积。
+     *
+     * @param dedupKey 去重键。同一个键只执行最后一次投递的命令；
+     *                 传 null 表示不去重（每次都执行）。
+     * @param onDone   完成后回到主线程回调（可空）。
+     */
+    fun exec(
+        cmd: String,
+        dedupKey: String? = null,
+        onDone: ((String) -> Unit)? = null
+    ) {
+        val key = dedupKey ?: "u:${System.nanoTime()}"
+        pending[key] = cmd
+        pool.execute {
+            // 取最新一条；若已被后来的覆盖，这里拿到的就是最后一条，中间值自然丢弃
+            val actual = pending.remove(key) ?: return@execute
+            val out = runBlocking(actual)
+            lastOk = out.ok
+            if (onDone != null) {
+                main.post { onDone(out.text) }
+            }
+        }
+    }
+
+    /** 执行并等待结果（**只允许在后台线程调用**）。 */
+    fun execAndWait(cmd: String): String = runBlocking(cmd).text
+
+    /** 读取一条属性值（后台线程用）。 */
+    fun prop(key: String, def: String = ""): String {
+        val v = execAndWait("getprop $key").trim()
+        return v.ifEmpty { def }
+    }
+
+    /** 写属性（异步去重，同名属性只落最后一次）。 */
+    fun setProp(key: String, value: Any) {
+        exec("resetprop -n $key $value", dedupKey = "prop:$key")
+    }
+
+    fun delProp(key: String) {
+        exec("resetprop --delete $key", dedupKey = "prop:$key")
+    }
+
+    /** 是否有 root（调用会阻塞，请放后台线程）。 */
+    fun available(): Boolean = execAndWait("id").contains("uid=0")
+
+    /** LSPosed 是否装了（Magisk 的 zygisk_lsposed 模块 + /data/adb/lspd）。 */
+    fun hasLsposed(): Boolean {
+        val out = execAndWait(
+            "ls -d /data/adb/modules/zygisk_lsposed /data/adb/lspd 2>/dev/null"
+        )
+        return out.contains("lspd") || out.contains("zygisk_lsposed")
+    }
+
+    /** MIMU Pro 是否已作为模块启用（读 LSPosed 的模块库）。 */
+    fun hasMimuModuleEnabled(): Boolean = execAndWait(
+        "grep -l 'com.mimu.ui.pro' /data/adb/lspd/config/*.db 2>/dev/null | head -1"
+    ).isNotBlank()
+
+    // ---------------- 内部实现 ----------------
+
+    private class Out(val ok: Boolean, val text: String)
+
+    private fun runBlocking(cmd: String): Out {
+        var p: Process? = null
+        return try {
+            p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            val sb = StringBuilder()
+            BufferedReader(InputStreamReader(p.inputStream)).use { r ->
+                r.lineSequence().forEach { sb.append(it).append('\n') }
+            }
+            BufferedReader(InputStreamReader(p.errorStream)).use { r ->
+                r.lineSequence().forEach { sb.append(it).append('\n') }
+            }
+
+            // 超时守护：su 无人应答时强杀，避免永久挂住
+            val proc = p
+            val killer = Thread {
+                try {
+                    Thread.sleep(TIMEOUT_MS)
+                    proc.destroy()
+                } catch (_: Throwable) {
+                }
+            }
+            killer.isDaemon = true
+            killer.start()
+
+            val code = p.waitFor()
+            Out(code == 0, sb.toString())
+        } catch (t: Throwable) {
+            Out(false, t.message ?: "")
+        } finally {
+            try {
+                p?.destroy()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+}

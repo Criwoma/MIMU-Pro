@@ -1,0 +1,47 @@
+{
+  "name": "MIMU 市场（内置）",
+  "note": "清单由项目维护，通过 GitHub 分发",
+  "items": [
+    {
+      "id": "mimu-pro",
+      "name": "MIMU Pro",
+      "summary": "本应用 · 系统增强模块",
+      "version": "3.2.0",
+      "category": "本机",
+      "type": "link",
+      "url": "https://github.com/",
+      "author": "MIMU",
+      "icon": "M"
+    },
+    {
+      "id": "mt-manager",
+      "name": "MT 管理器",
+      "summary": "APK 编辑 / 反编译 / 文件管理",
+      "category": "工具",
+      "type": "link",
+      "url": "https://mt2.cn/",
+      "author": "binmt",
+      "icon": "M"
+    },
+    {
+      "id": "lsposed",
+      "name": "LSPosed",
+      "summary": "Xposed 框架（Vector 分支同源）",
+      "category": "框架",
+      "type": "link",
+      "url": "https://github.com/LSPosed/LSPosed",
+      "author": "LSPosed",
+      "icon": "L"
+    },
+    {
+      "id": "scene",
+      "name": "Scene",
+      "summary": "性能调度 / 温控 / 状态监控",
+      "category": "工具",
+      "type": "link",
+      "url": "https://vtools.omarea.com/",
+      "author": "omarea",
+      "icon": "S"
+    }
+  ]
+}

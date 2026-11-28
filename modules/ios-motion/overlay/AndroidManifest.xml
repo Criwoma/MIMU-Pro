@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RRO（运行时资源覆盖）：只覆盖 android 包里的 anim 资源，
+  不替换 framework-res.apk 本体，所以卸载模块/删除本 APK 就能完全恢复。
+  isStatic=true + 放在 system/overlay 下，开机由 OverlayManagerService 自动启用。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mimu.iosmotion">
+
+    <overlay
+        android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="100" />
+</manifest>

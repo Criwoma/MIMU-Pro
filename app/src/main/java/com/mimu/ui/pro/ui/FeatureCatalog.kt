@@ -1,0 +1,176 @@
+package com.mimu.ui.pro.ui
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Accessibility
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Web
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/**
+ * 功能目录 —— 三套界面**共用同一份清单**。
+ *
+ * 之前每套界面各写一份首页列表，结果手表版缺「系统伪装 / root 控制台 / 计时 / 手电筒 /
+ * 投屏 / WebView」，功能看起来残缺。现在改成：
+ *
+ *   · 这里定义全部功能项与分类（唯一事实来源）；
+ *   · MIMUX 用它渲染分组标题 + 卡片；
+ *   · 手表版用它渲染「分类页 → 功能页」两级导航（一个分类一页、一个功能一页）；
+ *   · AI 自绘版用它渲染分类网格 → 功能卡片。
+ *
+ * 加一个功能只改这里 + 各风格补一个页面，不会再出现「某个风格没这个功能」。
+ */
+data class Feature(
+    /** 路由 key，与各风格 when(route) 分支一一对应。 */
+    val route: String,
+    val title: String,
+    val summary: String,
+    val icon: ImageVector
+)
+
+data class FeatureGroup(
+    val key: String,
+    val title: String,
+    /**
+     * 底栏用的短名（2 个字）。
+     * 手表屏只有 368px 宽，5 个底栏项平均 70px，放不下「系统增强」这种四字名，
+     * 所以分类名和底栏标签分开：title 给页面标题，short 给底栏。
+     */
+    val short: String,
+    /** 分类页 / 分组标题下的一句话说明。 */
+    val summary: String,
+    val icon: ImageVector,
+    val items: List<Feature>
+)
+
+object Catalog {
+
+    // ── 系统增强：都是「跟系统较劲」的能力，放一起 ──
+    private val SYSTEM = FeatureGroup(
+        key = "sys",
+        title = "系统增强",
+        short = "系统",
+        summary = "无障碍 · 性能 · 快充 · 侧边栏",
+        icon = Icons.Rounded.Bolt,
+        items = listOf(
+            // ★ 2026-11-27 用户要求：灵动通知功能尚不成熟，从日常入口撤下，
+            //   入口移到「开发者选项」里（代码与功能都保留，只是不对外露出）。
+            Feature("a11y", "无障碍守护", "系统关掉就当场拦回 · 保活", Icons.Rounded.Accessibility),
+            Feature("perf", "性能选择", "三档 CPU 频率上限 · interactive 调度", Icons.Rounded.Bolt),
+            // 可选功能：直接写充电 IC 的 force_chg_cur（需要 Root，不需要 Hook）
+            Feature("chargeboost", "快充加速", "强制充电电流 400–1200 mA · 需 Root", Icons.Rounded.Bolt),
+            Feature("sidebar", "侧边栏", "右缘白色把手 · 一组两列", Icons.Rounded.Menu)
+        )
+    )
+
+    // ── 应用与投屏：装东西、换身份、投屏 ──
+    // ★ 2026-11-20 用户要求：**「市场」从这里撤下** —— 它只属于开发者选项，
+    //    正常路径（本分类）里点不到、也打不开。见 ui/AppRoot.kt 的 DevOptionsScreen。
+    private val APPS = FeatureGroup(
+        key = "apps",
+        title = "应用与投屏",
+        short = "应用",
+        summary = "WebView · 伪装 · 投屏",
+        icon = Icons.Rounded.Web,
+        items = listOf(
+            Feature("webview", "WebView 锁定", "固定系统 WebView 版本", Icons.Rounded.Web),
+            Feature("spoof", "系统伪装", "伪装机型与版本 · 一键还原", Icons.Rounded.Security),
+            Feature("cast", "无线投屏", "投到电视 / 车机", Icons.Rounded.Cast)
+        )
+    )
+
+    // ── 外观与动效 ──
+    private val LOOK = FeatureGroup(
+        key = "look",
+        title = "外观与动效",
+        short = "外观",
+        summary = "风格 · 动效 · 护眼",
+        icon = Icons.Rounded.Settings,
+        items = listOf(
+            Feature("appearance", "界面风格", "手表版 / AI 自绘版 / MIMUX", Icons.Rounded.Settings),
+            Feature("eyecare", "护眼模式", "琥珀遮罩 · 降蓝光", Icons.Rounded.Visibility),
+            Feature("loadanim", "启动动画", "图标 + 三环转圈", Icons.Rounded.PlayArrow),
+            // 可选 Magisk 模块：App 内一键装/卸，覆盖系统全局转场动画
+            Feature("iosmotion", "iOS 动效", "全局转场动画 · 可选模块", Icons.Rounded.AutoAwesome)
+        )
+    )
+
+    // ── 日常工具 ──
+    private val TOOLS = FeatureGroup(
+        key = "tools",
+        title = "日常工具",
+        short = "工具",
+        summary = "情绪 · 天气 · 计时 · 终端",
+        icon = Icons.Rounded.Timer,
+        items = listOf(
+            // 2026-11-21 新增：用本机真实心率推 RRI 算 HRV（见 MoodScreen.kt 的硬件说明）
+            Feature("mood", "情绪测量", "心率变异性 · 压力参考", Icons.Rounded.Favorite),
+            Feature("weather", "天气", "定位 + 实时温度", Icons.Rounded.Cloud),
+            Feature("timer", "计时", "秒表 / 倒计时", Icons.Rounded.Timer),
+            Feature("torch", "手电筒", "屏幕常亮当灯用", Icons.Rounded.FlashlightOn),
+            Feature("console", "root 控制台", "白名单命令直连 su", Icons.Rounded.Build)
+        )
+    )
+
+    // ── 设置：底栏的最后一格 ──
+    // ★ 2026-11-20 用户要求的三件事：
+    //   ① 「设置」从顶栏齿轮回归成底栏 tab（不再是藏在右上角的入口）；
+    //   ② 「关于」和「诊断与测试」不能再各自独立成一页 —— 合并成「关于与诊断」一个入口，
+    //      进去以后用可折叠的分类承载（默认全收起，点开哪类看哪类）；
+    //   ③ 设置页本身 = 运行环境 + 外观 + 底栏 + 启动 + 关于与诊断，
+    //      由 ui/AppRoot.kt 里的 SettingsScreen 直接渲染，不走 CategoryScreen。
+    private val SETTINGS = FeatureGroup(
+        key = "settings",
+        title = "设置",
+        short = "设置",
+        summary = "关于与诊断 · 设置捷径 · 应用更新 · 外观",
+        icon = Icons.Rounded.Settings,
+        items = listOf(
+            // 关于 + 诊断已经合成一页，不再拆成两个 Feature
+            Feature("about", "关于与诊断", "版本 · 运行状态 · 致谢 · 诊断", Icons.Rounded.Info),
+            // 2026-11-20 新增：把任意应用挂进系统设置首页
+            Feature("shortcut", "设置捷径", "把应用挂进系统设置 · 像 MIMU Pro 一样", Icons.Rounded.Link),
+            // 2026-11-20 新增：GitHub Releases 更新检查
+            Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh)
+        )
+    )
+
+    val groups: List<FeatureGroup> = listOf(SYSTEM, APPS, LOOK, TOOLS, SETTINGS)
+
+    /** 扁平的全部功能项（AI 版网格 / 搜索用）。 */
+    val all: List<Feature> = groups.flatMap { it.items }
+
+    fun group(key: String): FeatureGroup? = groups.firstOrNull { it.key == key }
+
+    fun find(route: String): Feature? = all.firstOrNull { it.route == route }
+
+    /** 顶栏标题：分类页用分类名，功能页用功能名。 */
+    fun titleOf(route: String): String {
+        if (route.isEmpty()) return "MIMU Pro"
+        if (route.startsWith(CAT_PREFIX)) {
+            return group(route.removePrefix(CAT_PREFIX))?.title ?: "功能"
+        }
+        return find(route)?.title ?: "功能"
+    }
+
+    /** 分类页的路由前缀：cat:sys / cat:apps ... */
+    const val CAT_PREFIX = "cat:"
+
+    fun catRoute(key: String) = CAT_PREFIX + key
+}

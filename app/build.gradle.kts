@@ -1,0 +1,96 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.mimu.ui.pro"
+    compileSdk = 37
+    buildToolsVersion = "36.0.0"
+
+    defaultConfig {
+        applicationId = "com.mimu.ui.pro"
+        minSdk = 25
+        targetSdk = 36
+        versionCode = 1
+        versionName = "Beta1"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    // KSP 生成的 xposed_init 要打进 assets（legacy 入口 / API 100 回落用）
+    sourceSets["main"].assets.srcDir("$buildDir/generated/ksp/main/resources")
+    // ★ libxposed API 101 现代入口的三件套，必须作为 Java resources 打进 APK
+    sourceSets["main"].resources.srcDir("src/main/resources")
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // ★ 2026-11-20 低内存调优：**关掉 release 构建的 lint**。
+    //   为什么关：
+    //     · `lintVitalAnalyzeRelease` 会 fork 一个**独立 JVM**，默认堆就能到 1~2G，
+    //       是「构建时吃 2.8G」里最不划算的一块 —— 它只是静态检查，
+    //       在我们这种「一天构建十几次」的节奏里，收益远小于它吃掉的内存。
+    //     · 这台机器内存本来就紧，构建时整机卡顿主要就是它 + 并行 worker。
+    //   需要 lint 的时候单独跑 `gradle :app:lintRelease` 即可，不用每次装配都跑。
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
+    packaging {
+        resources.excludes += setOf(
+            "META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.kotlin_module",
+            "META-INF/LICENSE*", "META-INF/NOTICE*"
+        )
+    }
+
+    buildTypes {
+        release {
+            // ★ 必须开：LSPosed 在每个被注入进程里都会加载模块 dex，
+            //   未混淆时 dex 42MB，实测冷启动被拖到 21 秒、开机直接 start timeout。
+            isMinifyEnabled = true
+            isShrinkResources = false   // 资源名要留给 getIdentifier("ic_launcher") 查
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+}
+
+kotlin {
+    // 工具链 21，字节码目标钉回 17，与 compileOptions 对齐
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation("top.yukonga.miuix.kmp:miuix-android:0.8.8")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    // 情绪测量页要在 Compose 里请求 BODY_SENSORS（rememberLauncherForActivityResult）
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.material:material-icons-extended:1.7.6")
+    // 手表版：官方 Wear Compose（ScalingLazyColumn / Chip / ToggleChip）
+    implementation("androidx.wear.compose:compose-material:1.7.1")
+
+    // YukiHookAPI：只用来生成 legacy assets/xposed_init 入口
+    implementation("com.highcapable.yukihookapi:api:1.2.1")
+    ksp("com.highcapable.yukihookapi:ksp-xposed:1.2.1")
+
+    // legacy API（rovo89 / XposedBridge）：API 100 回落引擎 + 老框架兼容层
+    compileOnly("de.robv.android.xposed:api:82")
+
+    // ★ libxposed API 101：现代入口 MimuXposedModule + Engine101。
+    //   必须 compileOnly —— 运行时由 LSPosed 2.x 提供，打进 APK 会与框架类冲突。
+    //   官方 Maven 有 101.0.0 / 101.0.1 / 102.0.0，这里钉 101.0.1（target=101）。
+    compileOnly("io.github.libxposed:api:101.0.1")
+}

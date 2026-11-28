@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 护眼模式：全屏悬浮遮罩 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 开机静默自愈（把调度拉回可用状态，见 core/BootFix.kt） -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- 天气卡片：ipapi.co 取城市 + open-meteo 取温度（见 core/Weather.kt） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 计时结束的震动反馈 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 2026-11-28：应用内下载更新后直接拉起安装器，需要这个权限 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 情绪测量：读手表心率传感器（bd1820, TYPE_HEART_RATE）推导 RRI/HRV -->
+    <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <!-- Android 13+ 前台服务通知；8.1 上无此权限，声明了也不影响 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="true"
+        android:label="MIMU Pro"
+        android:description="@string/module_desc"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!--
+          双入口模块声明：
+          · 下面这组 legacy meta-data 只服务于 assets/xposed_init（rovo89 / API 100 回落）。
+            xposedminversion 保持 93 是为了让 LSPosed 1.x 与只支持 100 的框架还能加载
+            这个入口；把它改成 101 会让老框架直接拒绝，兜底就没了。
+          · API 101 由 META-INF/xposed/module.prop + java_init.list + scope.list 声明
+            （minApiVersion=100 / targetApiVersion=101），LSPosed 2.x 走这条。
+          · 运行时到底用 101 还是 100，由 XpProbe 做真实行为探测决定，不读版本号。
+        -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="MIMU Pro 界面增强" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposedscope" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 快捷设置磁贴 -->
+        <service
+            android:name=".core.tiles.MimuTileService"
+            android:exported="true"
+            android:icon="@android:drawable/ic_menu_manage"
+            android:label="MIMU Pro"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".core.tiles.EyeCareTileService"
+            android:exported="true"
+            android:icon="@android:drawable/ic_menu_view"
+            android:label="护眼"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".core.tiles.CastTileService"
+            android:exported="true"
+            android:icon="@android:drawable/ic_menu_share"
+            android:label="投屏"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!--
+          保活探针：一个刻意什么都不做的无障碍服务。
+          存在的意义是给「无障碍守护」一个可被系统关掉、也能被写回的目标，
+          这样保活链路可以在真机上闭环验证（而不是靠别人的服务）。
+        -->
+        <service
+            android:name=".core.KeepAliveA11yService"
+            android:exported="true"
+            android:label="MIMU Pro 保活服务"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/a11y_keepalive" />
+        </service>
+
+        <!-- 护眼遮罩的前台 Service -->
+        <service
+            android:name=".core.EyeCareService"
+            android:exported="false" />
+
+        <!-- 侧边栏：前台 Service 承载悬浮窗 -->
+        <service
+            android:name=".core.SidebarService"
+            android:exported="false" />
+
+        <!-- 开机静默自愈 -->
+        <receiver
+            android:name=".core.BootFix"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 灵动岛堆叠验证：发真实通知 / 一键清掉测试通知 -->
+        <receiver
+            android:name=".core.TestNotiReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.mimu.ui.pro.TEST_NOTI" />
+                <action android:name="com.mimu.ui.pro.TEST_NOTI_CLEAR" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 2026-11-28：把下载好的 APK 通过 content:// 交给系统安装器
+             （Android 7+ 禁止 file:// 直传，必须走 FileProvider） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+    </application>
+</manifest>

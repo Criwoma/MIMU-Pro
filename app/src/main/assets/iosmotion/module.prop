@@ -1,0 +1,6 @@
+id=mimu_ios_motion
+name=MIMU iOS 动效
+version=v1.0
+versionCode=1
+author=MIMU
+description=把系统窗口/对话框/吐司动画换成 watchOS 风格的缩放+淡入（RRO 覆盖 framework-res，不改 APK）

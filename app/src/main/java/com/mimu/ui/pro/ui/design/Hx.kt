@@ -1,0 +1,218 @@
+package com.mimu.ui.pro.ui.design
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.ui.watch.LocalWatch
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * Hx —— MIMU Pro 的设计系统（2026-11-22 全量重写为 MIMUX 官方组件）。
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  这次重写的原则（用户 2026-11-22 要求）
+ * ══════════════════════════════════════════════════════════════════════
+ *  「MIMUX 提供的全都用，不用其他的；所有 UI 组件都用官方的。」
+ *
+ *  上一版的问题：组件是官方的，但**组装方式是手搓的** ——
+ *  自己写 Column 骨架、自己画折叠箭头、自己拼开关行（BasicComponent + Switch）。
+ *  结果每一页的间距、层级、按压反馈都差一点，"看着像官方的，用着不像"。
+ *
+ *  这版直接采用 miuix 的官方组装件：
+ *
+ *      ┌─ 以前手搓 ──────────────┬─ 现在官方 ──────────┐
+ *      │ BasicComponent + Switch │ extra.SuperSwitch   │
+ *      │ BasicComponent + onClick│ extra.SuperArrow    │
+ *      │ BasicText 灰字标题      │ basic.SmallTitle    │
+ *      │ 自绘弹窗                │ extra.SuperDialog   │
+ *      └────────────────────────┴─────────────────────┘
+ *
+ *  这些官方组件自带：正确的间距、按压涟漪、动画、无障碍语义 ——
+ *  手搓版永远补不齐的那部分，全归官方管。
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  纪律（延续上一版）
+ * ══════════════════════════════════════════════════════════════════════
+ *  页面里不许写字面量 dp/sp，一律从 [Hx] 取值 —— 改一处全局变。
+ */
+object Hx {
+
+    // ── 间距（dp） ──
+    /** 页面左右边距。 */
+    val pageH = 16.dp
+
+    /** 卡片内部左右边距。 */
+    val cardH = 16.dp
+
+    /** 卡片内部上下边距。 */
+    val cardV = 12.dp
+
+    /** 同一组内的元素间距。 */
+    val gap = 8.dp
+
+    /** 不同分组之间的间距（比 gap 大一档，用来分层次）。 */
+    val sectionGap = 18.dp
+
+    /** 分组标题与它下面第一张卡之间。 */
+    val titleGap = 8.dp
+
+    // ── 字号（sp） ──
+    /** 页面主标题。 */
+    const val SP_TITLE = 16f
+
+    /** 卡片行标题 / 正文强调。 */
+    const val SP_ROW = 15f
+
+    /** 普通正文。 */
+    const val SP_BODY = 13f
+
+    /** 次要说明（摘要）。 */
+    const val SP_SUMMARY = 12f
+
+    /** 脚注 / 提示。 */
+    const val SP_CAPTION = 11f
+
+    // ── 行高（sp，跟字号配套，避免挤在一起） ──
+    const val LH_BODY = 19f
+    const val LH_SUMMARY = 16f
+    const val LH_CAPTION = 15f
+}
+
+/**
+ * 页面骨架 —— 所有页面的唯一入口。
+ *
+ * 统一处理三件事，页面里不用再写：
+ *   · 垂直滚动
+ *   · 左右边距（跟随设备形态：表盘窄、手机宽）
+ *   · 底部留白（避开悬浮导航栏）
+ *
+ * 2026-11-22 说明：保持 Column + scroll 的简单形态 ——
+ * 官方 Scaffold 的 TopAppBar/Fab 联动对这块 368dp 宽的表盘没有收益，
+ * 那些组件按需在各页面里用，骨架只负责"滚动 + 边距"这两件必然重复的事。
+ */
+@Composable
+fun HxPage(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            // 底部留白避开悬浮导航栏、左右边距跟随设备形态（表盘 8dp / 手机 16dp）
+            .padding(bottom = LocalWatch.current.dockReserve)
+            .padding(horizontal = LocalWatch.current.pageInset)
+    ) {
+        content()
+    }
+}
+
+/**
+ * 分组标题 —— **官方 SmallTitle**。
+ *
+ * miuix 的 SmallTitle 自带正确的字号、颜色与间距语义，
+ * 不再手写 BasicText + 一串 padding。
+ */
+@Composable
+fun HxSection(text: String, modifier: Modifier = Modifier) {
+    Spacer(Modifier.height(Hx.sectionGap))
+    SmallTitle(text = text, modifier = modifier)
+}
+
+/**
+ * 跳转行 —— **官方 SuperArrow**。
+ *
+ * 带 title / summary / 右侧箭头 / 按压涟漪，替代上一版手拼的
+ * BasicComponent(onClick) 组合。
+ */
+@Composable
+fun HxRow(
+    title: String,
+    summary: String? = null,
+    onClick: (() -> Unit)? = null
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        SuperArrow(
+            title = title,
+            summary = summary,
+            onClick = onClick ?: {}
+        )
+    }
+    Spacer(Modifier.height(Hx.gap))
+}
+
+/**
+ * 内容卡片 —— 官方 Card 包一列，内容自己排版。
+ *
+ * 保留这个抽象是因为"一组静态内容"确实存在（版本信息、说明文），
+ * 但行级交互一律走 [HxRow]（SuperArrow）；带开关的行走 HxSwitch（SuperSwitch）。
+ */
+@Composable
+fun HxCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = Hx.cardH, vertical = Hx.cardV)) {
+            content()
+        }
+    }
+    Spacer(Modifier.height(Hx.gap))
+}
+
+/**
+ * 开关行 —— **官方 SuperSwitch**。
+ *
+ * 替代上一版的手拼三件套：BasicComponent(title/summary) + endActions + Switch。
+ * SuperSwitch 自带开关状态、点击涟漪、summary 随状态变化的官方处理，
+ * 而且 checked/onCheckedChange 直接作为参数，比手拼少写一半代码。
+ */
+@Composable
+fun HxSwitch(
+    title: String,
+    summary: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        SuperSwitch(
+            title = title,
+            summary = summary,
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
+    Spacer(Modifier.height(Hx.gap))
+}
+
+/**
+ * 一段说明文字（灰色，用于卡片下方的补充）。
+ * miuix 没有专门"脚注"组件，这里保持最小手写面（官方 Text + 语义色）。
+ */
+@Composable
+fun HxNote(text: String, modifier: Modifier = Modifier) {
+    Spacer(Modifier.height(2.dp))
+    Text(
+        text = text,
+        modifier = modifier.padding(start = 4.dp),
+        fontSize = Hx.SP_CAPTION.sp,
+        lineHeight = Hx.LH_CAPTION.sp,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    )
+    Spacer(Modifier.height(Hx.gap))
+}

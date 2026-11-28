@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIMU Pro · 智能手表本地增强工具集</title>
+<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI 的插卡智能手表的本地增强工具集：性能调度、充电控制、通知管理、系统级 UI 注入。开源 · MIT 协议。">
+<meta property="og:title" content="MIMU Pro · 智能手表本地增强工具集">
+<meta property="og:description" content="性能调度 · 快充加速 · 护眼 · 投屏 · 设置注入 · 侧边栏 · 诊断。开源，MIT 协议。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⌚</text></svg>">
+<style>
+  :root{
+    --bg:#0a0d12; --bg2:#0f141c; --panel:#131a24; --panel2:#18212e;
+    --line:#1f2a38; --text:#e8eef6; --dim:#8b9aad; --dim2:#5f6f82;
+    --accent:#4c8dff; --accent2:#8b5cf6; --ok:#34d399;
+    --radius:14px; --max:1120px;
+  }
+  @media (prefers-color-scheme:light){
+    :root{
+      --bg:#f8fafc; --bg2:#f1f5f9; --panel:#fff; --panel2:#f8fafc;
+      --line:#e2e8f0; --text:#0f172a; --dim:#5b6b7f; --dim2:#94a3b8;
+      --accent:#2563eb; --accent2:#7c3aed;
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 22px}
+
+  /* ── 导航 ── */
+  nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    background:color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom:1px solid var(--line);
+  }
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:650;font-size:16px;letter-spacing:.2px}
+  .logo-mark{
+    width:26px;height:26px;border-radius:8px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;font-size:14px;
+  }
+  .navlinks{display:flex;gap:22px;font-size:13.5px;color:var(--dim)}
+  .navlinks a:hover{color:var(--text)}
+  @media(max-width:700px){.navlinks{display:none}}
+
+  /* ── Hero ── */
+  .hero{position:relative;padding:86px 0 70px;overflow:hidden}
+  .hero::before{
+    content:"";position:absolute;inset:-40% -20% auto;height:520px;
+    background:radial-gradient(60% 60% at 50% 40%, rgba(76,141,255,.20), transparent 70%),
+               radial-gradient(40% 40% at 80% 20%, rgba(139,92,246,.16), transparent 70%);
+    pointer-events:none;
+  }
+  .hero-inner{position:relative;text-align:center}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:5px 13px;border-radius:99px;font-size:12.5px;
+    background:rgba(76,141,255,.10);border:1px solid rgba(76,141,255,.28);color:var(--accent);
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  h1{
+    margin:22px 0 14px;font-size:clamp(32px,6vw,54px);line-height:1.15;
+    font-weight:700;letter-spacing:-.02em;
+  }
+  h1 .grad{
+    background:linear-gradient(120deg,var(--accent),var(--accent2) 70%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lead{max-width:640px;margin:0 auto;color:var(--dim);font-size:16px}
+  .cta{display:flex;gap:12px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:12px 22px;border-radius:11px;font-weight:600;font-size:14.5px;
+    transition:transform .15s ease, filter .15s ease;
+  }
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+  .btn-ghost{border:1px solid var(--line);background:var(--panel);color:var(--text)}
+  .meta{display:flex;gap:20px;justify-content:center;margin-top:26px;font-size:12.5px;color:var(--dim2);flex-wrap:wrap}
+
+  /* ── 通用区块 ── */
+  section{padding:68px 0}
+  .sec-head{text-align:center;margin-bottom:40px}
+  .sec-head h2{font-size:clamp(22px,3.4vw,30px);font-weight:660;letter-spacing:-.01em}
+  .sec-head p{color:var(--dim);margin-top:9px;font-size:14.5px}
+
+  /* ── 功能网格 ── */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px;transition:border-color .18s ease, transform .18s ease;
+  }
+  .card:hover{border-color:color-mix(in srgb,var(--accent) 40%, var(--line));transform:translateY(-2px)}
+  .card .ico{
+    width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
+    background:rgba(76,141,255,.11);font-size:17px;margin-bottom:13px;
+  }
+  .card h3{font-size:15px;font-weight:620;margin-bottom:6px}
+  .card p{color:var(--dim);font-size:13.5px;line-height:1.65}
+
+  /* ── 界面风格 ── */
+  .styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  .style-card{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);border-radius:var(--radius);padding:24px;
+  }
+  .style-card .tag{
+    display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:99px;
+    background:rgba(139,92,246,.12);color:var(--accent2);margin-bottom:11px;
+  }
+  .style-card h3{font-size:16px;margin-bottom:8px}
+  .style-card p{color:var(--dim);font-size:13.5px}
+  .style-card ul{margin-top:12px;padding-left:17px;color:var(--dim);font-size:13px}
+  .style-card li{margin:4px 0}
+
+  /* ── 安装步骤 ── */
+  .steps{counter-reset:s;display:grid;gap:12px;max-width:760px;margin:0 auto}
+  .step{
+    counter-increment:s;position:relative;padding:16px 20px 16px 56px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:14px;
+  }
+  .step::before{
+    content:counter(s);position:absolute;left:18px;top:15px;
+    width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+    background:rgba(76,141,255,.13);color:var(--accent);font-size:12.5px;font-weight:700;
+  }
+  .step code{
+    background:var(--panel2);border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+
+  /* ── 更新日志 ── */
+  .log-list{max-width:820px;margin:0 auto;display:grid;gap:10px}
+  .log-item{
+    display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:start;
+    padding:14px 0;border-bottom:1px solid var(--line);
+  }
+  .log-item:last-child{border-bottom:0}
+  .log-ver{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--accent);padding-top:2px}
+  .log-body{font-size:13.5px;color:var(--dim)}
+  .log-body b{color:var(--text);font-weight:600}
+  .badge{
+    display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:99px;
+    background:rgba(52,211,153,.13);color:var(--ok);margin-left:6px;vertical-align:1px;
+  }
+
+  /* ── 页脚 ── */
+  footer{border-top:1px solid var(--line);padding:36px 0;color:var(--dim2);font-size:13px}
+  footer .wrap{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+  footer .links{display:flex;gap:18px}
+  footer a:hover{color:var(--text)}
+  .disclaimer{
+    margin-top:26px;padding:15px 18px;border-radius:11px;
+    background:var(--panel);border:1px solid var(--line);
+    color:var(--dim);font-size:12.5px;line-height:1.7;text-align:center;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="logo">
+      <span class="logo-mark">⌚</span>
+      <span>MIMU Pro</span>
+    </div>
+    <div class="navlinks">
+      <a href="#features">功能</a>
+      <a href="#styles">界面</a>
+      <a href="#install">安装</a>
+      <a href="#changelog">更新</a>
+      <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════ Hero ══════ -->
+<header class="hero">
+  <div class="wrap hero-inner">
+    <span class="pill"><span class="dot"></span>Beta1 · 已开源 · MIT</span>
+    <h1>让插卡手表<br><span class="grad">用得顺手一点</span></h1>
+    <p class="lead">
+      MIMU Pro 是一款面向搭载 MIMU UI 的插卡智能手表的本地增强工具集。
+      性能调度、充电控制、通知管理、系统级界面注入 —— 所有能力都在设备本地完成，
+      不依赖任何云端服务。
+    </p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">
+        ↓ 下载最新版
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/Criwoma/MIMU-Pro">
+        ★ 查看源码
+      </a>
+    </div>
+    <div class="meta">
+      <span>Android 8.1+</span>
+      <span>·</span>
+      <span>Kotlin / Compose</span>
+      <span>·</span>
+      <span>APK 约 2.6 MB</span>
+      <span>·</span>
+      <span>需 Root + 模块框架</span>
+    </div>
+  </div>
+</header>
+
+<!-- ══════ 功能 ══════ -->
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>主要功能</h2>
+      <p>每一项都针对小屏手表的使用场景做过取舍</p>
+    </div>
+    <div class="grid">
+
+      <div class="card">
+        <div class="ico">⚡</div>
+        <h3>性能调度</h3>
+        <p>节能 / 均衡 / 高性能三档，按设备实际最高频率自适应计算，按负载升降，不锁频。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🔋</div>
+        <h3>快充加速</h3>
+        <p>通过充电 IC 节点提升目标电流，4 档电流可选；设备不支持可写节点时明确置灰。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🌙</div>
+        <h3>护眼模式</h3>
+        <p>全屏琥珀色遮罩，不依赖 HAL 色彩矩阵即可生效，6 档浓度可调。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">📡</div>
+        <h3>无线投屏</h3>
+        <p>读取系统 WFD 状态与已发现设备，连接交由系统投屏页完成，兼容 Miracast。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🎭</div>
+        <h3>系统伪装</h3>
+        <p>临时改写设备型号 / 显示 ID / 固件版本，重启自动失效，不改动系统分区。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🧩</div>
+        <h3>设置注入</h3>
+        <p>在系统设置首页注入 MIMU Pro 入口卡片，不用单独找图标。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🛡️</div>
+        <h3>无障碍守护</h3>
+        <p>系统 10 秒后自动关闭无障碍？在写入点同步拦截并写回，附完整调用栈。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">📱</div>
+        <h3>侧边栏</h3>
+        <p>屏幕边缘热区唤出应用快捷栏，两组可切换，不占桌面空间。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🖥️</div>
+        <h3>Root 控制台</h3>
+        <p>内置 shell 命令执行与输出回显，排障时不用另装终端。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🔍</div>
+        <h3>诊断工具</h3>
+        <p>注入自检、无障碍抓栈、通知测试、一键导出报告，问题定位不用猜。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🌐</div>
+        <h3>WebView 切换</h3>
+        <p>查看并切换系统当前的 WebView 实现，兼容性排查用得上。</p>
+      </div>
+
+      <div class="card">
+        <div class="ico">🎬</div>
+        <h3>启动动画</h3>
+        <p>应用启动时的图标 + 转圈占位动画，时长与样式可调，减少白屏感。</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ══════ 界面 ══════ -->
+<section id="styles" style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>三套界面，自由切换</h2>
+      <p>同一份功能，三种截然不同的操作感受</p>
+    </div>
+    <div class="styles">
+
+      <div class="style-card">
+        <span class="tag">默认</span>
+        <h3>手表适配版</h3>
+        <p>官方 Wear Compose 构建，为小圆屏与大表冠操作优化。</p>
+        <ul>
+          <li>ScalingLazyColumn 弧形滚动</li>
+          <li>Chip 分类导航（三级）</li>
+          <li>滚动有"贴着手腕转"的手感</li>
+        </ul>
+      </div>
+
+      <div class="style-card">
+        <span class="tag">表单友好</span>
+        <h3>MIMUX</h3>
+        <p>基于 miuix 官方组件，适合伪装、投屏、控制台这类需要完整表单的功能。</p>
+        <ul>
+          <li>SuperSwitch / SuperArrow 官方组装件</li>
+          <li>分组卡片 + 分隔线结构</li>
+          <li>与系统设置一致的操作习惯</li>
+        </ul>
+      </div>
+
+      <div class="style-card">
+        <span class="tag">新</span>
+        <h3>AI 风格</h3>
+        <p>Compose Foundation 手绘布局，信息密度更高，支持深色与浅色主题。</p>
+        <ul>
+          <li>深色：深蓝渐变 / 浅色：近白灰蓝</li>
+          <li>紫色强调色，卡片式排布</li>
+          <li>设置 → 外观 可随时切换</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ══════ 安装 ══════ -->
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>安装</h2>
+      <p>需要 Root 与模块框架（Vector 2.1 已验证）</p>
+    </div>
+    <div class="steps">
+      <div class="step">下载并安装 APK（<code>MIMU-Pro-Beta1.apk</code>）</div>
+      <div class="step">授予<strong>悬浮窗权限</strong>与<strong>通知使用权</strong>（灵动通知、护眼、侧边栏需要）</div>
+      <div class="step">安装 <strong>Vector</strong>（或兼容框架）并启用 MIMU Pro 模块</div>
+      <div class="step">作用域勾选：<code>com.android.settings</code>、<code>com.android.systemui</code>、<code>android</code></div>
+      <div class="step">重启设备，让系统进程中的 Hook 生效</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════ 更新日志 ══════ -->
+<section id="changelog" style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>版本更新</h2>
+      <p>从 3.13.0 到 Beta1 的主要变化</p>
+    </div>
+    <div class="log-list">
+
+      <div class="log-item">
+        <div class="log-ver">Beta1<span class="badge">当前</span></div>
+        <div class="log-body">
+          <b>首个开源发行版。</b>市场与更新接口迁移到 GitHub；新增 GitHub Pages 后台管理；
+          AI 风格加入浅色主题；灵动通知全量重写（折叠 / 展开 / 多通知堆叠）；
+          修复设置打开卡死；开发者密码改为 SHA256 哈希；许可证 MIT。
+        </div>
+      </div>
+
+      <div class="log-item">
+        <div class="log-ver">3.36.0</div>
+        <div class="log-body">
+          <b>移除蓝牙模式整套功能</b>（应用隐藏、通知拦截、场景切换加速）。
+          因多次造成系统级事故，相关 Hook 与设置页全部下线。
+        </div>
+      </div>
+
+      <div class="log-item">
+        <div class="log-ver">3.35.0</div>
+        <div class="log-body">
+          <b>灵动通知重写第一版：</b>修复过滤逻辑的运算符优先级 bug（此前所有垃圾通知都会上岛）。
+        </div>
+      </div>
+
+      <div class="log-item">
+        <div class="log-ver">3.34.0</div>
+        <div class="log-body">
+          <b>MIMUX 组件体系迁移：</b>开关行改用官方 SuperSwitch，跳转行改用 SuperArrow；
+          关于页整页重写，致谢改由 Credits.kt 统一渲染。
+        </div>
+      </div>
+
+      <div class="log-item">
+        <div class="log-ver">3.33.0</div>
+        <div class="log-body">
+          <b>性能调度改为自适应：</b>不再写死 1.1/1.3/1.6 GHz，按设备实际最高频率换算，
+          换一台表也不会显示错的上限。
+        </div>
+      </div>
+
+      <div class="log-item">
+        <div class="log-ver">3.13.0</div>
+        <div class="log-body">
+          三套界面并存、蓝牙模式、市场本地后台、灵动岛（SystemUI 注入版）等。
+          本次开源的基准起点。
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ══════ 页脚 ══════ -->
+<footer>
+  <div class="wrap">
+    <div>© 2026 MIMU Pro Contributors · MIT License</div>
+    <div class="links">
+      <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
+      <a href="https://github.com/Criwoma/MIMU-Pro/releases">发行版</a>
+      <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/CHANGELOG.md">变更记录</a>
+      <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/README.md">文档</a>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="disclaimer">
+      MIMU Pro 会修改系统属性并注入系统进程，存在导致设备异常的风险，使用前请自行评估并做好备份。<br>
+      本项目仅供学习与技术研究使用，不收集任何用户数据，不含任何网络上报逻辑。
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

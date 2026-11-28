@@ -1,0 +1,234 @@
+package com.mimu.ui.pro.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.BuildConfig
+import com.mimu.ui.pro.MainActivity
+import com.mimu.ui.pro.core.UpdateChecker
+import com.mimu.ui.pro.core.UpdateDownloader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.extra.SuperDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * UpdateScreen —— 「应用更新」（2026-11-28 按用户要求重写）。
+ *
+ * ── 这次改了什么 ──
+ *  ① 隐藏更新源：不再让用户填 owner/repo，仓库固定为官方仓库。
+ *     想换仓库的在开发者选项里改（普通用户不需要看到这个词）。
+ *  ② 检查完弹窗：以前是把结果铺成一个列表塞在页面里，得往下翻才看见；
+ *     现在直接弹窗，一眼就知道「有没有新版本 / 有多大 / 更新了什么」。
+ *  ③ 应用内下载：以前只能「用浏览器打开」，跳出去还得手动找包；
+ *     现在点一下就下，带进度，下完直接拉起系统安装器。
+ */
+@Composable
+fun UpdateScreen(a: MainActivity) {
+    val c = MiuixTheme.colorScheme
+    val scope = rememberCoroutineScope()
+
+    // 仓库固定为官方仓库；开发者选项里可以改，优先读配置
+    val repo = a.prefs().getString(UpdateChecker.KEY_REPO, "")
+        .orEmpty()
+        .ifBlank { "Criwoma/MIMU-Pro" }
+
+    var checking by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var release by remember { mutableStateOf<UpdateChecker.Release?>(null) }
+    var newer by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableIntStateOf(0) }
+
+    fun check() {
+        if (checking) return
+        checking = true
+        msg = ""
+        release = null
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { UpdateChecker.latest(repo) }
+            checking = false
+            r.onSuccess { rel ->
+                release = rel
+                newer = UpdateChecker.isNewer(BuildConfig.VERSION_NAME, rel.tag)
+                showDialog = true          // ★ 检查完直接弹窗
+            }.onFailure { e ->
+                msg = e.message ?: "检查失败"
+            }
+        }
+    }
+
+    fun startDownload(rel: UpdateChecker.Release) {
+        if (rel.apkUrl.isBlank()) {
+            msg = "这个发行版没有附带 APK"
+            return
+        }
+        if (downloading) return
+        downloading = true
+        progress = 0
+        val name = rel.apkName.ifBlank { "mimu-" + rel.tag + ".apk" }
+        UpdateDownloader.download(
+            ctx = a,
+            url = rel.apkUrl,
+            fileName = name,
+            onProgress = { p -> progress = p },
+            onDone = { file, err ->
+                downloading = false
+                if (file != null) {
+                    msg = "下载完成，正在拉起安装器…"
+                    val e = UpdateDownloader.install(a, file)
+                    if (e != null) msg = "下载完成但无法安装：" + e + "（请允许「安装未知应用」）"
+                } else {
+                    msg = "下载失败：" + (err ?: "未知原因")
+                }
+            }
+        )
+    }
+
+    PageShell {
+        InfoCard(
+            "当前版本 " + BuildConfig.VERSION_NAME + "（" + BuildConfig.VERSION_CODE + "）。\n" +
+                    "检查是否有新的发行版；有新版本可以直接在这里下载安装。"
+        )
+
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = { check() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            BasicText(if (checking) "检查中…" else "检查更新")
+        }
+
+        if (msg.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            BasicText(
+                text = msg,
+                style = TextStyle(fontSize = 11.5.sp, color = c.primary)
+            )
+        }
+
+        // ── 下载进度 ──
+        if (downloading) {
+            Spacer(Modifier.height(12.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    BasicText(
+                        text = "正在下载… " + progress + "%",
+                        style = TextStyle(fontSize = 13.sp, color = c.onSurface)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.Canvas(
+                        Modifier.fillMaxWidth().height(6.dp)
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        drawRoundRect(
+                            color = androidx.compose.ui.graphics.Color(0xFF3A3F4B),
+                            size = androidx.compose.ui.geometry.Size(w, h),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                        )
+                        drawRoundRect(
+                            color = androidx.compose.ui.graphics.Color(0xFF6EA8FF),
+                            size = androidx.compose.ui.geometry.Size(w * (progress / 100f), h),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── 上次结果（弹窗关掉后还能回看）──
+        release?.let { rel ->
+            Spacer(Modifier.height(12.dp))
+            SectionTitle(if (newer) "有新版本" else "远端版本")
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    BasicText(
+                        text = rel.tag.ifBlank { rel.name },
+                        style = TextStyle(fontSize = 15.sp, color = c.primary)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    BasicText(
+                        text = if (rel.apkName.isNotBlank())
+                            "安装包 " + rel.apkName + " · " + (rel.apkSize / 1024 / 1024) + " MB"
+                        else "这个发行版没有 APK 附件",
+                        style = TextStyle(fontSize = 11.5.sp, color = c.secondary)
+                    )
+                }
+            }
+        }
+    }
+
+    // ── 检查结果弹窗 ──
+    if (showDialog) {
+        val rel = release
+        SuperDialog(
+            show = true,
+            onDismissRequest = { showDialog = false },
+            title = if (newer) "发现新版本" else "已是最新"
+        ) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+                BasicText(
+                    text = if (rel != null) {
+                        (rel.tag.ifBlank { rel.name }) +
+                                (if (rel.apkSize > 0) "\n" + (rel.apkSize / 1024 / 1024) + " MB" else "")
+                    } else "",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+                if (rel != null && rel.notes.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    BasicText(
+                        text = rel.notes.take(400),
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            lineHeight = 18.sp
+                        )
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                if (newer && rel != null && rel.apkUrl.isNotBlank()) {
+                    Button(
+                        onClick = {
+                            showDialog = false
+                            startDownload(rel)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        BasicText(if (downloading) "下载中 " + progress + "%" else "下载并安装")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Button(
+                    onClick = { showDialog = false },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    BasicText("关闭")
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 merge_official.py 从「全局IOS过度动画」模块合并而来；
+     interpolator 引用已按进/退场语义换成公开资源（原为 0x010cXXXX）。 -->
+<set
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/accelerate_interpolator"
+>
+    <translate
+        android:duration="220"
+        android:fromYDelta="0"
+        android:toYDelta="0%"
+    >
+    </translate>
+    <alpha
+        android:duration="220"
+        android:fromAlpha="1"
+        android:toAlpha="0"
+    >
+    </alpha>
+</set>
