@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -175,29 +178,83 @@ fun LaunchGate(a: MainActivity, content: @Composable () -> Unit) {
                         animationSpec = tween(MotionSpec.FADE_MS.toInt())
                     )
         ) {
+            // ★ 2026-11-28 用户要求「应用第一屏重做」。
+            //
+            //   上一版是一块纯色底 + 三环 + 14sp 的 "MIMU Pro" + 10sp 版本号，
+            //   信息量太少、层次也平：看起来像"加载失败页"，不像这个应用的脸。
+            //
+            //   现在按"品牌页"重排（仍然只用 Compose 基础组件，不引资源）：
+            //     ① 底色从纯色改成**纵向渐变**（同色系深→更深），有体积感；
+            //     ② 中间是三环 + 居中的字母块 "M"（渐变底 + 圆角），Logo 和进度合在一起；
+            //     ③ 名称 20sp SemiBold，版本号做成浅底小胶囊；
+            //     ④ 最下面一行 11sp 的"正在启动"——告诉用户"在动"，不是卡住。
+            //   时长逻辑一行没动（420ms 下限 / anim_ms 上限 / 弱动效直接满环）。
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(bg),
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to bg,
+                            1f to bg.copy(alpha = 0.88f)
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    WatchRings(progress = progress.value)
-                    Spacer(Modifier.height(14.dp))
+                    // 三环当"进度"，中间叠字母块
+                    Box(contentAlignment = Alignment.Center) {
+                        WatchRings(progress = progress.value)
+                        Box(
+                            Modifier
+                                .size(46.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color(0xFF4C8DF6), Color(0xFF2C5FD0))
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BasicText(
+                                text = "M",
+                                style = TextStyle(
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
                     BasicText(
                         text = "MIMU Pro",
                         style = TextStyle(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = fg
                         )
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .background(fg.copy(alpha = 0.10f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        BasicText(
+                            text = BuildConfig.VERSION_NAME,
+                            style = TextStyle(
+                                fontSize = 11.sp,
+                                color = fg.copy(alpha = 0.62f)
+                            )
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
                     BasicText(
-                        text = BuildConfig.VERSION_NAME,
+                        text = "正在启动",
                         style = TextStyle(
-                            fontSize = 10.sp,
-                            color = fg.copy(alpha = 0.45f),
+                            fontSize = 11.sp,
+                            color = fg.copy(alpha = 0.38f),
                             textAlign = TextAlign.Center
                         )
                     )

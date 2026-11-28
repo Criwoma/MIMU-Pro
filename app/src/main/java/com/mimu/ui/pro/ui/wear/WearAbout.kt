@@ -90,6 +90,7 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
                 text = "没有 Root 时 App 可以正常浏览，但性能、灵动通知、" +
                         "无障碍守护会静默失败 —— 它们要写系统节点或注入系统进程。",
                 style = MaterialTheme.typography.caption3,
+                fontSize = 12.sp,
                 color = AboutSub,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
@@ -208,6 +209,8 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
                 Text(
                     text = AboutData.DEVICE,
                     style = MaterialTheme.typography.caption3,
+                    // ★ 2026-11-28 用户反馈字体偏小：设备副标题 12sp
+                    fontSize = 12.sp,
                     color = AboutSub
                 )
             }
@@ -226,6 +229,7 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
             Text(
                 text = AboutData.versionLine,
                 style = MaterialTheme.typography.body1,
+                fontSize = 17.sp,
                 color = AboutAccent
             )
             Spacer(Modifier.width(8.dp))
@@ -234,6 +238,7 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
             Text(
                 text = "code ${AboutData.versionCode}",
                 style = MaterialTheme.typography.caption3,
+                fontSize = 12.sp,
                 color = AboutSub
             )
         }
@@ -246,6 +251,7 @@ private fun AboutSection(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.caption2,
+        fontSize = 12.5.sp,
         color = AboutSub,
         modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 3.dp)
     )
@@ -281,11 +287,14 @@ private fun AboutKvCard(rows: List<Pair<String, String>>) {
                 Text(
                     text = k,
                     style = MaterialTheme.typography.caption1,
+                    // ★ 2026-11-28：键值行整体提一档（键 13.5 / 值 13）
+                    fontSize = 13.5.sp,
                     color = AboutTitle
                 )
                 Text(
                     text = v,
                     style = MaterialTheme.typography.caption3,
+                    fontSize = 13.sp,
                     color = AboutSub,
                     textAlign = TextAlign.End
                 )
@@ -361,6 +370,7 @@ private fun AboutCreditRow(index: Int, name: String, license: String, detail: St
             Text(
                 text = name,
                 style = MaterialTheme.typography.caption1,
+                fontSize = 13.sp,
                 color = AboutTitle
             )
             val showLicense = license.isNotEmpty() && license != "模型服务" && license != "子代理"
@@ -368,6 +378,7 @@ private fun AboutCreditRow(index: Int, name: String, license: String, detail: St
                 Text(
                     text = license,
                     style = MaterialTheme.typography.caption3,
+                    fontSize = 11.5.sp,
                     color = AboutAccent
                 )
             }
@@ -375,6 +386,7 @@ private fun AboutCreditRow(index: Int, name: String, license: String, detail: St
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.caption3,
+                    fontSize = 11.5.sp,
                     color = AboutSub
                 )
             }

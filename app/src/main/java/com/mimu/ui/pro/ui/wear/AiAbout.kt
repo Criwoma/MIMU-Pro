@@ -173,11 +173,11 @@ private fun AAiHero(a: MainActivity, onDev: () -> Unit) {
                 Spacer(Modifier.height(2.dp))
                 BasicText(
                     text = AboutData.DEVICE,
-                    style = TextStyle(fontSize = 10.5.sp, color = WC.sub)
+                    style = TextStyle(fontSize = 12.sp, color = WC.sub)
                 )
                 BasicText(
                     text = AboutData.TAGLINE,
-                    style = TextStyle(fontSize = 10.5.sp, color = WC.sub)
+                    style = TextStyle(fontSize = 12.sp, color = WC.sub)
                 )
             }
         }
@@ -204,7 +204,7 @@ private fun AAiHero(a: MainActivity, onDev: () -> Unit) {
             //   长按入口保留（仍在版本条上），只是不再写在界面上。
             BasicText(
                 text = "code ${AboutData.versionCode}",
-                style = TextStyle(fontSize = 9.5.sp, color = WC.sub)
+                style = TextStyle(fontSize = 11.5.sp, color = WC.sub)
             )
         }
     }
@@ -234,10 +234,10 @@ private fun AAiKv(k: String, v: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        BasicText(text = k, style = TextStyle(fontSize = 13.sp, color = WC.text))
+        BasicText(text = k, style = TextStyle(fontSize = 14.sp, color = WC.text))
         BasicText(
             text = v,
-            style = TextStyle(fontSize = 11.sp, color = WC.sub),
+            style = TextStyle(fontSize = 12.sp, color = WC.sub),
             // 值右对齐：长值（作用域那行）会换行，靠右对齐才不会和键挤在一起
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 2
@@ -270,7 +270,7 @@ private fun AAiDiag(a: MainActivity) {
                 Spacer(Modifier.height(8.dp))
                 BasicText(
                     text = report.take(1200),
-                    style = TextStyle(fontSize = 9.5.sp, color = WC.sub)
+                    style = TextStyle(fontSize = 11.5.sp, color = WC.sub)
                 )
             }
         }
@@ -297,26 +297,26 @@ private fun AAiCredit(index: Int, name: String, license: String, detail: String)
         ) {
             BasicText(
                 text = "$index",
-                style = TextStyle(fontSize = 9.5.sp, color = WC.purple)
+                style = TextStyle(fontSize = 11.sp, color = WC.purple)
             )
         }
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             BasicText(
                 text = name,
-                style = TextStyle(fontSize = 12.5.sp, color = WC.text)
+                style = TextStyle(fontSize = 13.5.sp, color = WC.text)
             )
             val showLicense = license.isNotEmpty() && license != "模型服务" && license != "子代理"
             if (showLicense) {
                 BasicText(
                     text = license,
-                    style = TextStyle(fontSize = 9.5.sp, color = WC.purple)
+                    style = TextStyle(fontSize = 11.sp, color = WC.purple)
                 )
             }
             if (detail.isNotEmpty()) {
                 BasicText(
                     text = detail,
-                    style = TextStyle(fontSize = 9.5.sp, color = WC.sub)
+                    style = TextStyle(fontSize = 11.5.sp, color = WC.sub)
                 )
             }
         }

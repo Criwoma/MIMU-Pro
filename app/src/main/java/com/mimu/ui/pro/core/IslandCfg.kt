@@ -28,6 +28,12 @@ object IslandCfg {
     const val P_MEDIA = "persist.mimupro.island_media"
     const val P_ACTIONS = "persist.mimupro.island_actions"
     const val P_PROGRESS = "persist.mimupro.island_progress"
+    // ── 2026-11-28 新增：宽度 / 透明度 / 自定义背景 ──
+    const val P_WIDTH = "persist.mimupro.island_width"
+    const val P_ALPHA = "persist.mimupro.island_alpha"
+    const val P_BG_ON = "persist.mimupro.island_bg_on"
+    const val P_BG_MODE = "persist.mimupro.island_bg_mode"
+    const val P_BG_PATH = "persist.mimupro.island_bg_path"
 
     const val DEF_ON = 1
     const val DEF_MAX = 3
@@ -61,6 +67,31 @@ object IslandCfg {
     const val MIN_TIMEOUT = 2
     const val MAX_TIMEOUT = 30
 
+    /** 卡片宽度（dp）。0 = 自动（按左右 margin 算），>0 = 固定宽度。 */
+    const val DEF_WIDTH = 0
+    const val MIN_WIDTH = 200
+    const val MAX_WIDTH = 368
+
+    /** 整体不透明度（%）。100 = 完全不透；越低越"透"到背后内容。 */
+    const val DEF_ALPHA = 100
+    const val MIN_ALPHA = 40
+    const val MAX_ALPHA = 100
+
+    const val DEF_BG_ON = 0
+
+    /**
+     * 自定义背景的三种呈现：
+     *   0 不透明  —— 背景图完全盖住，文字压在上面（最清楚）
+     *   1 半透明  —— 背景图 + 暗色蒙版，能隐约看到桌面（最"灵动"）
+     *   2 纯背景  —— 只用背景图，不带暗色蒙版（图亮时字可能看不清，用户自选）
+     */
+    const val DEF_BG_MODE = 1
+    const val MIN_BG_MODE = 0
+    const val MAX_BG_MODE = 2
+
+    /** 背景图落盘位置：SystemUI 是 system uid，读不到 App 私有目录，所以放这里。 */
+    const val BG_FILE = "/data/local/tmp/mimu_island_bg.png"
+
     /** SystemUI 侧读取的运行时配置（全部保持原始单位，渲染时才转 px）。 */
     data class Style(
         val on: Boolean,
@@ -73,7 +104,13 @@ object IslandCfg {
         val ignoreSys: Boolean,
         val media: Boolean,
         val actions: Boolean,
-        val progress: Boolean
+        val progress: Boolean,
+        // ── 2026-11-28 新增：宽度 / 透明度 / 自定义背景 ──
+        val widthDp: Int = 0,
+        val alphaPct: Int = 100,
+        val bgOn: Boolean = false,
+        val bgMode: Int = 1,
+        val bgPath: String = BG_FILE
     )
 
     /** 反射拿隐藏 API，任何失败都回落到默认值，绝不抛给宿主进程。 */
@@ -99,6 +136,11 @@ object IslandCfg {
         ignoreSys = intProp(P_IGNORE_SYS, DEF_IGNORE_SYS, 0, 1) == 1,
         media = intProp(P_MEDIA, DEF_MEDIA, 0, 1) == 1,
         actions = intProp(P_ACTIONS, DEF_ACTIONS, 0, 1) == 1,
-        progress = intProp(P_PROGRESS, DEF_PROGRESS, 0, 1) == 1
+        progress = intProp(P_PROGRESS, DEF_PROGRESS, 0, 1) == 1,
+        widthDp = intProp(P_WIDTH, DEF_WIDTH, 0, MAX_WIDTH),
+        alphaPct = intProp(P_ALPHA, DEF_ALPHA, MIN_ALPHA, MAX_ALPHA),
+        bgOn = intProp(P_BG_ON, DEF_BG_ON, 0, 1) == 1,
+        bgMode = intProp(P_BG_MODE, DEF_BG_MODE, MIN_BG_MODE, MAX_BG_MODE),
+        bgPath = getProp(P_BG_PATH, BG_FILE)
     )
 }

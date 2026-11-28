@@ -3,7 +3,11 @@ package com.mimu.ui.pro.hook
 import android.animation.ValueAnimator
 import android.app.Application
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
@@ -221,12 +225,30 @@ object IslandWindow {
                 }
                 return v
             }
+            // ★ 找不到就**把现场打出来**（只打一次）：
+            //   没有这份清单，就只能看到"回落独立窗口"，永远不知道为什么。
+            if (!probed) {
+                probed = true
+                val types = StringBuilder()
+                for (i in 0 until n) {
+                    val p = params[i] as? WindowManager.LayoutParams ?: continue
+                    val v = views[i] as? View
+                    types.append(p.type).append('/')
+                            .append(v?.javaClass?.simpleName ?: "?")
+                            .append('(').append(v?.height ?: -1).append(") ")
+                }
+                Hook.log("MIMUPro/Island: 没找到 type=2000，当前窗口：$types")
+            }
             null
         } catch (t: Throwable) {
             Hook.log("MIMUPro/Island: 找状态栏窗口失败 → ${t.javaClass.simpleName}: ${t.message}")
             null
         }
     }
+
+    /** 诊断只打一次，避免每秒心跳刷日志。 */
+    @Volatile
+    private var probed = false
 
     // ------------------------------------------------------------------
     //  挂载
@@ -255,6 +277,14 @@ object IslandWindow {
                 addOwnWindow(a, view, width, height, top)
                 host = if (added) 2 else 0
             }
+        } else if (host == 2) {
+            // ★ 2026-11-28 补：**布局完成后再迁回 SystemUI**。
+            //
+            //   SystemUI 刚起来时状态栏窗口还没布局，读到的 height 只有 1px，
+            //   于是第一次只能回落到独立窗口。等它布局好（几百毫秒后），
+            //   下一次 ensure（每秒一次心跳）就能把它挪进状态栏窗口里 ——
+            //   这样最终仍然是"只有一张窗口、跟着状态栏走"，而不是永久回落。
+            tryUpgradeToSystemUi(a, view, width, height, top)
         }
         if (added) update(width, height)
         return if (added) view else null
@@ -284,6 +314,37 @@ object IslandWindow {
             } catch (_: Throwable) {
             }
             false
+        }
+    }
+
+    /**
+     * 把已经回落成独立窗口的画布，迁回 SystemUI 的状态栏窗口。
+     *
+     * 条件：目标窗口已经布局好（高度够装下展开态）。不满足就什么都不做，
+     * 下一秒心跳会再试 —— 不阻塞、不打日志噪音。
+     */
+    private fun tryUpgradeToSystemUi(a: Application, view: FrameLayout, w: Int, h: Int, top: Int) {
+        val parent = statusBarRoot() ?: return
+        val manager = wm ?: return
+        try {
+            manager.removeViewImmediate(view)
+        } catch (_: Throwable) {
+            try {
+                manager.removeView(view)
+            } catch (_: Throwable) {
+            }
+        }
+        added = false
+        lp = null
+        if (bindSystemUi(view, w, h, top)) {
+            added = true
+            host = 1
+            type = TYPE_STATUS_BAR
+            Hook.log("MIMUPro/Island: 已迁回 SystemUI 状态栏窗口 (${w}x$h)")
+        } else {
+            // 迁移失败就老老实实退回独立窗口，绝不留下"两边都没有"的状态
+            addOwnWindow(a, view, w, h, top)
+            host = if (added) 2 else 0
         }
     }
 
@@ -477,6 +538,52 @@ object IslandWindow {
         view.background = GradientDrawable().apply {
             setColor(0xF20D0D10.toInt())
             cornerRadius = if (radiusPx > 0) radiusPx.toFloat() else 0f
+        }
+    }
+
+    /**
+     * 应用自定义背景（2026-11-28 新增）。
+     *
+     * 三种模式（用户指定）：
+     *   0 不透明  —— 背景图 + 不透明暗色底，文字最清楚
+     *   1 半透明  —— 背景图 + 40% 暗色蒙版，能隐约看到桌面
+     *   2 纯背景  —— 只用背景图，不加蒙版（图本身很暗时才好看）
+     *
+     * ★ 为什么背景画在"整块画布"上而不是每张卡片上：
+     *   岛是一叠卡片，逐张画背景会让每张图各自缩放、断层；
+     *   铺一层在底层、卡片改成半透明黑，看起来才像"一张图上的玻璃片"。
+     */
+    fun applyBackground(a: Application, s: com.mimu.ui.pro.core.IslandCfg.Style) {
+        val view = root ?: return
+        if (!s.bgOn) {
+            view.background = null
+            return
+        }
+        try {
+            val f = java.io.File(s.bgPath.ifBlank { com.mimu.ui.pro.core.IslandCfg.BG_FILE })
+            if (!f.exists() || f.length() <= 0) {
+                // 文件没了（比如用户清了 /data/local/tmp）：静默退回纯色，不要让岛变透明看不见
+                view.background = null
+                return
+            }
+            // 采样解码：这块表内存很紧，原图直接 decode 很容易 OOM
+            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+            val bmp = BitmapFactory.decodeFile(f.absolutePath, opts) ?: run {
+                view.background = null
+                return
+            }
+            val img = BitmapDrawable(a.resources, bmp).apply {
+                // 铺满整块画布（岛的尺寸随内容变，缩放由 drawable 自己处理）
+                gravity = Gravity.FILL
+            }
+            view.background = when (s.bgMode) {
+                2 -> img
+                0 -> LayerDrawable(arrayOf(ColorDrawable(0xF2101114.toInt()), img))
+                else -> LayerDrawable(arrayOf(ColorDrawable(0x66000000), img))
+            }
+        } catch (t: Throwable) {
+            Hook.log("MIMUPro/Island: 背景加载失败 → ${t.javaClass.simpleName}: ${t.message}")
+            view.background = null
         }
     }
 

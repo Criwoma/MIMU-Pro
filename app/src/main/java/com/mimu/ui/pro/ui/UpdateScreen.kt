@@ -95,9 +95,14 @@ fun UpdateScreen(a: MainActivity) {
             onDone = { file, err ->
                 downloading = false
                 if (file != null) {
-                    msg = "下载完成，正在拉起安装器…"
-                    val e = UpdateDownloader.install(a, file)
-                    if (e != null) msg = "下载完成但无法安装：" + e + "（请允许「安装未知应用」）"
+                    // ★ 2026-11-28：改成 Root 静默安装（见 UpdateDownloader.install）。
+                    //   ★ 必须切到 IO 线程：install 里要起一次 su 执行 pm install，
+                    //     在主线程上会卡住界面（几百毫秒到几秒，看设备负载）。
+                    msg = "下载完成，正在安装…"
+                    scope.launch {
+                        val e = withContext(Dispatchers.IO) { UpdateDownloader.install(a, file) }
+                        msg = if (e == null) "安装完成" else "安装失败：" + e
+                    }
                 } else {
                     msg = "下载失败：" + (err ?: "未知原因")
                 }

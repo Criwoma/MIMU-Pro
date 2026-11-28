@@ -142,11 +142,12 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                         title = titleOf(route),
                         onBack = if (route.isNotEmpty()) ({ route = "" }) else null
                     )
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
                     AnimatedContent(
                         targetState = route,
                         transitionSpec = { UiTransitions.page(targetState.isNotEmpty(), reduced) },
                         label = "wearNav",
-                        modifier = Modifier.fillMaxWidth().weight(1f)
+                        modifier = Modifier.fillMaxSize()
                     ) { r ->
                         when {
                             r.isEmpty() -> WHome(a) { route = it }
@@ -180,6 +181,20 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "timer" -> WTimer(a, back)
                             else -> WTool(r, back)
                         }
+                    }
+
+                    // ★ 2026-11-28 用户要求：应用内的返回键用 **MD3 官方控件**，并且放在**底部居中**。
+                    //   · 顶部左右角是弧面，放箭头必然贴边（上一版就贴边了）；
+                    //   · 底部中间是这块圆屏最稳的位置，拇指也最容易够到；
+                    //   · 只在子页出现 —— 首页没有"返回"这回事。
+                    if (route.isNotEmpty()) {
+                        WM3BackButton(
+                            onBack = back,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 4.dp)
+                        )
+                    }
                     }
                 }
             }
@@ -265,6 +280,9 @@ internal fun WearPage(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.caption3,
+                    // ★ 2026-11-28：列表页那行状态字（节能 · 灵动通知开 · 守护中）
+                    //   原来只有 11sp，截图里几乎读不出来 —— 提到 12.5sp
+                    fontSize = 13.sp,
                     color = WearSubText,
                     modifier = Modifier.padding(start = 10.dp, bottom = 2.dp)
                 )
@@ -290,17 +308,10 @@ internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
             .fillMaxWidth()
             .height(46.dp)
     ) {
-        if (onBack != null) {
-            // ★ 2026-11-28 重做：原来是一个 Box + 一个"‹"字符 + 手写的按压缩放。
-            //   现在换成 MD3 官方 IconButton + 官方箭头图标（见 WearM3.kt）：
-            //   48dp 热区、按压表面变形、无障碍语义全归官方管，不会再"看着能点、其实只有 30dp"。
-            WM3BackButton(
-                onBack = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 8.dp)
-            )
-        }
+        // ★ 2026-11-28 用户要求：返回键**放到页面底部**、用 MD3 官方控件。
+        //   所以顶栏只留居中的标题，不再在这里画箭头 ——
+        //   圆形表盘的左右上角本来就是弧面，放那儿怎么调都像"挂"在边上。
+        //   底部的按钮在 WearAppRoot 里统一加（见 WM3BackButton）。
         Crossfade(
             targetState = title,
             label = "wearTitle",
@@ -661,6 +672,20 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     var max by remember { mutableStateOf(p.getInt("island_max", IslandCfg.DEF_MAX)) }
     var item by remember { mutableStateOf(p.getInt("island_item", IslandCfg.DEF_ITEM)) }
     var timeout by remember { mutableStateOf(p.getInt("island_timeout", IslandCfg.DEF_TIMEOUT)) }
+    // ★ 2026-11-28 新增：宽度 / 透明度 / 自定义背景（与 MIMUX 那份一一对应）
+    var width by remember { mutableStateOf(p.getInt("island_width", IslandCfg.DEF_WIDTH)) }
+    var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
+    var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
+    var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
+    var bgMsg by remember { mutableStateOf("") }
+    val pickBg = com.mimu.ui.pro.ui.rememberIslandBgPicker(a) { ok, msg ->
+        bgMsg = msg
+        if (ok) {
+            bgOn = true
+            p.edit().putBoolean("island_bg_on", true).apply()
+            Root.setProp(IslandCfg.P_BG_ON, 1)
+        }
+    }
 
     fun persist() {
         p.edit()
@@ -670,6 +695,10 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             .putInt("island_max", max)
             .putInt("island_item", item)
             .putInt("island_timeout", timeout)
+            .putInt("island_width", width)
+            .putInt("island_alpha", alphaPct)
+            .putBoolean("island_bg_on", bgOn)
+            .putInt("island_bg_mode", bgMode)
             .apply()
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
         Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
@@ -677,6 +706,10 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         Root.setProp(IslandCfg.P_MAX, max)
         Root.setProp(IslandCfg.P_ITEM, item)
         Root.setProp(IslandCfg.P_TIMEOUT, timeout)
+        Root.setProp(IslandCfg.P_WIDTH, width)
+        Root.setProp(IslandCfg.P_ALPHA, alphaPct)
+        Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
+        Root.setProp(IslandCfg.P_BG_MODE, bgMode)
     }
 
     WearPage("灵动通知", if (on) "已启用" else "已关闭", back) {
@@ -697,6 +730,13 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         }
         WSliderItem(3, "最多显示", max, IslandCfg.MIN_MAX..IslandCfg.MAX_MAX, " 条") {
             max = it; persist()
+        }
+        // ★ 2026-11-28：尺寸 / 透明度（用户要求岛能调长短、更透）
+        WSliderItem(8, "卡片宽度", width, 0..IslandCfg.MAX_WIDTH, " dp") {
+            width = it; persist()
+        }
+        WSliderItem(9, "整体透明度", alphaPct, IslandCfg.MIN_ALPHA..IslandCfg.MAX_ALPHA, " %") {
+            alphaPct = it; persist()
         }
         WSliderItem(4, "卡片高度", item, IslandCfg.MIN_ITEM..IslandCfg.MAX_ITEM, " dp") {
             item = it; persist()
@@ -729,6 +769,43 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("清除测试通知") }
+        }
+
+        // ── 自定义背景（2026-11-28 新增）──
+        enter(10) {
+            WToggle(
+                "自定义背景",
+                if (bgOn) bgMsg.ifBlank { "已启用" } else "关闭时是纯色卡片",
+                Icons.Rounded.Visibility,
+                bgOn
+            ) { v ->
+                bgOn = v
+                if (!v) {
+                    com.mimu.ui.pro.ui.IslandBg.clear(a) { _, m -> bgMsg = m }
+                }
+                persist()
+            }
+        }
+        if (bgOn) {
+            enter(11) {
+                WToggle("半透明背景", "背景图 + 暗色蒙版（推荐）", Icons.Rounded.Visibility, bgMode == 1) { v ->
+                    bgMode = if (v) 1 else 0; persist()
+                }
+            }
+            enter(12) {
+                WToggle("纯背景", "只用背景图，不加蒙版", Icons.Rounded.Visibility, bgMode == 2) { v ->
+                    bgMode = if (v) 2 else 1; persist()
+                }
+            }
+            enter(13) {
+                // WNav 的第一个参数是**排序号**（入场动画用），不是标题
+                WNav(
+                    13,
+                    "选择背景图片",
+                    bgMsg.ifBlank { "从相册选一张，立即生效" },
+                    Icons.Rounded.Visibility
+                ) { pickBg() }
+            }
         }
     }
 }

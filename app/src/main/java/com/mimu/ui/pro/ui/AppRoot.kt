@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -614,6 +615,51 @@ private fun SectionTitleMx(text: String) {
     )
 }
 
+/**
+ * 分类页的一行：标题 + 副标题（可两行）。
+ *
+ * ★ 为什么不用 miuix 的 BasicComponent：它的 summary 单行裁切、不给省略号，
+ *   长文案会被切在卡片边缘，看起来像"文案写坏了"。这里手排两行，超长才省略。
+ */
+@Composable
+private fun CategoryRow(title: String, summary: String, onClick: () -> Unit) {
+    val c = MiuixTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                text = title,
+                style = TextStyle(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = c.onSurface
+                ),
+                maxLines = 1
+            )
+            BasicText(
+                text = summary,
+                modifier = Modifier.padding(top = 2.dp),
+                style = TextStyle(
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = c.onSurfaceVariantSummary
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        BasicText(
+            text = "›",
+            style = TextStyle(fontSize = 16.sp, color = c.onSurfaceVariantSummary)
+        )
+    }
+}
+
 private fun readLiveLine(): String =
     // ★ 不再显示「上限」：scaling_max_freq 被 SELinux 锁着，普通应用读不到，
     //   原来那一格永远显示 "-- GHz"，看着像坏了。上限值是固定的三档，写在下面对应项里。
@@ -715,11 +761,13 @@ private fun StatusCard(a: MainActivity) {
         // ★ 2026-11-28 用户反馈：卡片太挤，内边距 16/14 撑到 20/18
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // ★ 2026-11-28 用户原话：「实时状态卡里面的 MIMU Pro 太小了，比其他的还小」。
+                //   16sp → 19sp + SemiBold：它是这张卡的**标题**，本来就该比下面的读数重一档。
                 BasicText(
                     text = "MIMU Pro",
                     style = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = MiuixTheme.colorScheme.onSurface
                     )
                 )
@@ -729,13 +777,22 @@ private fun StatusCard(a: MainActivity) {
                 //   固定浮在屏幕右上角 [308,0]-[368,60]，放那儿会被整个盖住。
                 // ★ 版本号改成读 BuildConfig：原来写死 "2.0.0"，和真实版本差了三个大版本，
                 //   属于「界面上的描述和实现不符」，用户会当成 bug。
-                BasicText(
-                    text = BuildConfig.VERSION_NAME,
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.primary
+                // 版本号：浅主色底的小胶囊，和标题拉开层次（以前是一串裸小字）
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    BasicText(
+                        text = BuildConfig.VERSION_NAME,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.primary
+                        )
                     )
-                )
+                }
             }
             Spacer(Modifier.height(8.dp))
             // ★ 实时刷新：每 2 秒读一次 sysfs。
@@ -882,7 +939,11 @@ private fun CategoryScreen(
                     }
                     .onGloballyPositioned { centerY = it.boundsInRoot().center.y }
             ) {
-                BasicComponent(
+                // ★ 2026-11-28：不再用 miuix 的 BasicComponent 排这一行 ——
+                //   它的 summary 是**单行且不省略**，长一点的副标题会被卡片边缘直接切掉
+                //   （截图里「把应用挂进系统设置 · 像 MIMU Pro 一样」就是被切的）。
+                //   这里自己排两行：标题 16sp / 副标题 12.5sp 允许两行 + 省略号。
+                CategoryRow(
                     title = f.title,
                     summary = f.summary,
                     onClick = { go(f.route) }
@@ -1014,7 +1075,11 @@ private fun SettingsScreen(
         ItemCard {
             Catalog.group("settings")?.items?.forEachIndexed { i, f ->
                 if (i > 0) HxDivider()
-                BasicComponent(
+                // ★ 2026-11-28：不再用 miuix 的 BasicComponent 排这一行 ——
+                //   它的 summary 是**单行且不省略**，长一点的副标题会被卡片边缘直接切掉
+                //   （截图里「把应用挂进系统设置 · 像 MIMU Pro 一样」就是被切的）。
+                //   这里自己排两行：标题 16sp / 副标题 12.5sp 允许两行 + 省略号。
+                CategoryRow(
                     title = f.title,
                     summary = f.summary,
                     onClick = { go(f.route) }

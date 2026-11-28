@@ -271,12 +271,13 @@ private fun KvRow(label: String, value: String) {
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, style = TextStyle(fontSize = 13.sp, color = c.onSurface))
+        // ★ 2026-11-28 用户反馈字体偏小：键值行整体提一档
+        Text(text = label, style = TextStyle(fontSize = 14.sp, color = c.onSurface))
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
             modifier = Modifier.weight(1f),
-            style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariantSummary),
+            style = TextStyle(fontSize = 13.sp, color = c.onSurfaceVariantSummary),
             textAlign = TextAlign.End
         )
     }

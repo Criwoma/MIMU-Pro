@@ -480,6 +480,69 @@ object IslandHook {
             }
             if (!hookedAny) log("no NotificationListener subclass matched")
 
+            // ★ 2026-11-28 第四版：**不再猜类名**，直接从基类构造器拿真实子类。
+            //
+            //   这一条是为"灵动通知根本不出现"打的补丁，根因链条是：
+            //     ROM 的监听器类名不在上面那张候选表里 → Class.forName 全部未命中
+            //     → onNotificationPosted 一个都没挂上 → notiCache 永远是空的
+            //     → collect() 返回 null → refresh() 直接 return → **岛永远不出现**。
+            //   日记里只会看到一句 "no NotificationListener subclass matched"，
+            //   而这句日志不打到界面上，表现就是"功能没了"。
+            //
+            //   子类的构造器**一定**会调用基类构造器，所以在基类构造器上挂钩，
+            //   就能在实例刚创建时拿到 `this.javaClass` —— 真实类名，不用猜。
+            //   拿到之后按真实类挂三个回调，和上面那张候选表是同一套逻辑。
+            try {
+                Hook.hookAllConstructors(
+                    Class.forName("android.service.notification.NotificationListenerService"),
+                    object : MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            try {
+                                val inst = param.thisObject ?: return
+                                nlsInstance = inst
+                                val c = inst.javaClass ?: return
+                                if (hookedListeners.add(c.name)) {
+                                    log("discovered listener class: ${c.name}")
+                                    hookListenerMethods(c)
+                                }
+                                queueRefresh()
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+                )
+            } catch (t: Throwable) {
+                log("ctor hook failed: $t")
+            }
+
+            // ★ 安全网：`onBind`。
+            //
+            //   构造器钩子在某些时序下会错过（比如我们的模块比监听器实例晚装载）。
+            //   onBind 在"系统把监听器绑上"时一定会走一次，且**在构造之后、回调之前**，
+            //   所以这里再抓一次实例 + 类，两处互补，缺一不可。
+            try {
+                Hook.hookAllMethods(
+                    Class.forName("android.service.notification.NotificationListenerService"),
+                    "onBind",
+                    object : MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            try {
+                                val inst = param.thisObject ?: return
+                                nlsInstance = inst
+                                val c = inst.javaClass ?: return
+                                if (hookedListeners.add(c.name)) {
+                                    log("discovered listener class (onBind): ${c.name}")
+                                    hookListenerMethods(c)
+                                }
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+                )
+            } catch (t: Throwable) {
+                log("onBind hook failed: $t")
+            }
+
             log("NotificationListenerService trigger hooked")
         } catch (t: Throwable) {
             log("NotificationListenerService hook failed: $t")
@@ -540,6 +603,46 @@ object IslandHook {
                 }
             }
         }, 1500L)
+        // ★ 2026-11-28：主动请求一次**重绑监听器**。
+        //
+        //   为什么需要：SystemUI 的 NotificationListener 实例在我们装载 hook 之前
+        //   就已经构造好了 —— 构造器钩子和 onBind 钩子都赶不上，nlsInstance 一直是 null，
+        //   于是既收不到事件、也没法 getActiveNotifications()，岛永远没数据。
+        //   requestRebind() 会让系统把监听器解绑再绑一次：绑定必然走 onBind，
+        //   我们的钩子就能拿到实例和真实类名，之后一切都通了。
+        //   只请求一次（4 秒后），不做循环 —— 反复重绑会打断通知订阅，得不偿失。
+        h.postDelayed({
+            try {
+                val flat = try {
+                    android.provider.Settings.Secure.getString(
+                        a.contentResolver, "enabled_notification_listeners"
+                    ).orEmpty()
+                } catch (_: Throwable) {
+                    ""
+                }
+                val targets = flat.split(":").filter { it.contains(SYSUI) }
+                if (targets.isEmpty()) {
+                    log("requestRebind skipped: no systemui listener in settings")
+                } else {
+                    val cls = Class.forName("android.service.notification.NotificationListenerService")
+                    val m = cls.getMethod(
+                        "requestRebind", android.content.ComponentName::class.java
+                    )
+                    targets.forEach { n ->
+                        try {
+                            val cn = android.content.ComponentName.unflattenFromString(n) ?: return@forEach
+                            m.invoke(null, cn)
+                            log("requestRebind → $n")
+                        } catch (t: Throwable) {
+                            log("requestRebind one failed: ${t.message}")
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                log("requestRebind failed: ${t.message}")
+            }
+        }, 4000L)
+
         log("bootstrap ok (stacked island + media session)")
     }
 
@@ -559,6 +662,58 @@ object IslandHook {
         } catch (_: Throwable) {
             refreshQueued = false
         }
+    }
+
+    /** 已经挂过回调的监听器类名（构造器会来好几次，别重复挂）。 */
+    private val hookedListeners: MutableSet<String> =
+        java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * 给"真实的"监听器子类挂上三个回调。
+     *
+     * 与 install() 里那张硬编码候选表是同一套逻辑，区别只在**类是怎么来的**：
+     * 这里是从构造器拿到的真实类，所以一定命中。
+     */
+    private fun hookListenerMethods(c: Class<*>) {
+        Hook.hookAllMethods(c, "onNotificationPosted", object : MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    nlsInstance = param.thisObject
+                    val sbn = param.args?.getOrNull(0) as? StatusBarNotification
+                    val k = sbn?.key
+                    if (sbn != null && k != null) {
+                        synchronized(notiCache) { notiCache[k] = sbn }
+                    }
+                    queueRefresh()
+                } catch (_: Throwable) {
+                }
+            }
+        })
+        Hook.hookAllMethods(c, "onNotificationRemoved", object : MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    val sbn = param.args?.getOrNull(0) as? StatusBarNotification
+                    val k = sbn?.key
+                    if (k != null) {
+                        synchronized(notiCache) { notiCache.remove(k) }
+                    } else {
+                        synchronized(notiCache) { notiCache.clear() }
+                    }
+                    queueRefresh()
+                } catch (_: Throwable) {
+                }
+            }
+        })
+        Hook.hookAllMethods(c, "onListenerConnected", object : MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    nlsInstance = param.thisObject
+                    log("listener connected, pulling active notifications")
+                    queueRefresh()
+                } catch (_: Throwable) {
+                }
+            }
+        })
     }
 
     // ------------------------------------------------------------------
@@ -640,9 +795,13 @@ object IslandHook {
                         synchronized(notiCache) {
                             arr.forEach { x -> x.key?.let { notiCache[it] = x } }
                         }
+                        log("pulled ${arr.size} active notifications")
                     }
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                // ★ 原来这里是 catch(_) —— 排障时一行日志都没有，只能瞎猜。
+                //   getActiveNotifications 在部分 ROM 上会因为权限/时序抛异常，必须看得见。
+                log("getActiveNotifications failed: ${t.javaClass.simpleName}: ${t.message}")
             }
             if (notiCache.isEmpty()) return null
             snapshot.clear()
@@ -655,8 +814,22 @@ object IslandHook {
 
         for (e in snapshot) {
             try {
-                val sbn = Hook.getObjectField(e ?: continue, F_SBN)
-                        as? StatusBarNotification ?: continue
+                // ★★ 2026-11-28 关键修复：**这就是"灵动通知永远不出现"的真正原因**。
+                //
+                //   notiCache 的声明是 `LinkedHashMap<String, StatusBarNotification>` ——
+                //   里面存的一直就是通知对象本身。但这里却按"Entry"去取 `ejq` 字段
+                //   （那是 ROM 里 StatusBarNotificationEntry -> SBN 的混淆字段名）：
+                //     · StatusBarNotification 上根本没有 ejq 字段 → getObjectField 返回 null
+                //     · `?: continue` → **每一条通知都被跳过** → out 为空
+                //     · 空列表 → releaseAll() → 岛收起 → 看起来"完全没反应"
+                //   事件、缓存、心跳全都是好的，唯独在最后一步把数据全丢了。
+                //
+                //   现在两种形态都认：已经是 SBN 就直接用，是 Entry 才去取字段。
+                //   （保留 Entry 分支是为了兼容将来改成读 NotificationData 的路径。）
+                val sbn = when (e) {
+                    is StatusBarNotification -> e
+                    else -> Hook.getObjectField(e ?: continue, F_SBN) as? StatusBarNotification
+                } ?: continue
                 val n = sbn.notification ?: continue
                 if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
                 val key = sbn.key ?: continue
@@ -930,6 +1103,10 @@ object IslandHook {
 
         val dm = a.resources.displayMetrics
         val itemPx = (s.itemDp * dm.density).toInt()
+        // 背景开关/模式先落到字段上，卡片取色时要用（见 cardColorNow）
+        bgOn = s.bgOn
+        bgMode = s.bgMode
+
         val peekPx = (s.peekDp * dm.density).toInt()
         // ★ 2026-11-21：收起态要「窄」（用户要短灵动通知），展开态要「宽」（要放内容）。
         //   以前两者共用一个 marginDp，结果要么岛太宽、要么展开时内容挤成一团。
@@ -938,7 +1115,16 @@ object IslandHook {
         val marginPx = (marginDp * dm.density).toInt()
         val padPx = (3 * dm.density).toInt()
         val screenW = dm.widthPixels
-        val winW = if (marginPx <= 0) screenW else (screenW - marginPx * 2).coerceAtLeast(120)
+        // ★ 2026-11-28 用户要求「灵动通知可以调长度、宽度」：
+        //   widthDp > 0 时用用户设的固定宽度（居中），否则沿用"左右留 margin"的老算法。
+        //   展开态仍然贴边（内容多，撑满更好读）。
+        val winW = if (!expanded && s.widthDp > 0) {
+            (s.widthDp * dm.density).toInt().coerceAtMost(screenW)
+        } else if (marginPx <= 0) {
+            screenW
+        } else {
+            (screenW - marginPx * 2).coerceAtLeast(120)
+        }
         // ★ 堆叠圆：收起态且不止一条时，右侧留出圆的宽度 —— 用户要的是
         //   「一个窄胶囊 + 旁边一个圆」，没有堆叠时这个圆不出现。
         val badgePx = if (!expanded && list.size > 1) (26 * dm.density).toInt() else 0
@@ -948,6 +1134,16 @@ object IslandHook {
 
         // 先按「单张卡」开窗，render 完再按真实内容高度 update
         val stack = IslandWindow.ensure(a, winW, itemPx + padPx * 2, topPx) ?: return
+
+        // ★ 2026-11-28 用户要求：更透明 + 支持自定义背景（不透明 / 半透明 / 纯背景）。
+        //   实现放在"窗口这一层"，而不是每张卡片各画一遍：
+        //     · 背景图铺满整块画布，卡片改成半透明黑压在上面 —— 一张图一个观感；
+        //     · 透明度（alphaPct）作用在整块画布上，滑杆一拉立刻见效，不用重建卡片。
+        try {
+            stack.alpha = (s.alphaPct / 100f).coerceIn(0.2f, 1f)
+            IslandWindow.applyBackground(a, s)
+        } catch (_: Throwable) {
+        }
 
         if (expanded) {
             renderExpanded(
@@ -1495,28 +1691,21 @@ object IslandHook {
     private fun bindCardClicks(card: View, n: Noti, expandedMode: Boolean) {
         card.setOnClickListener {
             log("card click (expandedMode=$expandedMode, key=${n.key})")
-            if (expandedMode) {
-                try {
-                    n.intent?.send()
-                } catch (_: Throwable) {
-                }
-            } else {
-                expanded = true
-                topKey = n.key
-                queueRefresh()
-                log("stack expanded by tap")
-            }
+            // ★ 2026-11-28 用户要求：**点灵动岛 = 打开这条通知对应的应用**（安卓那一套语义）。
+            //   以前收起态点一下只是"展开"，要再点一次才真打开 —— 多一步，且没人猜得到。
+            //   现在两种状态都是"点 → 打开"，展开交给长按（见下面的 setOnLongClickListener）。
+            openNotification(n)
         }
         card.setOnLongClickListener {
             log("card long press (expandedMode=$expandedMode, key=${n.key})")
             if (expandedMode) {
                 hideCard(n.key)
             } else {
-                // 不展开也能直接打开通知
-                try {
-                    n.intent?.send()
-                } catch (_: Throwable) {
-                }
+                // 收起态长按 = 展开堆叠（点按已经改成"打开"了，展开挪到这里）
+                expanded = true
+                topKey = n.key
+                queueRefresh()
+                log("stack expanded by long press")
             }
             true
         }
@@ -1700,9 +1889,62 @@ object IslandHook {
     // ------------------------------------------------------------------
     //  小工具
     // ------------------------------------------------------------------
+    /**
+     * 打开一条通知对应的应用。
+     *
+     * ★ 2026-11-28 用户要求「点灵动岛打开对应通知的应用，就是安卓上那一套」。
+     *   顺序照 Android 自己的做法：
+     *     ① 通知带的 contentIntent（PendingIntent）—— 点通知栏时走的就是它，
+     *        能直接落到"那条通知指向的页面"（聊天会话 / 播放页 / 下载详情）；
+     *     ② 没带的话，退回该应用的启动页（getLaunchIntentForPackage）；
+     *     ③ 都失败就什么都不做（绝不抛异常到 SystemUI）。
+     *   打开后把岛收起来，不要挡住用户正在看的界面。
+     */
+    private fun openNotification(n: Noti) {
+        val a = app
+        try {
+            val pi = n.intent
+            if (pi != null) {
+                pi.send()
+            } else if (a != null) {
+                val li = a.packageManager?.getLaunchIntentForPackage(n.pkg)
+                if (li != null) {
+                    li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    a.startActivity(li)
+                } else {
+                    log("openNotification: 没有可用的入口 ${n.pkg}")
+                }
+            }
+        } catch (t: Throwable) {
+            log("openNotification failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+        // 打开后收起，避免盖住应用界面
+        try {
+            expanded = false
+            topKey = null
+            releaseAll()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * 有自定义背景时，卡片要半透明，否则背景图被卡片整块盖住等于没设。
+     * 这两个值在每次 render 开头按配置刷新（见 [bgCardAlpha]）。
+     */
+    @Volatile private var bgOn = false
+    @Volatile private var bgMode = 1
+
+    private fun cardColorNow(): Int = when {
+        !bgOn -> viewTokens(StylePref.system()).cardBg
+        // 纯背景模式给得更透（要让图完整露出来）；带蒙版的模式留一点黑保证字能读
+        // 注意：0x4D000000 / 0xB3000000 超过 Int 范围，必须 toInt()
+        bgMode == 2 -> 0x4D000000.toInt()
+        else -> 0xB3000000.toInt()
+    }
+
     private fun roundedBg(
         itemPx: Int, density: Float,
-        color: Int = viewTokens(StylePref.system()).cardBg
+        color: Int = cardColorNow()
     ): GradientDrawable = GradientDrawable().apply {
         setColor(color)
         val tk = viewTokens(StylePref.system())

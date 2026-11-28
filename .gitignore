@@ -13,3 +13,4 @@ replay_pid*.log
 # 构建报告（不应入库）
 build/
 .tmp/
+.workbuddy/

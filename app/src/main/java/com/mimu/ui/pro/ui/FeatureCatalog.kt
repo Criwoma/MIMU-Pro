@@ -75,6 +75,9 @@ object Catalog {
             Feature("perf", "性能选择", "三档 CPU 频率上限 · interactive 调度", Icons.Rounded.Bolt),
             // 可选功能：直接写充电 IC 的 force_chg_cur（需要 Root，不需要 Hook）
             Feature("chargeboost", "快充加速", "强制充电电流 400–1200 mA · 需 Root", Icons.Rounded.Bolt),
+            // ★ 2026-11-28 用户要求：灵动通知已经稳定，从开发者选项**移出来**当正式功能。
+            //   它本来就是这套 App 的招牌（「有通知就浮出来」），藏在开发者选项里没道理。
+            Feature("island", "灵动通知", "通知浮出胶囊 · 尺寸/透明/背景可调", Icons.Rounded.Notifications),
             Feature("sidebar", "侧边栏", "右缘白色把手 · 一组两列", Icons.Rounded.Menu)
         )
     )

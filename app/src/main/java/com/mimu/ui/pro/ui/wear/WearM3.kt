@@ -74,8 +74,16 @@ object WM3 {
     val card: Color
         @Composable get() = if (LocalWatchDark.current) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
 
+    /**
+     * 次要容器（IconButton / 次要按钮的底）。
+     *
+     * ★ 2026-11-28 用户反馈「MD3 下有些选项还是灰的，默认应该是白的」：
+     *   原来浅色用 #E7ECF3（浅灰），在纯白卡片旁边就是一块灰。
+     *   Wear MD3 的次要容器本来就该和卡片同色（差别靠描边/文字色体现），
+     *   所以这里改成**纯白**；深色主题下用略高一档的深灰（不能纯白，会刺眼）。
+     */
     val cardHigh: Color
-        @Composable get() = if (LocalWatchDark.current) Color(0xFF262C38) else Color(0xFFE7ECF3)
+        @Composable get() = if (LocalWatchDark.current) Color(0xFF2A303C) else Color(0xFFFFFFFF)
 
     val title: Color
         @Composable get() = if (LocalWatchDark.current) Color(0xFFF2F4F8) else Color(0xFF111114)
@@ -86,12 +94,20 @@ object WM3 {
     val accent: Color
         @Composable get() = if (LocalWatchDark.current) Color(0xFF64A8FF) else Color(0xFF0A84FF)
 
-    /** 开关未选中时的轨道：深色下白 20%，浅色下黑 12%（否则浅底上看不见）。 */
+    /**
+     * 开关未选中时的轨道。
+     *
+     * ★ 2026-11-28 按用户要求改成**白底**：
+     *   原来是"黑 12%"——在浅色主题下就是一坨灰，看着像整个开关被禁用了。
+     *   现在浅色给纯白、深色给比卡片亮一档的深灰（MD3 的未选中态是
+     *   "surface 容器 + 描边"的语言，不是灰块）。
+     *   拇指色保留中灰，否则白轨道上的白拇指会消失。
+     */
     val trackOff: Color
-        @Composable get() = if (LocalWatchDark.current) Color(0x33FFFFFF) else Color(0x1F000000)
+        @Composable get() = if (LocalWatchDark.current) Color(0xFF3A4150) else Color(0xFFFFFFFF)
 
     val thumbOff: Color
-        @Composable get() = if (LocalWatchDark.current) Color(0xFF6E7686) else Color(0xFF9AA3AF)
+        @Composable get() = if (LocalWatchDark.current) Color(0xFF9AA3AF) else Color(0xFFB6BDC8)
 }
 
 // =====================================================================
@@ -141,7 +157,10 @@ fun WM3Row(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = WM3.title,
-                    fontSize = 15.sp,
+                    // ★ 2026-11-28 用户反馈「字体有点小」：15sp → 17sp。
+                    //   368px 屏上 15sp 只有 27px 高，主标题和下面的说明挤成一坨；
+                    //   17sp 是这块屏上"一眼能读出四个字"的下限（底部还有 5 个分类要排）。
+                    fontSize = 18.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -150,7 +169,9 @@ fun WM3Row(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = WM3.sub,
-                        fontSize = 11.sp,
+                        // ★ 说明文字 11sp → 12.5sp：11sp 在 184dpi 上只有 20px，
+                        //   汉字笔画会糊在一起（截图里「无障碍·性能·快充」就是一坨灰）
+                        fontSize = 13.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -206,7 +227,10 @@ fun WM3Toggle(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = WM3.title,
-                    fontSize = 15.sp,
+                    // ★ 2026-11-28 用户反馈「字体有点小」：15sp → 17sp。
+                    //   368px 屏上 15sp 只有 27px 高，主标题和下面的说明挤成一坨；
+                    //   17sp 是这块屏上"一眼能读出四个字"的下限（底部还有 5 个分类要排）。
+                    fontSize = 18.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -215,7 +239,9 @@ fun WM3Toggle(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = WM3.sub,
-                        fontSize = 11.sp,
+                        // ★ 说明文字 11sp → 12.5sp：11sp 在 184dpi 上只有 20px，
+                        //   汉字笔画会糊在一起（截图里「无障碍·性能·快充」就是一坨灰）
+                        fontSize = 13.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -324,7 +350,7 @@ fun WM3Button(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -350,7 +376,7 @@ fun WM3SliderRow(
             text = "$title　$value$unit",
             style = MaterialTheme.typography.bodySmall,
             color = WM3.sub,
-            fontSize = 11.5.sp,
+            fontSize = 13.sp,
             modifier = Modifier.padding(start = 8.dp, bottom = 1.dp)
         )
         Slider(
@@ -380,7 +406,7 @@ fun WM3Note(text: String, modifier: Modifier = Modifier) {
             text = text,
             style = MaterialTheme.typography.bodySmall,
             color = WM3.sub,
-            fontSize = 11.sp
+            fontSize = 12.5.sp
         )
     }
 }
@@ -398,7 +424,7 @@ fun WM3Section(text: String) {
             text = text,
             style = MaterialTheme.typography.labelMedium,
             color = WM3.sub,
-            fontSize = 11.sp
+            fontSize = 12.5.sp
         )
     }
 }

@@ -1254,6 +1254,20 @@ fun IslandScreen(a: MainActivity) {
     var media by remember { mutableStateOf(p.getBoolean("island_media", true)) }
     var actions by remember { mutableStateOf(p.getBoolean("island_actions", true)) }
     var progress by remember { mutableStateOf(p.getBoolean("island_progress", true)) }
+    // ★ 2026-11-28 新增：宽度 / 透明度 / 自定义背景
+    var width by remember { mutableStateOf(p.getInt("island_width", IslandCfg.DEF_WIDTH)) }
+    var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
+    var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
+    var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
+    var bgMsg by remember { mutableStateOf("") }
+    val pickBg = rememberIslandBgPicker(a) { ok, msg ->
+        bgMsg = msg
+        if (ok) {
+            bgOn = true
+            p.edit().putBoolean("island_bg_on", true).apply()
+            Root.setProp(IslandCfg.P_BG_ON, 1)
+        }
+    }
 
     fun persist() {
         p.edit()
@@ -1268,6 +1282,10 @@ fun IslandScreen(a: MainActivity) {
             .putBoolean("island_media", media)
             .putBoolean("island_actions", actions)
             .putBoolean("island_progress", progress)
+            .putInt("island_width", width)
+            .putInt("island_alpha", alphaPct)
+            .putBoolean("island_bg_on", bgOn)
+            .putInt("island_bg_mode", bgMode)
             .apply()
         // SystemUI 侧每次心跳重读这些属性 —— 松手即生效，不用重启
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
@@ -1281,6 +1299,10 @@ fun IslandScreen(a: MainActivity) {
         Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
         Root.setProp(IslandCfg.P_ACTIONS, if (actions) 1 else 0)
         Root.setProp(IslandCfg.P_PROGRESS, if (progress) 1 else 0)
+        Root.setProp(IslandCfg.P_WIDTH, width)
+        Root.setProp(IslandCfg.P_ALPHA, alphaPct)
+        Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
+        Root.setProp(IslandCfg.P_BG_MODE, bgMode)
     }
 
     fun fire(n: Int) {
@@ -1314,6 +1336,59 @@ fun IslandScreen(a: MainActivity) {
                 checked = on,
                 onCheckedChange = { v -> on = v; persist() }
             )
+        }
+
+        SectionTitle("尺寸与外观")
+        // ★ 2026-11-28 用户要求：灵动通知要能调长宽、更透明、并且支持自定义背景。
+        IslandSlider(
+            "卡片宽度", "dp", width, 0..IslandCfg.MAX_WIDTH,
+            { width = it }, { persist() }
+        )
+        InfoCard("宽度 0 = 自动（左右各留边）；往下滑到 0 之后就是最宽。")
+        IslandSlider(
+            "整体透明度", "%", alphaPct,
+            IslandCfg.MIN_ALPHA..IslandCfg.MAX_ALPHA,
+            { alphaPct = it }, { persist() }
+        )
+        Card(Modifier.fillMaxWidth()) {
+            HxSwitch(
+                title = "自定义背景",
+                summary = if (bgOn) "已启用 · 图片来自你选的那张" else "关闭时是纯色卡片",
+                checked = bgOn,
+                onCheckedChange = { v ->
+                    bgOn = v
+                    if (!v) IslandBg.clear(a) { _, m -> bgMsg = m }
+                    persist()
+                }
+            )
+            if (bgOn) {
+                HxDivider()
+                // 三选一：不透明 / 半透明 / 纯背景
+                listOf(
+                    IslandCfg.DEF_BG_MODE to "半透明（推荐）· 背景图 + 暗色蒙版",
+                    0 to "不透明 · 背景图完全盖住，字最清楚",
+                    2 to "纯背景 · 只用背景图，不加蒙版"
+                ).forEach { (mode, label) ->
+                    HxDivider()
+                    BasicComponent(
+                        title = label,
+                        summary = null,
+                        endActions = {
+                            top.yukonga.miuix.kmp.basic.Switch(
+                                checked = bgMode == mode,
+                                onCheckedChange = { v -> if (v) { bgMode = mode; persist() } }
+                            )
+                        },
+                        onClick = { bgMode = mode; persist() }
+                    )
+                }
+                HxDivider()
+                BasicComponent(
+                    title = "选择背景图片",
+                    summary = bgMsg.ifBlank { "从相册选一张，选完立即生效" },
+                    onClick = { pickBg() }
+                )
+            }
         }
 
         SectionTitle("媒体接入")
@@ -1377,7 +1452,7 @@ fun IslandScreen(a: MainActivity) {
             )
             HxDivider()
             BasicComponent(
-                title = "点一下展开全部",
+                title = "点一下打开通知对应的应用",
                 summary = "展开后向下滑选择，点卡片直接打开对应通知",
                 onClick = { }
             )
