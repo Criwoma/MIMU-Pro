@@ -84,7 +84,9 @@ object MotionSpec {
 
     const val RING_LOOP_MS = 900
     const val RING_STAGGER_MS = 220
-    const val UI_HEARTBEAT_MS = 2_000L
+    // ★ 2026-11-28：2 秒改 1 秒。用户反馈「性能选择没有实时更新」——
+    //   实际上是 2 秒才跳一次，看着像不动。1 秒一次读几个字节，功耗可忽略。
+    const val UI_HEARTBEAT_MS = 1_000L
 
     // 强 ease-out：cubic-bezier(0.23, 1, 0.32, 1)
     const val EASE_OUT_X1 = 0.23f

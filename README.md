@@ -75,27 +75,101 @@ bash tools/build.sh              # 构建 + 签名
 
 ---
 
-## 项目结构
+## 文件说明
 
-```
-app/src/main/java/com/mimu/ui/pro/
-├── MainActivity.kt          # Compose 宿主与路由
-├── core/                    # 业务逻辑（无 UI 依赖）
-│   ├── IslandOverlay.kt     # 灵动通知悬浮窗
-│   ├── PerfEngine.kt        # 性能调度
-│   ├── ChargeBoost.kt       # 充电加速
-│   └── Credits.kt           # 致谢数据源
-├── hook/                    # Xposed 模块代码
-│   ├── HookEntry.kt         # legacy 入口 + Hook 注册
-│   └── xp/                  # Hook 门面与双引擎
-└── ui/
-    ├── design/Hx.kt         # 设计系统（miuix 官方组件的封装）
-    ├── AppRoot.kt           # 路由与设置页
-    ├── SubScreens.kt        # 各功能页
-    └── wear/                # 手表适配版与 AI 风格
-```
+源码在 `app/src/main/java/com/mimu/ui/pro/`，按职责分成四层。
+下面逐文件说明它**解决什么问题**。
 
----
+### 入口
+
+| 文件 | 用途 |
+| --- | --- |
+| `MainActivity.kt` | Compose 宿主：承载全部界面、页面路由与返回栈 |
+
+### core/ — 业务逻辑（不依赖 UI）
+
+| 文件 | 用途 |
+| --- | --- |
+| `PerfEngine.kt` | 性能调度：读 CPU 频率/在线核数、三档切换、写 cpufreq 与 governor |
+| `ChargeBoost.kt` | 快充加速：写充电 IC 的目标电流节点，按设备支持情况降级 |
+| `ChargeInfo.kt` | 充电与电池读数：电流 / 电压 / 温度 / 功率（只读，不改） |
+| `EyeCare.kt` | 护眼模式：全屏琥珀色遮罩，6 档浓度，不依赖 HAL 色彩矩阵 |
+| `WifiDisplay.kt` | 投屏：读系统 WFD 状态与已发现设备，连接交由系统页完成 |
+| `IslandOverlay.kt` | 灵动通知悬浮窗：胶囊折叠、展开、多通知堆叠 |
+| `IslandCfg.kt` | 灵动通知的开关与展示参数 |
+| `A11yCfg.kt` | 无障碍服务的配置读写 |
+| `KeepAliveA11yService.kt` | 无障碍保活：周期性校对并恢复被系统关掉的服务 |
+| `Sidebar.kt` | 侧边栏的数据模型与分组配置 |
+| `SidebarService.kt` | 侧边栏悬浮服务：边缘热区、图标栏、点击分发 |
+| `Root.kt` | root 命令执行与输出收集（统一封装 su 调用） |
+| `BootFix.kt` | 开机初始化：修正启动时需要的系统状态 |
+| `SettingsShortcut.kt` | 创建系统设置里的快捷入口 |
+| `StylePref.kt` | 界面风格偏好（三套风格的选择与持久化） |
+| `Palette.kt` | 配色常量（护眼遮罩、强调色等） |
+| `MotionSpec.kt` | 动画时长与刷新心跳的统一定义 |
+| `Weather.kt` | 天气读取（灵动通知的场景信息） |
+| `TestNotiReceiver.kt` | 测试通知：用于验证通知链路是否通 |
+| `Credits.kt` | 关于页的致谢数据源（组件与许可） |
+| `IosMotionModule.kt` | iOS 动效模块的安装状态与开关 |
+| `UpdateChecker.kt` | 检查更新：多线路拉取 releases 与推送渠道配置 |
+| `UpdateDownloader.kt` | 应用内下载：双线路下载 APK、进度回调、拉起安装器 |
+| `market/Market.kt` | 市场：三源清单拉取、解析、缓存、下载、静默安装 |
+| `market/Lanzou.kt` | 蓝奏云分享页解析（失败时退回浏览器打开） |
+| `tiles/Tiles.kt` | 快捷设置磁贴（下拉快捷面板里的入口） |
+
+### hook/ — 系统注入（模块框架内运行）
+
+| 文件 | 用途 |
+| --- | --- |
+| `HookEntry.kt` | legacy 入口：老框架走这里，汇合到统一的 Hook 装配 |
+| `MimuXposedModule.kt` | 现代入口：新框架走这里，拿到 XposedInterface 后用责任链 |
+| `xp/Engines.kt` | 双引擎：新版 API 与旧版兼容层的统一封装 |
+| `xp/HookApi.kt` | Hook 门面：业务代码不直接依赖任何注入实现 |
+| `SettingsHomeHook.kt` | 在系统设置首页注入 MIMU Pro 入口卡片 |
+| `SettingsHook.kt` | 设置页相关 Hook 的汇总入口 |
+| `A11yHook.kt` | 无障碍防关闭：拦截系统写配置的那一下并同步写回 |
+| `IslandHook.kt` | 灵动通知：挂钩通知投递，喂给悬浮窗 |
+| `IslandWindow.kt` | 灵动岛窗口：自绘视图与触摸处理 |
+| `ChargingHook.kt` | 充电界面增强（充电动画与文案） |
+| `SystemUiBeautifyHook.kt` | 系统 UI 美化（状态栏、下拉面板等） |
+| `PrivacyBagHook.kt` | 隐私指示器：摄像头/麦克风调用时显示提示 |
+| `PhoneFixHook.kt` | 电话进程崩溃修复（拦掉会抛异常的初始化路径） |
+
+### ui/ — 界面
+
+| 文件 | 用途 |
+| --- | --- |
+| `AppRoot.kt` | 主骨架：顶栏、底栏、状态卡、分类页、性能页 |
+| `FeatureCatalog.kt` | 功能清单：所有功能的分类、标题、说明与路由 |
+| `SubScreens.kt` | 功能子页集合：市场、护眼、投屏、侧边栏、诊断等 |
+| `UpdateScreen.kt` | 应用更新页：检查后弹窗、应用内下载 |
+| `AboutContent.kt` | 关于页：版本、环境、致谢 |
+| `IosMotionContent.kt` | iOS 动效模块的设置页 |
+| `SettingsShortcutScreen.kt` | 快捷入口设置页 |
+| `MoodScreen.kt` | 主题与氛围设置页 |
+| `LaunchGate.kt` | 启动门：冷启动时的加载态与就绪判断 |
+| `WatchLoader.kt` | 手表形态的加载动画 |
+| `UiTransitions.kt` | 页面切换转场 |
+| `Motion.kt` | 界面动画的公共实现 |
+| `HxUi.kt` | 通用 UI 小组件 |
+| `design/Hx.kt` | 设计系统：间距、字号、圆角等 token 集中定义 |
+| `watch/WatchTheme.kt` | 手表主题：颜色、字体、圆角规格 |
+| `wear/WearApp.kt` | 手表适配版界面（官方 Wear Compose） |
+| `wear/WearUi.kt` | 手表版的 UI 组件 |
+| `wear/WearTools.kt` | 手表版的功能组件 |
+| `wear/AiApp.kt` | AI 风格界面（Compose Foundation 手绘布局） |
+| `wear/AiTools.kt` | AI 风格的功能组件 |
+
+### 其他目录
+
+| 路径 | 用途 |
+| --- | --- |
+| `docs/` | 官网与控制台页面（GitHub Pages 从这里发布） |
+| `market/` | 市场清单与 APK 存放目录 |
+| `modules/ios-motion/` | iOS 动效的 RRO 覆盖层（独立打包成模块） |
+| `tools/` | 构建与打包脚本 |
+
+
 
 ## 开源致谢
 

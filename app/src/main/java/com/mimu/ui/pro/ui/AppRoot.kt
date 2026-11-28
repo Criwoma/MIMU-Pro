@@ -882,18 +882,28 @@ private fun CategoryScreen(
             var centerY by remember { mutableStateOf(-1f) }
             val target = if (centerY < 0f) 1f else {
                 val d = kotlin.math.abs(centerY - screenCenterPx)
-                // 离中心 0 → 1.0；离中心 130px 以上 → 0.86
-                (1f - d / (screenCenterPx * 2.2f)).coerceIn(0.86f, 1f)
+                // ★ 2026-11-28 收敛：上一版最低 0.86 + 透明度降到 62%，视觉上「缩没了」。
+                //   现在只做轻微层次：中心 1.0，滑到远处最低 0.96（缩 4%），
+                //   透明度最低 0.88 —— 有呼吸感但不影响阅读。
+                (1f - d / (screenCenterPx * 6f)).coerceIn(0.96f, 1f)
             }
-            val scale by animateFloatAsState(targetValue = target, animationSpec = tween(180))
+            // ★ 2026-11-28 用户要求：「慢慢缩小，而不是一下子缩小」。
+            //   tween 是匀速逼近，看着生硬；spring 有阻尼，收尾会缓下来，像真的浮起来。
+            val scale by animateFloatAsState(
+                targetValue = target,
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.86f,          // 略欠阻尼，收尾微微一顿
+                    stiffness = androidx.compose.animation.core.Spring.StiffnessVeryLow
+                )
+            )
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = 7.dp)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
-                        alpha = 0.62f + 0.38f * ((scale - 0.86f) / 0.14f).coerceIn(0f, 1f)
+                        alpha = 0.88f + 0.12f * ((scale - 0.96f) / 0.04f).coerceIn(0f, 1f)
                     }
                     .onGloballyPositioned { centerY = it.boundsInRoot().center.y }
             ) {
