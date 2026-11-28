@@ -1,5 +1,9 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
@@ -496,51 +501,61 @@ private fun BottomBar(
 
     // 胶囊选项卡本体（两种形态共用同一份，只有外面那层壳不同）
     val row: @Composable () -> Unit = {
-        // ★ 关键：一定要显式给 minWidth / maxWidth。
-        //   TabRow 内部按 calculateTabWidth(数量, minWidth, maxWidth, ...) 算每格宽度，
-        //   库默认 minWidth 偏大 —— 5 个分类 × 默认最小宽 > 184dp 屏宽，结果就是
-        //   一排标签溢出成可横向滚动，最后一个「关于」只露出半截（真机截图确认过）。
-        //   这里把每格压到 0–46dp，5 格均分 176dp ≈ 35dp。
-        // ★ colors 也必须显式给：库默认的 selectedBackgroundColor 在这套浅色主题下
-        //   和页底色几乎同色，选中项只剩「字变粗」，看不到胶囊。
-        // ★ fontScale 0.78：TabRow 的字号来自主题、没有参数可调，而 35dp 装不下
-        //   两个汉字（第一版 5 个标签全被省略号截成「系…」「应…」）。
-        //   只缩小字号（fontScale），不动 density —— dp 布局和触摸区完全不变，
-        //   这是「只缩字、不缩控件」唯一干净的做法。
-        val d = LocalDensity.current
-        CompositionLocalProvider(
-            LocalDensity provides Density(d.density, d.fontScale * 0.78f)
+        // ★ 2026-11-28 用户要求：「选项卡要分开，不要连在一起」。
+        //   原来用库的 TabRow —— 五个分类挤在一整条胶囊里，选中态只是其中一个
+        //   色块，视觉上像「一个大开关」。手表屏幕小，分开的独立胶囊反而更好点。
+        //   现在改成 Row + 每个标签一枚独立胶囊，间距 5dp。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TabRow(
-                tabs = labels,
-                selectedTabIndex = tab.coerceIn(0, (labels.size - 1).coerceAtLeast(0)),
-                onTabSelected = onTab,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 5.dp),
-                colors = TabRowDefaults.tabRowColors(
-                    backgroundColor = Color.Transparent,
-                    contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    selectedBackgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    selectedContentColor = MiuixTheme.colorScheme.primary
-                ),
-                height = 34.dp,
-                cornerRadius = 17.dp,
-                minWidth = 0.dp,
-                maxWidth = 46.dp
-            )
+            labels.forEachIndexed { i, label ->
+                val on = i == tab
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(
+                            if (on) MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            else Color.Transparent
+                        )
+                        .clickable { onTab(i) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    BasicText(
+                        text = label,
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    )
+                }
+            }
         }
     }
 
     if (!floating) {
-        Column(
+        // ★ 2026-11-28 用户反馈：贴底形态是通栏白底，看着贴边、也没有圆角，
+        //   和悬浮形态割裂。改成同样内缩 + 圆角，只是圆角小一点、底色不透明，
+        //   保留"贴底"的稳重感，但左右不再顶到屏幕边。
+        Box(
             Modifier
                 .fillMaxWidth()
-                .background(MiuixTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
-            // 顶部 1px 实线（和页面里的条目不割裂，不用虚线）
-            HxDivider(startIndent = 0.dp)
-            row()
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                alpha = 0.94f
+            ) {
+                row()
+            }
         }
     } else {
         Box(
@@ -722,7 +737,8 @@ private fun readEnvSnapshot(): String {
 @Composable
 private fun StatusCard(a: MainActivity) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        // ★ 2026-11-28 用户反馈：卡片太挤，内边距 16/14 撑到 20/18
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
                     text = "MIMU Pro",
@@ -777,7 +793,7 @@ private fun StatusCard(a: MainActivity) {
             BasicText(
                 text = snap,
                 style = TextStyle(
-                    fontSize = 13.5.sp,
+                    fontSize = 15.5.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             )
@@ -788,27 +804,21 @@ private fun StatusCard(a: MainActivity) {
                         text = charge,
                         modifier = Modifier.weight(1f),
                         style = TextStyle(
-                            fontSize = 12.5.sp,
+                            fontSize = 14.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     )
                     BasicText(
                         text = stamp,
                         style = TextStyle(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             color = MiuixTheme.colorScheme.primary
                         )
                     )
                 }
             } else {
-                Spacer(Modifier.height(4.dp))
-                BasicText(
-                    text = "更新 $stamp",
-                    style = TextStyle(
-                        fontSize = 11.5.sp,
-                        color = MiuixTheme.colorScheme.primary
-                    )
-                )
+                // ★ 2026-11-28 用户要求去掉「更新 HH:mm:ss」——它只是证明数据在跳，
+                //   但占了一行位置，手表屏上更值钱的是信息本身。
             }
         }
     }
@@ -860,9 +870,33 @@ private fun CategoryScreen(
             )
         )
 
-        ItemCard {
-            group.items.forEachIndexed { i, f ->
-                if (i > 0) HxDivider()
+        // ★ 2026-11-28 用户要求（参考 Apple Watch）：
+        //   「卡片从大到小，慢慢变小」—— 每项独立成卡，按它离屏幕中心的位置缩放，
+        //   越靠近中心越完整，滚到边缘时缩小并变淡。用 graphicsLayer 做，
+        //   只影响绘制不影响布局，滚动时不会引起重排。
+        val screenCenterPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+            // 手表屏约 184dp 高的一半；用固定值避免依赖窗口尺寸变化
+            184.dp.toPx() / 2f
+        }
+        group.items.forEach { f ->
+            var centerY by remember { mutableStateOf(-1f) }
+            val target = if (centerY < 0f) 1f else {
+                val d = kotlin.math.abs(centerY - screenCenterPx)
+                // 离中心 0 → 1.0；离中心 130px 以上 → 0.86
+                (1f - d / (screenCenterPx * 2.2f)).coerceIn(0.86f, 1f)
+            }
+            val scale by animateFloatAsState(targetValue = target, animationSpec = tween(180))
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 0.62f + 0.38f * ((scale - 0.86f) / 0.14f).coerceIn(0f, 1f)
+                    }
+                    .onGloballyPositioned { centerY = it.boundsInRoot().center.y }
+            ) {
                 BasicComponent(
                     title = f.title,
                     summary = f.summary,

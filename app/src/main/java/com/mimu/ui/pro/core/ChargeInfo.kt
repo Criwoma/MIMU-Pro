@@ -57,7 +57,9 @@ object ChargeInfo {
 
     /** 一行给人看的文案，例如「充电 0.5 W · 122 mA · 4.38 V · 96%」。 */
     fun line(s: State?): String {
-        if (s == null) return "电池信息不可读"
+        // ★ 2026-11-28：读不到就返回空串。原来返回"电池信息不可读"，
+        //   和状态卡新加的 BatteryManager 电量行重复，卡片上看着像出错。
+        if (s == null) return ""
         val head = when {
             s.status.equals("Full", true) -> "已充满"
             s.charging -> "充电"
