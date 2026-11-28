@@ -391,6 +391,20 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     var max by remember { mutableStateOf(p.getInt("island_max", IslandCfg.DEF_MAX)) }
     var item by remember { mutableStateOf(p.getInt("island_item", IslandCfg.DEF_ITEM)) }
     var timeout by remember { mutableStateOf(p.getInt("island_timeout", IslandCfg.DEF_TIMEOUT)) }
+    // ★ 2026-11-28 新增：宽度 / 透明度 / 自定义背景（三套界面对齐）
+    var width by remember { mutableStateOf(p.getInt("island_width", IslandCfg.DEF_WIDTH)) }
+    var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
+    var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
+    var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
+    var bgMsg by remember { mutableStateOf("") }
+    val pickBg = com.mimu.ui.pro.ui.rememberIslandBgPicker(a) { ok, msg ->
+        bgMsg = msg
+        if (ok) {
+            bgOn = true
+            p.edit().putBoolean("island_bg_on", true).apply()
+            Root.setProp(IslandCfg.P_BG_ON, 1)
+        }
+    }
 
     fun persist() {
         p.edit()
@@ -400,6 +414,10 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             .putInt("island_max", max)
             .putInt("island_item", item)
             .putInt("island_timeout", timeout)
+            .putInt("island_width", width)
+            .putInt("island_alpha", alphaPct)
+            .putBoolean("island_bg_on", bgOn)
+            .putInt("island_bg_mode", bgMode)
             .apply()
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
         Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
@@ -407,6 +425,10 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         Root.setProp(IslandCfg.P_MAX, max)
         Root.setProp(IslandCfg.P_ITEM, item)
         Root.setProp(IslandCfg.P_TIMEOUT, timeout)
+        Root.setProp(IslandCfg.P_WIDTH, width)
+        Root.setProp(IslandCfg.P_ALPHA, alphaPct)
+        Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
+        Root.setProp(IslandCfg.P_BG_MODE, bgMode)
     }
 
     WPage(title = "灵动通知", onBack = back, subtitle = if (on) "已启用" else "已关闭") {
@@ -445,6 +467,44 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             WSliderRow("普通通知停留", timeout, IslandCfg.MIN_TIMEOUT..IslandCfg.MAX_TIMEOUT, " 秒") {
                 timeout = it; persist()
             }
+        }
+
+        WSection("尺寸与外观")
+        WCard {
+            WSliderRow("卡片宽度", width, 0..IslandCfg.MAX_WIDTH, " dp") { width = it; persist() }
+            WDivider()
+            WSliderRow(
+                "整体透明度", alphaPct,
+                IslandCfg.MIN_ALPHA..IslandCfg.MAX_ALPHA, " %"
+            ) { alphaPct = it; persist() }
+        }
+        WCard {
+            WSwitchRow(
+                "自定义背景",
+                Icons.Rounded.Visibility,
+                WC.purple,
+                sub = if (bgOn) bgMsg.ifBlank { "已启用" } else "关闭时是纯色卡片",
+                checked = bgOn
+            ) { v ->
+                bgOn = v
+                if (!v) com.mimu.ui.pro.ui.IslandBg.clear(a) { _, m -> bgMsg = m }
+                persist()
+            }
+            if (bgOn) {
+                WDivider()
+                WSwitchRow(
+                    "半透明", Icons.Rounded.Visibility, WC.teal,
+                    sub = "背景图 + 暗色蒙版（推荐）", checked = bgMode == 1
+                ) { v -> bgMode = if (v) 1 else 0; persist() }
+                WDivider()
+                WSwitchRow(
+                    "纯背景", Icons.Rounded.Visibility, WC.pink,
+                    sub = "只用背景图，不加蒙版", checked = bgMode == 2
+                ) { v -> bgMode = if (v) 2 else 1; persist() }
+            }
+        }
+        if (bgOn) {
+            WButton("选择背景图片") { pickBg() }
         }
 
         WSection("验证")
