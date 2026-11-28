@@ -109,8 +109,9 @@ object Catalog {
             Feature("appearance", "界面风格", "手表版 / AI 自绘版 / MIMUX", Icons.Rounded.Settings),
             Feature("eyecare", "护眼模式", "琥珀遮罩 · 降蓝光", Icons.Rounded.Visibility),
             Feature("loadanim", "启动动画", "图标 + 三环转圈", Icons.Rounded.PlayArrow),
-            // 可选 Magisk 模块：App 内一键装/卸，覆盖系统全局转场动画
-            Feature("iosmotion", "iOS 动效", "全局转场动画 · 可选模块", Icons.Rounded.AutoAwesome)
+            // ★ 2026-11-28 用户要求：**iOS 动效整块下线**。
+            //   那个 RRO 模块在新固件上会导致 system_server 反复崩溃（历史事故），
+            //   代码和入口一起移除，不留"点了没反应"的死条目。
         )
     )
 

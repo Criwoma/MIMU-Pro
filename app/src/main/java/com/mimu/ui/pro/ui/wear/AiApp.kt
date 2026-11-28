@@ -57,7 +57,6 @@ import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.ChargeBoostContent
-import com.mimu.ui.pro.ui.IosMotionContent
 import com.mimu.ui.pro.ui.UiTransitions
 import com.mimu.ui.pro.ui.FeatureGroup
 // —— 底栏（AiDock）用到的手绘原语 ——
@@ -162,7 +161,6 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   于是点进去落到 WTool 的"这个页面还没做"占位页 ——
                     //   功能在、路不通，是比功能缺失更难发现的一种残缺。
                     "chargeboost" -> AChargeBoost(a, back)
-                    "iosmotion" -> AIosMotion(a, back)
                     "webview" -> AWebView(a, back)
                     "spoof" -> ASpoof(a, back)
                     "console" -> AConsole(a, back)
@@ -971,19 +969,6 @@ private fun AChargeBoost(a: MainActivity, back: () -> Unit) {
 }
 
 /** iOS 动效模块的安装 / 卸载。 */
-@Composable
-private fun AIosMotion(a: MainActivity, back: () -> Unit) {
-    MiuixTheme(colors = aiColors()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp)
-        ) {
-            IosMotionContent(a)
-        }
-    }
-}
 
 
 // ═════════════════════════════════════════════════════════════════════

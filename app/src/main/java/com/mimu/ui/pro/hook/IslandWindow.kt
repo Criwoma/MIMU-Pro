@@ -472,20 +472,17 @@ object IslandWindow {
         curW = width
         curH = height
 
-        // 内容层的入场感：0.92 → 1，跑在 RenderThread，主线程只做一次 relayout
-        try {
-            view.animate().cancel()
-            view.scaleX = if (mode == 1) 0.92f else 1f
-            view.scaleY = if (mode == 1) 0.92f else 1f
-            if (mode == 1) {
-                view.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(260L)
-                    .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
-                    .start()
-            }
-        } catch (_: Throwable) {
+
+        // ★ 2026-11-28 用户反馈「打开的时候感觉卡卡的」：
+        //   展开时原来是**每帧改窗口尺寸**（updateViewLayout）× 内容缩放，
+        //   在 8541E 上等于每帧一次跨窗口 relayout —— 那一下必然掉帧。
+        //   现在展开/收起**直接给到目标尺寸**（一次 relayout），
+        //   观感上的"弹出"交给内容层的缩放 + 淡入（跑在 RenderThread）。
+        //   少一层逐帧布局，卡顿消失，而动效依然在。
+        if (mode == 1) {
+            update(width, height)
+            animContentIn(view)
+            return
         }
 
         val bound = host == 1
@@ -538,6 +535,22 @@ object IslandWindow {
         view.background = GradientDrawable().apply {
             setColor(0xF20D0D10.toInt())
             cornerRadius = if (radiusPx > 0) radiusPx.toFloat() else 0f
+        }
+    }
+
+    /** 内容层入场：0.92 → 1，跑在 RenderThread，主线程不参与。 */
+    private fun animContentIn(view: View) {
+        try {
+            view.animate().cancel()
+            view.scaleX = 0.92f
+            view.scaleY = 0.92f
+            view.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(240L)
+                .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+                .start()
+        } catch (_: Throwable) {
         }
     }
 

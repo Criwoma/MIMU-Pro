@@ -132,8 +132,11 @@ fun mimuxColors(): Colors {
         background = Color(0xFFF2F3F5),
         onBackground = Color(0xFF0F0F10),
         onBackgroundVariant = Color(0xFF8A8A8E),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFF7F8FA),
+        // ★ 2026-11-28 全局毛玻璃：卡片从纯白改成 96% 白。
+        //   配合下面背景的渐变，卡片会"透"出一点点底色，层次就出来了；
+        //   再低就会影响正文对比度（这块屏在户外阳光下本来就吃力）。
+        surface = Color(0xF5FFFFFF),
+        surfaceVariant = Color(0xF2F7F8FA),
         surfaceContainer = Color(0xFFFFFFFF),
         surfaceContainerHigh = Color(0xFFFFFFFF),
         surfaceContainerHighest = Color(0xFFF0F1F3),

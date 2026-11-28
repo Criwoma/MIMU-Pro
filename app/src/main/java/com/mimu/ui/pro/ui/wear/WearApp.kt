@@ -89,7 +89,6 @@ import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.ChargeBoostContent
-import com.mimu.ui.pro.ui.IosMotionContent
 import com.mimu.ui.pro.ui.UiTransitions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -167,7 +166,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "diag" -> WDiag(a, back)
                             r == "market" -> WMarket(a, back)
                             r == "chargeboost" -> WChargeBoost(a, back)
-                            r == "iosmotion" -> WIosMotion(a, back)
                             // 设置里的两个新页面（2026-11-20）
                             r == "shortcut" -> WShortcut(a, back)
                             r == "mood" -> WMood(a, back)
@@ -1287,11 +1285,11 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
 
 
 // =====================================================================
-//  复用 MIMUX 内容的页面（快充加速 / iOS 动效）
+//  复用 MIMUX 内容的页面（快充加速）
 //
-//  ★ 这两页的实现只有一份（ui/SubScreens.kt 的 ChargeBoostContent、
-//   ui/IosMotionContent.kt 的 IosMotionContent），这里只负责套本套的深色配色，
+//  ★ 实现只有一份（ui/SubScreens.kt 的 ChargeBoostContent），这里只负责套本套的深色配色，
 //   和「关于页」用的是同一套路 —— 避免同一个功能在三套界面里各写一遍慢慢走样。
+//  ★ 2026-11-28：iOS 动效整块下线（用户要求），这里只剩快充加速。
 // =====================================================================
 
 /** 快充加速（手表版配色：OLED 黑底 + systemBlue）。 */
@@ -1310,19 +1308,6 @@ private fun WChargeBoost(a: MainActivity, back: () -> Unit) {
 }
 
 /** iOS 动效模块的安装 / 卸载。 */
-@Composable
-private fun WIosMotion(a: MainActivity, back: () -> Unit) {
-    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp)
-        ) {
-            IosMotionContent(a)
-        }
-    }
-}
 
 // =====================================================================
 //  设置里的两个新页面（手表版，2026-11-20）

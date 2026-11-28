@@ -631,21 +631,11 @@ fun SidebarScreen(a: MainActivity) {
             )
         }
 
-        if (!allowed) {
-            SectionTitle("权限")
-            // ★ 2026-11-27：单条跳转 → 官方 SuperArrow
-            HxRow(
-                title = "授予悬浮窗权限",
-                summary = "侧边栏需要悬浮窗权限；点一下用 root 直接授予",
-                onClick = {
-                    Root.exec(
-                        "appops set ${a.packageName} SYSTEM_ALERT_WINDOW allow",
-                        dedupKey = "sidebar_appops"
-                    )
-                    refreshPerms()
-                }
-            )
-        }
+        // ★ 2026-11-28 用户要求：**去掉应用内"申请悬浮窗权限"的提示**。
+        //   凡是能 root 解决的一律用 root：开启侧边栏时 Sidebar.set() 里已经
+        //   `appops set ... SYSTEM_ALERT_WINDOW allow` 静默授予了，
+        //   再让用户点一次"授予权限"纯属多余（而且看着像 App 没做完）。
+        //   真失败时服务自己不会起来，用户关掉再开一次即可，不需要额外的引导页。
 
         SectionTitle("面板应用（两列 · 最多 ${Sidebar.MAX_APPS} · 已选 ${chosen.size}）")
         Card(Modifier.fillMaxWidth()) {

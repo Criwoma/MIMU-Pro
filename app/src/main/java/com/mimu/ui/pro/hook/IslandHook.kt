@@ -11,6 +11,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -1087,13 +1092,22 @@ object IslandHook {
         // 所以展开态只在「通知内容 / 尺寸参数」真变了才重画，并记住滚动位置。
         if (expanded) {
             if (!wasExpanded) expandedScroll = 0
-            val sig = list.joinToString(";") { "${it.key}|${it.title}|${it.text}" } +
+            val sig = list.joinToString(";") {
+                "${it.key}|${it.title}|${it.text}|" + (if (it.media) (if (mediaOf(a, it)?.playing == true) "1" else "0") else "-")
+            } +
                     "|${s.max}|${s.itemDp}|${s.peekDp}|${s.marginDp}|${s.textSp}|" +
                     "${s.media}|${s.actions}|${s.progress}|${s.timeoutSec}|${s.ignoreSys}"
             wasExpanded = true
             // 展开态和堆叠态是两套不同的树，切回来时必须强制重建
             stackSig = ""
-            if (sig == expandedSig) return
+            if (sig == expandedSig) {
+                // ★★ 2026-11-28 关键修复：这里原来直接 `return` —— 展开状态下
+                //   心跳每秒进来一次、签名没变就直接退出，**进度条再也不刷新**，
+                //   于是"展开后音乐进度停在某一秒"。现在退出前先把进度同步一次：
+                //   只改两根 View 的宽度和一个时间文本，代价可以忽略。
+                IslandWindow.canvas?.let { cv -> syncMediaProgress(a, cv, list) }
+                return
+            }
             expandedSig = sig
         } else {
             wasExpanded = false
@@ -1242,6 +1256,13 @@ object IslandHook {
      * 而且一旦重建正好落在一次点击的 DOWN 与 UP 之间，点击就丢了。
      * 现在改成按 tag 找控件原地改数值，开销只有两次 setLayoutParams。
      */
+    /**
+     * 就地刷新媒体进度（不重建卡片）。
+     *
+     * ★ 2026-11-28：改成只更新 [MediaBar] 与时间文本。
+     *   上一版是靠改两个子 View 的 weight 实现的，换掉视图类型后那段就废了；
+     *   现在一次 findViewWithTag 拿到底层视图，直接把比例/时间塞进去。
+     */
     private fun syncMediaProgress(a: Application, stack: ViewGroup, list: List<Noti>) {
         list.forEach { n ->
             if (!n.media) return@forEach
@@ -1250,23 +1271,8 @@ object IslandHook {
                 if (m.durMs <= 0L) return@forEach
                 val pct = ((m.posMs * 100f) / m.durMs).coerceIn(0f, 100f)
 
-                val bar = stack.findViewWithTag<View>("bar:${n.key}") as? LinearLayout
-                if (bar != null && bar.childCount >= 2) {
-                    val head = bar.getChildAt(0)
-                    val tail = bar.getChildAt(1)
-                    (head.layoutParams as? LinearLayout.LayoutParams)?.let {
-                        if (it.weight != pct) {
-                            it.weight = pct
-                            head.layoutParams = it
-                        }
-                    }
-                    (tail.layoutParams as? LinearLayout.LayoutParams)?.let {
-                        if (it.weight != 100f - pct) {
-                            it.weight = 100f - pct
-                            tail.layoutParams = it
-                        }
-                    }
-                }
+                val mb = stack.findViewWithTag<View>("bar:${n.key}") as? MediaBar
+                mb?.setProgress(pct / 100f, m.playing, m.posMs, m.durMs)
 
                 val timeText = stack.findViewWithTag<View>("time:${n.key}") as? TextView
                 val line = "${ms(m.posMs)} / ${ms(m.durMs)}"
@@ -1620,22 +1626,19 @@ object IslandHook {
         // 进度条：weight 按比例分配，避免依赖未测量的宽度
         if (s.progress && m != null && m.durMs > 0) {
             val pct = ((m.posMs * 100f) / m.durMs).coerceIn(0f, 100f)
-            val bar = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                weightSum = 100f
-                // tag 供 syncMediaProgress 就地刷新，不必重建整张卡片
+            // ★ 2026-11-28 重做进度条：
+            //   ① 从 3dp 加粗到 6dp（原来细得像一条分隔线，看不出是进度）；
+            //   ② 用自绘 View 在推进端画 3 颗小球，随进度往前"推"，播放时持续滚动 ——
+            //      这一套同时适用于播放进度 / 下载进度（见 MediaBar 的注释）；
+            //   ③ tag 仍是 `bar:<key>`，syncMediaProgress 靠它就地刷新，不重建卡片。
+            val bar = MediaBar(ctx).apply {
                 tag = "bar:${n.key}"
-                background = roundedBg((3 * density).toInt().coerceAtLeast(2), density,
-                    0x44FFFFFF.toInt())
+                // 高度由下面 addView 的 LayoutParams 决定（View.height 是只读的 getter）
+                setProgress(pct / 100f, m.playing, m.posMs, m.durMs)
             }
-            bar.addView(View(ctx).apply {
-                setBackgroundColor(Color.argb(240, 90, 190, 255))
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct))
-            bar.addView(View(ctx),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100f - pct))
             col.addView(bar, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (3 * density).toInt().coerceAtLeast(2)
-            ).apply { setMargins(0, (4 * density).toInt(), 0, 0) })
+                ViewGroup.LayoutParams.MATCH_PARENT, (9 * density).toInt().coerceAtLeast(6)
+            ).apply { setMargins(0, (5 * density).toInt(), 0, (1 * density).toInt()) })
 
             col.addView(
                 TextView(ctx).apply {
@@ -1649,6 +1652,15 @@ object IslandHook {
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             )
+        }
+
+        // ★ 2026-11-28 用户要求：**控件只在展开态显示**。
+        //   收起态的胶囊本来就只有 92dp 高，塞三个按钮会挤掉歌名；
+        //   而且收起态的主操作是"点一下打开应用"，按钮反而容易误触。
+        if (!expandedMode) {
+            card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            bindCardClicks(card, n, expandedMode)
+            return card
         }
 
         // 上一首 / 播放·暂停 / 下一首
@@ -1940,6 +1952,131 @@ object IslandHook {
         // 注意：0x4D000000 / 0xB3000000 超过 Int 范围，必须 toInt()
         bgMode == 2 -> 0x4D000000.toInt()
         else -> 0xB3000000.toInt()
+    }
+
+    /**
+     * MediaBar —— 灵动通知里的进度条（2026-11-28 重做）。
+     *
+     * ══════════════════════════════════════════════════════════════════
+     *  为什么要自己画
+     * ══════════════════════════════════════════════════════════════════
+     *  ① 上一版是"两个 View 按 weight 分配宽度"，只能做一条 3dp 的细线 ——
+     *     在 92dp 高的媒体卡里几乎看不见。
+     *  ② 用户要"几颗小球跟着推动"：这需要沿推进端画几个带相位差的圆，
+     *     用 View 拼是拼不出来的，必须上 Canvas。
+     *
+     *  ★ 这一套是**通用进度条**，不只为播放：
+     *    调用方只要给 `progress`（0..1）+ `playing`，就能用于
+     *    播放进度、下载进度、充电动画等任何"正在进行"的进度场景。
+     *  ★ 小球只在播放中才动（`playing=true` 时 onDraw 里 postInvalidateOnAnimation），
+     *    暂停时立刻静止 —— 静止状态零重绘，省电。
+     */
+    private class MediaBar(ctx: Context) : View(ctx) {
+
+        private var progress = 0f
+        private var playing = false
+        private var posMs = 0L
+        private var durMs = 0L
+
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x3DFFFFFF
+            style = Paint.Style.FILL
+        }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val rect = RectF()
+
+        /**
+         * ★ 2026-11-28：播放中**自驱重绘**。
+         *
+         *   原来只有在 setProgress 收到新值时才 invalidate，而心跳是 1 秒一次 ——
+         *   小球的相位和进度都只在这 1 秒里跳一下，观感就是"卡住不动"。
+         *   现在播放状态挂一个逐帧回调：位置按 uptime 推算（不依赖下一次回调），
+         *   每一帧都重绘。暂停/停止时立刻摘掉回调，静止时零开销。
+         */
+        private val frameTick = object : Runnable {
+            override fun run() {
+                if (!playing) return
+                invalidate()
+                postInvalidateOnAnimation()
+            }
+        }
+
+        private fun startFrames() {
+            removeCallbacks(frameTick)
+            postInvalidateOnAnimation()
+            post(frameTick)
+        }
+
+        private fun stopFrames() {
+            removeCallbacks(frameTick)
+        }
+
+        override fun onDetachedFromWindow() {
+            stopFrames()
+            super.onDetachedFromWindow()
+        }
+
+        fun setProgress(p: Float, play: Boolean, pos: Long, dur: Long) {
+            val np = p.coerceIn(0f, 1f)
+            // 只在真的变了才 invalidate：心跳每秒一次，静止时一次都不重绘
+            if (np == progress && play == playing && pos == posMs && dur == durMs) return
+            val wasPlaying = playing
+            progress = np
+            playing = play
+            posMs = pos
+            durMs = dur
+            if (play && !wasPlaying) startFrames() else if (!play && wasPlaying) stopFrames()
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val r = h / 2f
+
+            // 轨道
+            rect.set(0f, 0f, w, h)
+            canvas.drawRoundRect(rect, r, r, trackPaint)
+
+            // 已播放部分：蓝色 → 青色渐变（比纯色更有"流动"感）
+            val fw = (w * progress).coerceAtLeast(if (progress > 0f) h else 0f)
+            if (fw > 0f) {
+                fillPaint.shader = LinearGradient(
+                    0f, 0f, w.coerceAtLeast(1f), 0f,
+                    intArrayOf(0xFF4C8DF6.toInt(), 0xFF5FD4FF.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                rect.set(0f, 0f, fw, h)
+                canvas.drawRoundRect(rect, r, r, fillPaint)
+            }
+
+            // 三颗小球：贴着推进端往前"推"，播放时按时间相位前后摆动
+            val phase = if (playing) {
+                ((SystemClock.uptimeMillis() % 900L) / 900f)
+            } else 0f
+            val dotR = h * 0.72f
+            for (i in 0 until 3) {
+                // 小球依次落后，越往后越小越淡 —— 像被推着走的一串气泡
+                val back = i * (h * 1.55f)
+                val wobble = if (playing) (kotlin.math.sin((phase + i * 0.28f) * 2 * Math.PI).toFloat() * h * 0.22f) else 0f
+                val cx = (fw - back + wobble).coerceIn(dotR, w - dotR)
+                dotPaint.color = when (i) {
+                    0 -> 0xFFFFFFFF.toInt()
+                    1 -> 0xB3C9E8FF.toInt()
+                    else -> 0x66C9E8FF.toInt()
+                }
+                canvas.drawCircle(cx, h / 2f, dotR * (1f - i * 0.18f), dotPaint)
+            }
+
+            // 播放中才继续要下一帧；暂停时到此为止
+            if (playing) postInvalidateOnAnimation()
+        }
     }
 
     private fun roundedBg(

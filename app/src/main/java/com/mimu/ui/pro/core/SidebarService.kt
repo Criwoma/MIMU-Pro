@@ -199,8 +199,11 @@ class SidebarService : Service() {
                 Notification.Builder(this)
             }
             val n = builder
-                .setContentTitle("侧边栏已开启")
-                .setContentText("在屏幕右缘向左滑动打开应用")
+                // ★ 2026-11-28：这条通知的职责变了 —— 它现在是"侧边栏还活着"的凭证。
+                //   前台服务 + setOngoing(true) 让 App 退出后通知仍然留着，
+                //   系统也就不敢随手把进程回收掉（这就是用户要的"常驻一条通知防杀后台"）。
+                .setContentTitle("侧边栏常驻中")
+                .setContentText("在屏幕右缘向左滑打开应用 · 点此进入设置")
                 .setSmallIcon(android.R.drawable.ic_menu_sort_by_size)
                 .setContentIntent(open)
                 .setOngoing(true)

@@ -89,6 +89,9 @@ import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.ui.watch.WatchThemeMode
 import com.mimu.ui.pro.ui.watch.WatchThemePref
 import com.mimu.ui.pro.ui.design.Hx
+import com.mimu.ui.pro.ui.design.glassBackdrop
+import com.mimu.ui.pro.ui.design.LocalGlassAlpha
+import com.mimu.ui.pro.ui.design.Glass
 import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.ui.design.HxSwitch
@@ -151,7 +154,6 @@ private const val R_UPDATE = "update"
 // —— 从 tab 降级成子页的两个入口 ——
 private const val R_PERF = "perf"
 private const val R_CHARGE = "chargeboost"
-private const val R_IOSMOTION = "iosmotion"
 private const val R_SETTINGS = "settings"
 
 // —— 手表本机功能 ——
@@ -162,7 +164,6 @@ private const val R_TIMER = "timer"
 private fun routeTitle(r: String): String = when (r) {
     R_PERF -> "性能选择"
     R_CHARGE -> "快充加速"
-    R_IOSMOTION -> "iOS 动效"
     R_SETTINGS -> "软件设置"
     R_WEBVIEW -> "WebView 锁定"
     R_SPOOF -> "系统伪装"
@@ -244,10 +245,14 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     // ★ 覆盖式底栏：底栏不再是 Column 里的一项，而是浮在内容之上。
     //   只有这样，滚动内容才能从半透明玻璃底下穿过 —— 这才是「液态玻璃」的观感来源。
     //   各屏内容底部预留 DOCK_RESERVE，保证最后一项能完整滚出来。
+    // ★ 2026-11-28 全局毛玻璃（第 1 步：给玻璃一块可以"透"的底）。
+    //   原来这里是一块纯色底 —— 纯色底上的半透明卡片和实心卡片看起来一模一样，
+    //   玻璃感根本立不住。换成同色系纵向渐变后，卡片/底栏/浮层的透明度才有意义。
+    CompositionLocalProvider(LocalGlassAlpha provides Glass.read(a)) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background)
+            .background(glassBackdrop())
     ) {
     Column(Modifier.fillMaxSize()) {
         // ★ 标题栏：分类页显示分类名，子页显示功能名 + 返回箭头。
@@ -309,7 +314,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         when (route) {
                         R_PERF -> PerfScreen(a)
                         R_CHARGE -> ChargeBoostScreen(a)
-                        R_IOSMOTION -> IosMotionScreen(a)
                         R_SETTINGS -> SettingsScreen(
                             a = a,
                             floating = floating,
@@ -447,6 +451,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
         }
     }
     }
+    }   // CompositionLocalProvider(LocalGlassAlpha)
 }
 
 /**
@@ -573,10 +578,19 @@ fun GlassSurface(
     content: @Composable () -> Unit
 ) {
     val actual = shape ?: RoundedCornerShape(LocalWatch.current.cardRadius)
+    // ★ 2026-11-28 用户要求「全量毛玻璃 + 透明度可调」：
+    //   透明度统一从这里取（设置 → 外观 → 毛玻璃浓度）。默认 82%，
+    //   比原来写死的 0.74~0.94 中间值更"玻璃"，但不会透到看不清字。
+    //   各调用点传的 alpha 仍然作为「这一处的基准」，用户设置只做整体缩放。
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val userPct = remember {
+        ctx.getSharedPreferences("mimu_settings", 0).getInt("glass_alpha", 82)
+    }
+    val eff = (alpha * (userPct / 82f)).coerceIn(0.35f, 0.99f)
     Box(
         modifier
             .clip(actual)
-            .background(MiuixTheme.colorScheme.surface.copy(alpha = alpha))
+            .background(MiuixTheme.colorScheme.surface.copy(alpha = eff))
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = 0.65f),
@@ -1062,7 +1076,62 @@ private fun SettingsScreen(
     // ★ 2026-11-22 重构：页面骨架收到 HxPage 里。
     //   滚动、底部留白（避开悬浮导航栏）、左右边距三件事原来每个页面各写一遍，
     //   现在只在 design/Hx.kt 里维护一处。以后调页面边距不用再翻十几个文件。
+    // ★ 2026-11-28 用户要求：设置页补一个**搜索栏**。
+    //   设置项已经排到 30 多条，滚三屏才能找到「护眼」——搜索比堆更多分组有用。
+    var q by remember { mutableStateOf("") }
+    val hits = remember(q) {
+        val key = q.trim()
+        if (key.isEmpty()) emptyList()
+        else Catalog.all.filter {
+            it.title.contains(key, ignoreCase = true) || it.summary.contains(key, ignoreCase = true)
+        }.take(8)
+    }
+
     HxPage {
+        // ── 搜索栏 ──
+        Card(Modifier.fillMaxWidth()) {
+            BasicText(
+                text = "搜索设置项",
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            )
+            TextField(
+                value = q,
+                onValueChange = { q = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                label = if (q.isEmpty()) "例如：护眼 / 性能 / 灵动" else "搜索中…",
+                singleLine = true
+            )
+        }
+        if (hits.isNotEmpty()) {
+            ItemCard {
+                hits.forEachIndexed { i, f ->
+                    if (i > 0) HxDivider()
+                    BasicComponent(
+                        title = f.title,
+                        summary = f.summary,
+                        onClick = { q = ""; go(f.route) }
+                    )
+                }
+            }
+        } else if (q.trim().isNotEmpty()) {
+            Card(Modifier.fillMaxWidth()) {
+                BasicText(
+                    text = "没有匹配的设置项",
+                    modifier = Modifier.padding(14.dp),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                )
+            }
+        }
+
         // ★ 2026-11-20 用户要求：「关于」和「诊断」合并成一页，并且**住在设置里**。
         //   放在最上面而不是最下面 —— 用户找版本号/致谢时第一眼就能看到，
         //   藏在设置页最底部要滚半天，等于没有。
@@ -1141,6 +1210,44 @@ private fun SettingsScreen(
                 )
             }
         }
+        // ★ 2026-11-28 用户要求：毛玻璃透明度可手动调节。
+        //   0–100 映射到 GlassSurface 的实际 alpha（35%–99%），默认 82。
+        var glass by remember { mutableStateOf(a.prefs().getInt("glass_alpha", 82)) }
+        HxSwitch(
+            title = "毛玻璃浓度",
+            summary = when {
+                glass >= 92 -> "很实 · 几乎不透（$glass%）"
+                glass >= 70 -> "均衡 · 能透出一点内容（$glass%）"
+                else -> "很透 · 能看到下面的内容（$glass%）"
+            },
+            checked = glass >= 70,
+            onCheckedChange = { v ->
+                glass = if (v) 82 else 62
+                a.prefs().edit().putInt("glass_alpha", glass).apply()
+            }
+        )
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Slider(
+                    value = glass.toFloat(),
+                    onValueChange = { v ->
+                        glass = v.toInt()
+                        a.prefs().edit().putInt("glass_alpha", glass).apply()
+                    },
+                    valueRange = 40f..100f,
+                    steps = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                BasicText(
+                    text = "拖动调节（$glass%）· 松手立即生效，整块界面同时变",
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                )
+            }
+        }
+
         // ★ 2026-11-27 用户要求：AI 风格保留并增加浅色。
         //   只有当前是 AI 风格时才显示这个开关（别的风格没有这个概念）。
         if (a.uiStyleState.value == UiStyle.AI) {
