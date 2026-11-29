@@ -41,6 +41,17 @@ fun PluginCenterScreen(a: Context) {
     var ver by remember { mutableStateOf(0) }
     var msg by remember { mutableStateOf("") }
     val list = remember(ver) { PluginManager.installed(ctx) }
+    // ★ 2026-11-29：**应用内直接安装插件** —— 选一个 manifest.json 就装进去，
+    //   不用再去网页上传/下载。真实插件包里 manifest 与资源放同一目录即可。
+    val pickPlugin = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val n = PluginManager.installFromUri(ctx, uri)
+        ver++
+        msg = if (n == null) "安装失败：manifest 解析不出来"
+        else "已安装：$n"
+    }
 
     Scaffold { pad ->
         LazyColumn(Modifier.padding(pad)) {
@@ -115,6 +126,12 @@ fun PluginCenterScreen(a: Context) {
                             ver++
                             msg = "已安装 $n 个示例插件"
                         }
+                    )
+                    HorizontalDivider()
+                    BasicComponent(
+                        title = "从文件安装",
+                        summary = "选一个 manifest.json 直接装进来",
+                        onClick = { pickPlugin.launch("application/json") }
                     )
                     HorizontalDivider()
                     BasicComponent(

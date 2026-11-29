@@ -57,5 +57,7 @@ object ThemeCenter {
             //   否则之前选的壁纸会盖住主题底色，看起来"换了个寂寞"。
             .putInt("bg_kind", -1)
             .apply()
+        // 图标跟着主题走（暖色系用暖色图标）
+        com.mimu.ui.pro.core.IconSwitcher.apply(c, id)
     }
 }

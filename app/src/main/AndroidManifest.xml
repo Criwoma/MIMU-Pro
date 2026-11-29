@@ -51,14 +51,40 @@
             android:name="xposedscope"
             android:resource="@array/xposedscope" />
 
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+        <!-- ★ 2026-11-29 图标随主题：用 activity-alias 承载启动入口。
+             同一时刻只启用一个，切换靠 IconSwitcher（PackageManager 启停组件）。 -->
+        <activity-alias
+            android:name=".LauncherBlue"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherWarm"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_warm"
+            android:roundIcon="@mipmap/ic_launcher_warm"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity
+            android:name=".ui.WebViewActivity"
+            android:exported="false"
+            android:label="浏览器" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
         </activity>
 
         <!-- 快捷设置磁贴 -->

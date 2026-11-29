@@ -101,6 +101,22 @@ object PluginManager {
         null
     }
 
+    /**
+     * 从任意 URI 安装一个插件（只读 manifest.json 本体）。
+     * 返回插件显示名；解析失败返回 null。
+     */
+    fun installFromUri(c: Context, uri: android.net.Uri): String? = try {
+        val text = c.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+        val o = JSONObject(text)
+        val id = o.optString("id").ifBlank { "plugin_" + System.currentTimeMillis() }
+        val dir = File(home(c), id).apply { mkdirs() }
+        File(dir, "manifest.json").writeText(text)
+        parse(dir)?.name ?: id
+    } catch (t: Throwable) {
+        Log.w(TAG, "installFromUri: ${t.message}")
+        null
+    }
+
     fun isOn(c: Context, id: String): Boolean =
         c.getSharedPreferences(PREF, 0).getBoolean(id, false)
 

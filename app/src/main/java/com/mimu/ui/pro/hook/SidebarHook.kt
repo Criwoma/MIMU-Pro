@@ -157,13 +157,17 @@ object SidebarHook {
 
         val card = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
+            // ★ 2026-11-29 重做：左侧大圆角 + 半透明白 + 1px 高光边，
+            //   和主应用的玻璃卡片是同一套语言（旧版是生硬的白色方块）
             background = GradientDrawable().apply {
                 cornerRadii = floatArrayOf(
-                    dp(a, 26f).toFloat(), dp(a, 26f).toFloat(), 0f, 0f,
-                    0f, 0f, dp(a, 26f).toFloat(), dp(a, 26f).toFloat()
+                    dp(a, 30f).toFloat(), dp(a, 30f).toFloat(), 0f, 0f,
+                    0f, 0f, dp(a, 30f).toFloat(), dp(a, 30f).toFloat()
                 )
-                setColor(0xF2FFFFFF.toInt())
-                setStroke(dp(a, 1f), 0x1F000000)
+                gradientType = GradientDrawable.LINEAR_GRADIENT
+                orientation = GradientDrawable.Orientation.TL_BR
+                colors = intArrayOf(0xF7FFFFFF.toInt(), 0xE8F2F6FF.toInt())
+                setStroke(dp(a, 1f), 0x33FFFFFF)
             }
             setPadding(dp(a, 12f), dp(a, 10f), dp(a, 12f), dp(a, 10f))
             setOnClickListener { /* 吃掉点击，避免传给 root 关闭 */ }
@@ -211,41 +215,45 @@ object SidebarHook {
                 textSize = 11.5f
             })
         }
-        val rowHeight = dp(a, 44f)
+        // ★ 单元格：36dp 圆形图标（浅蓝底）+ 下方 9.5sp 名字，
+        //   两列布局。比旧版的「小图标 + 一行小字」更像手表上的应用栏。
+        val cellH = dp(a, 62f)
         var row: LinearLayout? = null
         pkgs.forEachIndexed { i, pkg ->
             if (i % 2 == 0) {
                 row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-                grid.addView(row, LinearLayout.LayoutParams(-1, rowHeight))
+                grid.addView(row, LinearLayout.LayoutParams(-1, cellH))
             }
             val cell = LinearLayout(a).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(a, 6f), 0, dp(a, 4f), 0)
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
                 isClickable = true
                 setOnClickListener { launch(pkg) }
             }
+            val holder = FrameLayout(a)
             val icon = ImageView(a)
-            val ai = try {
-                a.packageManager.getApplicationInfo(pkg, 0)
-            } catch (_: Throwable) {
-                null
-            }
+            val ai = try { a.packageManager.getApplicationInfo(pkg, 0) } catch (_: Throwable) { null }
             if (ai != null) icon.setImageDrawable(a.packageManager.getApplicationIcon(ai))
-            cell.addView(icon, LinearLayout.LayoutParams(dp(a, 22f), dp(a, 22f)))
-            cell.addView(TextView(a).apply {
-                text = try {
-                    a.packageManager.getApplicationLabel(ai!!).toString()
-                } catch (_: Throwable) {
-                    pkg.substringAfterLast('.')
+            val circle = View(a).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x1A3482FF)
                 }
-                setTextColor(0xFF1F2023.toInt())
-                textSize = 10.5f
+            }
+            holder.addView(circle, FrameLayout.LayoutParams(dp(a, 36f), dp(a, 36f), Gravity.CENTER))
+            holder.addView(icon, FrameLayout.LayoutParams(dp(a, 24f), dp(a, 24f), Gravity.CENTER))
+            cell.addView(holder, LinearLayout.LayoutParams(dp(a, 36f), dp(a, 36f)))
+            cell.addView(TextView(a).apply {
+                text = try { a.packageManager.getApplicationLabel(ai!!).toString() }
+                catch (_: Throwable) { pkg.substringAfterLast('.') }
+                setTextColor(0xFF3C3C43.toInt())
+                textSize = 9.5f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(dp(a, 6f), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            row?.addView(cell, LinearLayout.LayoutParams(0, rowHeight, 1f))
+                gravity = Gravity.CENTER
+                setPadding(0, dp(a, 4f), 0, 0)
+            }, LinearLayout.LayoutParams(-1, -2))
+            row?.addView(cell, LinearLayout.LayoutParams(0, cellH, 1f))
         }
 
         root.addView(card, FrameLayout.LayoutParams(panelW, -1, Gravity.END).apply {

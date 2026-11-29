@@ -1964,14 +1964,8 @@ fun MarketScreen(a: MainActivity) {
     }
 
     fun browser(item: MarketItem) {
-        try {
-            a.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(item.url))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (t: Throwable) {
-            msg = "打不开：${t.message}"
-        }
+        // ★ 优先系统浏览器；一个都没有时 Links 会自动退回内置 WebView
+        com.mimu.ui.pro.core.Links.open(a, item.url)
     }
 
     fun download(it: MarketItem) {
