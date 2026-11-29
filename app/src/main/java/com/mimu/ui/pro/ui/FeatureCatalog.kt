@@ -127,6 +127,24 @@ object Catalog {
     //      进去以后用可折叠的分类承载（默认全收起，点开哪类看哪类）；
     //   ③ 设置页本身 = 运行环境 + 外观 + 底栏 + 启动 + 关于与诊断，
     //      由 ui/AppRoot.kt 里的 SettingsScreen 直接渲染，不走 CategoryScreen。
+    /**
+     * 市场：底栏第五格（2026-11-29）。
+     *
+     * 为什么单独一格：「市场 / 主题 / 插件」是三个会持续生长的东西，
+     * 塞进「系统增强」里会被日常设置淹没。底栏多一格换来的直达，划算。
+     */
+    private val MARKET = FeatureGroup(
+        key = "market",
+        title = "市场",
+        short = "市场",
+        summary = "应用 · 主题 · 插件 · 用户上传",
+        icon = Icons.Rounded.Link,
+        items = listOf(
+            Feature("market", "市场", "应用 / 主题 / 插件 统一下载", Icons.Rounded.Link),
+            Feature("plugin-center", "插件", "实验功能按需装载", Icons.Rounded.Build)
+        )
+    )
+
     private val SETTINGS = FeatureGroup(
         key = "settings",
         title = "设置",
@@ -143,7 +161,7 @@ object Catalog {
         )
     )
 
-    val groups: List<FeatureGroup> = listOf(SYSTEM, APPS, LOOK, SETTINGS)
+    val groups: List<FeatureGroup> = listOf(SYSTEM, APPS, LOOK, MARKET, SETTINGS)
 
     /** 扁平的全部功能项（AI 版网格 / 搜索用）。 */
     val all: List<Feature> = groups.flatMap { it.items }

@@ -34,7 +34,14 @@ object ThemeCenter {
         Theme("warm", "暖沙", Color(0xFFF7E7D6), Color(0xB3FFF7EE), Color(0xFFE08B3C), Color(0xFF3A2A18), 20),
         Theme("ink", "墨青", Color(0xFFE4EDEC), Color(0xB3F2F8F7), Color(0xFF1F8A70), Color(0xFF12211E), 16),
         Theme("night", "夜航", Color(0xFF14171D), Color(0xB3262B33), Color(0xFF6EA8FF), Color(0xFFE8EEF6), 18),
-        Theme("rose", "晨曦", Color(0xFFFFE3E7), Color(0xB3FFF2F4), Color(0xFFE0556E), Color(0xFF3A1E22), 20)
+        Theme("rose", "晨曦", Color(0xFFFFE3E7), Color(0xB3FFF2F4), Color(0xFFE0556E), Color(0xFF3A1E22), 20),
+        Theme("moss", "苔绿", Color(0xFFE2EFD8), Color(0xB3F4FAEE), Color(0xFF4C9A3F), Color(0xFF1B2A16), 18),
+        Theme("lake", "湖光", Color(0xFFD9EEFB), Color(0xB3EEF8FF), Color(0xFF2E8BC0), Color(0xFF10293A), 18),
+        Theme("gray", "灰阶", Color(0xFFEDEFF3), Color(0xB3F8F9FB), Color(0xFF5B6472), Color(0xFF1A1D22), 16),
+        Theme("deep", "深海", Color(0xFF1E2A3A), Color(0xB3253245), Color(0xFF3FA9F5), Color(0xFFE6F0FA), 18),
+        Theme("wine", "酒红", Color(0xFF3A2228), Color(0xB34A2C33), Color(0xFFE0576E), Color(0xFFFBE9EC), 20),
+        // ★ 2026-11-29 新增：大肥鱼 —— 橘色主体 + 海蓝底，取自那条胖鱼的配色
+        Theme("fatfish", "大肥鱼", Color(0xFFDCEBF7), Color(0xB3FFFFFF), Color(0xFFFF8A3D), Color(0xFF12324A), 22)
     )
 
     fun currentId(c: Context): String =

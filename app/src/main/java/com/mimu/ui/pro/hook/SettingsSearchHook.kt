@@ -103,37 +103,39 @@ object SettingsSearchHook {
      *   一次 ROM 更新就废；上面四条全是公开的 Intent 约定，稳。
      */
     private fun isSettingsHome(act: Activity): Boolean {
-        val cn = try {
-            act.componentName?.className ?: act.javaClass.name
-        } catch (_: Throwable) {
+        val cn = try { act.componentName?.className ?: act.javaClass.name } catch (_: Throwable) {
             act.javaClass.name
         }
+        val pkg = try { act.packageName } catch (_: Throwable) { "" }
+
+        // ① 包名必须就是系统设置
+        if (pkg != "com.android.settings") return false
+        // ② 子页面一律排除（SubSettings 及其派生）
         if (cn.contains("SubSettings")) return false
 
         try {
-            val i = act.intent ?: return false
-            // 系统用这个参数直接打开某个子页 → 不是首页
-            if (!i.getStringExtra(":settings:show_fragment").isNullOrEmpty()) return false
-            val data = i.dataString.orEmpty()
-            if (data.contains("android.settings.")) return false
+            val i = act.intent
+            if (i != null) {
+                // 带 show_fragment = 直接打开某个子页 → 不是首页
+                if (!i.getStringExtra(":settings:show_fragment").isNullOrEmpty()) return false
+                // data 指向具体设置页 → 不是首页
+                if (i.dataString.orEmpty().contains("android.settings.")) return false
+            }
         } catch (_: Throwable) {
         }
 
-        // ① 最可靠：系统里「设置」这个 Intent 实际解析到的组件就是首页
-        try {
+        // ③ 只认「系统里 ACTION_SETTINGS 实际解析到的那个组件」。
+        //    ★ 2026-11-29 收紧：上一版还有类名 contains 兜底，结果子页面也被判成首页，
+        //      搜索框又到处出现。现在解析不到就直接返回 false —— 宁可不显示，也不乱显示。
+        return try {
             val probe = Intent(android.provider.Settings.ACTION_SETTINGS)
             probe.addCategory(Intent.CATEGORY_DEFAULT)
+            probe.setPackage(pkg)
             val home = act.packageManager.resolveActivity(probe, 0)?.activityInfo?.name
-            if (!home.isNullOrEmpty() && cn == home) return true
+            !home.isNullOrEmpty() && cn == home
         } catch (_: Throwable) {
+            false
         }
-
-        // ② 兜底：类名形态匹配。不同 ROM 的首页类名五花八门
-        //   （Settings / SettingsActivity / MiuiSettings / Settings$Main…），
-        //   只看"以 Settings 结尾"会漏，所以用 contains + 排除子页。
-        val simple = cn.substringAfterLast('.')
-        return simple == "Settings" || simple == "SettingsActivity" ||
-                simple == "MiuiSettings" || simple.startsWith("Settings$")
     }
 
     /* ────────────────────────────────────────────────────────────── */
