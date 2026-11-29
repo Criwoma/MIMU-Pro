@@ -31,9 +31,9 @@ android {
         //   按用户定的规则「没有大功能就在 Beta2.2 后面再加一位」——
         //   这次只是把版本比较抽成独立组件（core/Version.kt）并修 2.10 vs 2.1 的判定，
         //   属于修正，不进位到 Beta2.3，更不能跳到 Beta3。
-        // Beta2.2.4：毛玻璃不透明度按业界取值重调 + 灵动通知交互与前台过滤
-        versionCode = 7
-        versionName = "Beta2.2.4"
+        // Beta2.2.5：卡片容器色（miuix 实际取色的那一组）也降透
+        versionCode = 8
+        versionName = "Beta2.2.5"
     }
 
     buildFeatures {

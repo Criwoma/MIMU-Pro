@@ -117,11 +117,14 @@ fun mimuxColors(): Colors {
         //   改成浅灰蓝底 + 深色文字，按钮立刻回到「浅色」这一侧。
         secondary = Color(0xFFDCE2EA),
         secondaryVariant = Color(0xFFC8D0DA),
-        secondaryContainer = Color(0xFFF0F1F3),
+        // ★ 2026-11-29 第三次调：miuix 的卡片实际取的是这几个容器色，
+        //   它们之前还是纯色（#F0F1F3），所以卡片看起来依旧不透明 ——
+        //   光靠 surface/surfaceContainer 降 alpha 是白降的。
+        secondaryContainer = Color(0x99F0F1F3),
         onSecondary = Color(0xFF0F0F10),
         onSecondaryContainer = Color(0xFF0F0F10),
         onSecondaryVariant = Color(0xFF3C3C43),
-        secondaryContainerVariant = Color(0xFFE8E9EB),
+        secondaryContainerVariant = Color(0x99E8E9EB),
         onSecondaryContainerVariant = Color(0xFF3C3C43),
         disabledSecondary = Color(0xFFD8D8DC),
         disabledOnSecondary = Color(0x66000000),
@@ -148,7 +151,7 @@ fun mimuxColors(): Colors {
         surfaceVariant = Color(0xA8FFFFFF),
         surfaceContainer = Color(0xB3FFFFFF),
         surfaceContainerHigh = Color(0xB3FFFFFF),
-        surfaceContainerHighest = Color(0xFFF0F1F3),
+        surfaceContainerHighest = Color(0x99F0F1F3),
         onSurface = Color(0xFF0F0F10),
         onSurfaceSecondary = Color(0xFF3C3C43),
         onSurfaceVariantSummary = Color(0xFF8A8A8E),

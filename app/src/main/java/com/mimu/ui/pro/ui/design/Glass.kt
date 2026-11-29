@@ -184,18 +184,29 @@ fun Modifier.frostedGlass(color: Color, alpha: Float, shape: Shape): Modifier =
         )
 
 /** 页面底色渐变（玻璃要有东西可以"透"，纯色底做不出层次）。 */
+/** 颜色混合：把 [over] 按 [ratio] 混进来（给底色染色用）。 */
+private fun Color.blend(over: Color, ratio: Float): Color {
+    val r = ratio.coerceIn(0f, 1f)
+    return Color(
+        red = red * (1 - r) + over.red * r,
+        green = green * (1 - r) + over.green * r,
+        blue = blue * (1 - r) + over.blue * r,
+        alpha = alpha * (1 - r) + over.alpha * r
+    )
+}
+
 @Composable
 fun glassBackdrop(): Brush {
     val base = MiuixTheme.colorScheme.background
+    // ★ 2026-11-29 第四次调（关键）：**底色本身太白了，玻璃透过去还是白**。
+    //   半透明卡片能透出什么，取决于它背后是什么颜色；底色 #F2F3F5 几乎是白纸，
+    //   卡片 60% 白叠上去 = 视觉上依然是一块白板。
+    //   这里把底色染成极淡的蓝→紫渐变（不是加饱和度，只是让"背后有色"），
+    //   卡片透出来才有冷暖差，磨砂质感才成立。
     return Brush.verticalGradient(
-        0f to base,
-        0.42f to base,
-        1f to base.copy(
-            red = (base.red * 0.94f).coerceIn(0f, 1f),
-            green = (base.green * 0.95f).coerceIn(0f, 1f),
-            blue = (base.blue * 0.97f).coerceIn(0f, 1f),
-            alpha = base.alpha
-        )
+        0f to base.blend(Color(0xFFE7EEFC), 0.55f),
+        0.42f to base.blend(Color(0xFFF0ECFB), 0.45f),
+        1f to base.blend(Color(0xFFE9E6F8), 0.5f)
     )
 }
 
@@ -214,7 +225,7 @@ fun Modifier.glassBlobs(): Modifier = this.drawBehind {
     // 左上蓝斑
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x4D3482FF), Color(0x003482FF)),
+            colors = listOf(Color(0x663482FF), Color(0x003482FF)),
             center = Offset(w * 0.18f, h * 0.12f),
             radius = w * 0.72f
         ),
@@ -224,7 +235,7 @@ fun Modifier.glassBlobs(): Modifier = this.drawBehind {
     // 右下紫斑
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x3D7C3AED), Color(0x007C3AED)),
+            colors = listOf(Color(0x557C3AED), Color(0x007C3AED)),
             center = Offset(w * 0.9f, h * 0.82f),
             radius = w * 0.66f
         ),
