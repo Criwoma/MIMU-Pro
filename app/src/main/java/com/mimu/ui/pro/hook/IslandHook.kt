@@ -127,6 +127,15 @@ object IslandHook {
 
     /** 最后一次交互时间：点击 / 长按都会刷新它，自动隐藏以此计时。 */
     @Volatile private var lastActiveAt = SystemClock.uptimeMillis()
+
+    /**
+     * 自动隐藏后"记住当时的通知集合"。非空表示现在处于"已隐藏待新通知"状态。
+     *
+     * ★ 为什么需要它：自动隐藏只是把窗口收了，下一秒心跳又会 collect 到同样的通知、
+     *   把岛重新显示出来 —— 于是变成"隐藏→显示→隐藏"每秒一次，看起来就是**闪**。
+     *   这里记住隐藏时的集合指纹，集合没变就一直保持隐藏；来了新通知才重新出现。
+     */
+    @Volatile private var hiddenKeys: String? = null
     @Volatile private var wasExpanded = false
     @Volatile private var expandedSig = ""       // 展开态内容签名，避免每秒重建打断滚动
     @Volatile private var expandedScroll = 0     // 重建后恢复滚动位置
@@ -747,6 +756,13 @@ object IslandHook {
             return
         }
 
+        // 自动隐藏的抑制期：通知集合没变化就一直不出现（见 hiddenKeys 注释）
+        hiddenKeys?.let { hk ->
+            if (keysSignature() == hk) return
+            hiddenKeys = null
+            lastActiveAt = SystemClock.uptimeMillis()
+        }
+
         // ★ 2026-11-29 新增（用户要求）：**下拉通知栏时岛自动隐藏**。
         //   岛的意义是"不打扰地看一眼"，用户主动拉开通知栏时，
         //   真正的通知列表已经铺满屏幕，岛再压在上面就是重复信息。
@@ -763,6 +779,7 @@ object IslandHook {
             val idle = SystemClock.uptimeMillis() - lastActiveAt
             if (holding && idle > style.autoHideSec * 1000L) {
                 log("auto hide after ${style.autoHideSec}s idle")
+                hiddenKeys = keysSignature()
                 releaseAll()
                 return
             }
@@ -996,6 +1013,13 @@ object IslandHook {
      * ★ 只认 importance == IMPORTANCE_FOREGROUND 的进程，且排除自己的子进程。
      *   失败（权限/异常）时返回 null —— 功能静默失效，绝不因为取不到前台就吞通知。
      */
+    /** 当前缓存里通知的集合指纹（key 排序后拼串，够用且便宜）。 */
+    private fun keysSignature(): String = try {
+        synchronized(notiCache) { notiCache.keys.joinToString(",") }
+    } catch (_: Throwable) {
+        ""
+    }
+
     private fun foregroundPackage(a: Application): String? = try {
         val am = a.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
         val procs = am?.runningAppProcesses
@@ -1165,7 +1189,10 @@ object IslandHook {
         if (expanded) {
             if (!wasExpanded) expandedScroll = 0
             val sig = list.joinToString(";") {
-                "${it.key}|${it.title}|${it.text}|" + (if (it.media) (if (mediaOf(a, it)?.playing == true) "1" else "0") else "-")
+                // 媒体卡不带 text（里面是每秒变化的播放时间），否则展开态也每秒重建
+                val body = if (it.media) "" else it.text
+                "${it.key}|${it.title}|$body|" +
+                        (if (it.media) (if (mediaOf(a, it)?.playing == true) "1" else "0") else "-")
             } +
                     "|${s.max}|${s.itemDp}|${s.peekDp}|${s.marginDp}|${s.textSp}|" +
                     "${s.media}|${s.actions}|${s.progress}|${s.timeoutSec}|${s.ignoreSys}"
@@ -1258,7 +1285,12 @@ object IslandHook {
             append('|').append(s.marginDp).append('|').append(s.textSp)
             append('|').append(s.media).append('|').append(s.actions).append('|').append(s.progress)
             shown.forEach { n ->
-                append('\n').append(n.key).append('|').append(n.title).append('|').append(n.text)
+                append('\n').append(n.key).append('|').append(n.title)
+                // ★★ 2026-11-29 修「灵动通知一闪一闪」：
+                //   媒体卡的正文里带播放时间（0:26 / 3:55），**每秒都在变**。
+                //   它进了签名 → 签名每秒不同 → 每秒整块重建卡片 → 肉眼就是闪。
+                //   时间不进签名，进度改由 syncMediaProgress 就地改宽度（不重建视图）。
+                if (!n.media) append('|').append(n.text)
                 if (n.media) append('|').append(if (mediaOf(a, n)?.playing == true) "1" else "0")
             }
         }
