@@ -122,11 +122,44 @@ object SettingsSearchHook {
     /* ────────────────────────────────────────────────────────────── */
 
     /** 圆角底 + 可选 1px 描边（全部代码画，不引 drawable 资源）。 */
-    private fun roundRect(color: Int, radius: Int, stroke: Int = 0): android.graphics.drawable.GradientDrawable =
+    /**
+     * 圆角底（2026-11-29 v2）：支持**竖向渐变**。
+     *
+     * ★ 为什么不用纯色：系统设置里的搜索条要看起来像"玻璃"，
+     *   而 API 27 没有真模糊，能用只有渐变 + 描边 + 阴影。
+     *   上沿亮、下沿略沉，视觉上就有厚度；纯色永远是一张贴纸。
+     *
+     * @param bottomAlpha 底部比顶部暗多少（0 = 不用渐变）
+     */
+    private fun roundRect(
+        color: Int,
+        radius: Int,
+        stroke: Int = 0,
+        bottomAlpha: Int = 0
+    ): android.graphics.drawable.GradientDrawable =
         android.graphics.drawable.GradientDrawable().apply {
-            setColor(color)
             cornerRadius = radius.toFloat()
             if (stroke != 0) setStroke(1, stroke)
+            if (bottomAlpha == 0) {
+                setColor(color)
+            } else {
+                // 顶部原色 → 底部稍微压暗，模拟玻璃下沿的沉降
+                val base = android.graphics.Color.argb(
+                    android.graphics.Color.alpha(color),
+                    android.graphics.Color.red(color),
+                    android.graphics.Color.green(color),
+                    android.graphics.Color.blue(color)
+                )
+                val dark = android.graphics.Color.argb(
+                    (android.graphics.Color.alpha(base) * (100 - bottomAlpha) / 100),
+                    android.graphics.Color.red(base),
+                    android.graphics.Color.green(base),
+                    android.graphics.Color.blue(base)
+                )
+                colors = intArrayOf(base, dark)
+                gradientType = android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT
+                orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+            }
         }
 
     private fun dp(ctx: Context, v: Float): Int =
@@ -145,20 +178,15 @@ object SettingsSearchHook {
         // ── ① 安全区：给内容区加底部留白，最后一项不会被压住 ──
         applySafeArea(root, barH + gap)
 
-        // ── ② 悬浮搜索胶囊（2026-11-28 重做）──
+        // ── ② 悬浮搜索条（2026-11-29 第二次重做）──
         //
-        //  用户原话：「搜索栏做的很垃圾，重做」。上一版的问题：
-        //    · 一个"搜"字当图标（不是图标，是个汉字）—— 一眼廉价；
-        //    · 玻璃卡片是竖着的长方块，和系统设置的圆角胶囊格格不入；
-        //    · 结果列表直接把卡片撑高，输入时整条栏网上跳；
-        //    · 没有清空按钮，输错了只能一个个删。
+        //  用户要求：「搜索也要毛玻璃，而且搜索不用那么宽，
+        //            差不多要在两边留下两个圆形小控件的位置」。
         //
-        //  这一版：
-        //    · 46dp 高的**胶囊**（半径 23dp），和系统设置自己的搜索框同一种形态；
-        //    · 左侧用系统自带的放大镜图标（ic_menu_search），不再用文字冒充；
-        //    · 结果卡片**浮在胶囊上方**，不改变胶囊尺寸，输入时不会抖；
-        //    · 有内容时右侧出现「✕」清空；
-        //    · 阴影 + 1px 描边，浮在列表之上但不抢内容。
+        //  结构改成三段，全部半透明白 + 1px 描边 + 阴影（和 App 内的玻璃层同一种语言）：
+        //      [◯ 关闭]   [──── 搜索胶囊 ────]   [◯ 清空]
+        //  左右两个圆形按钮和胶囊等高，间距 8dp —— 视觉上是一组节奏一致的控件，
+        //  而不是"一条通栏搜索框"。胶囊宽度由 weight=1 自动吃掉中间剩余空间。
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = false
@@ -175,7 +203,8 @@ object SettingsSearchHook {
         val scroll = ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = false
             visibility = View.GONE
-            background = roundRect(0xFAFFFFFF.toInt(), (18 * dens).toInt(), 0x14000000)
+            // 结果也用玻璃底：和图下的胶囊是一套材质
+            background = roundRect(0xF2FFFFFF.toInt(), (18 * dens).toInt(), 0x14000000, bottomAlpha = 10)
             elevation = 10 * dens
             addView(results, ViewGroup.LayoutParams(-1, -2))
         }
@@ -183,21 +212,20 @@ object SettingsSearchHook {
             bottomMargin = (8 * dens).toInt()
         })
 
-        // 胶囊本体
+        // 胶囊本体（先建，稍后插到中间）
         val pill = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundRect(0xFBFFFFFF.toInt(), (23 * dens).toInt(), 0x1F000000)
+            background = roundRect(0xEFFFFFFF.toInt(), (23 * dens).toInt(), 0x1F000000, bottomAlpha = 12)
             elevation = 8 * dens
-            setPadding((14 * dens).toInt(), 0, (8 * dens).toInt(), 0)
+            setPadding((12 * dens).toInt(), 0, (6 * dens).toInt(), 0)
         }
-        panel.addView(pill, LinearLayout.LayoutParams(-1, barH))
 
         val icon = ImageView(ctx).apply {
             setImageResource(android.R.drawable.ic_menu_search)
             setColorFilter(0xFF6B7280.toInt())
         }
-        pill.addView(icon, LinearLayout.LayoutParams((18 * dens).toInt(), (18 * dens).toInt()))
+        pill.addView(icon, LinearLayout.LayoutParams((16 * dens).toInt(), (16 * dens).toInt()))
 
         val input = EditText(ctx).apply {
             hint = "搜索设置项"
@@ -210,18 +238,6 @@ object SettingsSearchHook {
             setPadding((10 * dens).toInt(), 0, (6 * dens).toInt(), 0)
         }
         pill.addView(input, LinearLayout.LayoutParams(0, -1, 1f))
-
-        val clear = TextView(ctx).apply {
-            text = "✕"
-            textSize = 14f
-            setTextColor(0xFF9CA3AF.toInt())
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            setPadding((8 * dens).toInt(), 0, (8 * dens).toInt(), 0)
-            isClickable = true
-            setOnClickListener { input.setText("") }
-        }
-        pill.addView(clear, LinearLayout.LayoutParams(-2, -1))
 
         fun closeResults() {
             results.removeAllViews()
@@ -264,21 +280,68 @@ object SettingsSearchHook {
                         closeResults()
                     }
                 }
-                val title = TextView(ctx).apply {
+                item.addView(TextView(ctx).apply {
                     text = e.title
                     textSize = 14f
                     setTextColor(0xFF111827.toInt())
-                }
-                item.addView(title, LinearLayout.LayoutParams(-1, -2))
+                }, LinearLayout.LayoutParams(-1, -2))
                 results.addView(item, LinearLayout.LayoutParams(-1, -2))
             }
             scroll.visibility = View.VISIBLE
         }
 
+        // 左右两个圆形小控件（和胶囊等高）
+        val circleSize = barH
+
+        fun circle(glyph: String, desc: String, onClick: () -> Unit): TextView =
+            TextView(ctx).apply {
+                text = glyph
+                contentDescription = desc
+                textSize = 15f
+                setTextColor(0xFF6B7280.toInt())
+                gravity = Gravity.CENTER
+                background = roundRect(0xEFFFFFFF.toInt(), circleSize / 2, 0x1F000000, bottomAlpha = 12)
+                elevation = 6 * dens
+                isClickable = true
+                setOnClickListener { onClick() }
+            }
+
+        val closeBtn = circle("✕", "关闭搜索") {
+            input.setText("")
+            closeResults()
+            val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE)
+                    as? android.view.inputmethod.InputMethodManager
+            imm?.hideSoftInputFromWindow(input.windowToken, 0)
+            input.clearFocus()
+        }
+
+        val clearBtn = circle("⌫", "清空") {
+            input.setText("")
+            closeResults()
+            input.requestFocus()
+        }
+
+        // ★ 修一处首帧 bug：清空按钮初始应该是「隐形但占位」（INVISIBLE 不是 GONE，
+        //   否则中间的胶囊会因为右侧宽度变化而跳动）。
+        clearBtn.visibility = View.INVISIBLE
+
+        // 组装：左圆 → 胶囊 → 右圆（顺序决定左右，必须按这个顺序 add）
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        panel.addView(bar, LinearLayout.LayoutParams(-1, barH))
+        bar.addView(closeBtn, LinearLayout.LayoutParams(circleSize, circleSize))
+        bar.addView(pill, LinearLayout.LayoutParams(0, barH, 1f).apply {
+            leftMargin = (8 * dens).toInt()
+            rightMargin = (8 * dens).toInt()
+        })
+        bar.addView(clearBtn, LinearLayout.LayoutParams(circleSize, circleSize))
+
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
-                clear.visibility = if (s.isNullOrBlank()) View.GONE else View.VISIBLE
+                clearBtn.visibility = if (s.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
                 render(s?.toString().orEmpty())
             }
             override fun afterTextChanged(s: Editable?) {}

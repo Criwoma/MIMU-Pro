@@ -31,8 +31,9 @@ android {
         //   按用户定的规则「没有大功能就在 Beta2.2 后面再加一位」——
         //   这次只是把版本比较抽成独立组件（core/Version.kt）并修 2.10 vs 2.1 的判定，
         //   属于修正，不进位到 Beta2.3，更不能跳到 Beta3。
-        versionCode = 4
-        versionName = "Beta2.2.1"
+        // Beta2.2.2：毛玻璃全局复查 + 原厂搜索条重排（小修，按规则末位 +1）
+        versionCode = 5
+        versionName = "Beta2.2.2"
     }
 
     buildFeatures {

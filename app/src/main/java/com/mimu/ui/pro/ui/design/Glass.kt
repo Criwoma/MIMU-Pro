@@ -8,9 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import android.os.Build
 import dev.chrisbanes.haze.HazeState
@@ -118,6 +124,62 @@ fun glassSurface(
         )
 }
 
+
+/**
+ * 玻璃的"磨砂颗粒"（2026-11-29 优化）。
+ *
+ * ★ 为什么需要它：这台设备是 API 27，没有 RenderEffect，做不出真模糊。
+ *   但人眼判断"这是不是玻璃"并不只靠模糊 —— **颗粒感 + 边缘高光**同样关键。
+ *   在一块 94% 白的板子叠几层极淡的随机噪点，观感立刻从"半透明白块"
+ *   变成"磨砂玻璃"，这是 iOS / HyperOS 在很多低算力设备上的做法。
+ *
+ * ★ 成本：噪点图只生成一次（96×96 ARGB），用 BitmapShader 平铺，
+ *   不参与每帧计算；alpha 控制在 3% 以内，不影响正文对比度。
+ */
+private val glassNoise: ShaderBrush by lazy {
+    val size = 96
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val px = IntArray(size * size)
+    val rnd = java.util.Random(20261129L)
+    for (i in px.indices) {
+        // 一半像素微微提亮、一半微微压暗，整体透明度 0~7
+        val white = rnd.nextBoolean()
+        val a = rnd.nextInt(8)
+        px[i] = if (white) (a shl 24) or 0x00FFFFFF else (a shl 24)
+    }
+    bmp.setPixels(px, 0, size, 0, 0, size, size)
+    ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
+
+/**
+ * 磨砂玻璃修饰符：底色 → 颗粒 → 顶部高光。
+ *
+ * @param color 底色（一般传 surface）
+ * @param alpha 底色不透明度（已经算过用户浓度）
+ */
+@Composable
+fun Modifier.frostedGlass(color: Color, alpha: Float, shape: Shape): Modifier =
+    this
+        .clip(shape)
+        .background(color.copy(alpha = alpha))
+        // ① 颗粒：磨砂质感的主体
+        .background(glassNoise)
+        // ② 顶部高光：光源在上方，玻璃上沿会亮一点、下沿沉一点
+        .background(
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.22f),
+                0.45f to Color.White.copy(alpha = 0.04f),
+                1f to Color.Black.copy(alpha = 0.05f)
+            )
+        )
+        .border(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.10f))
+            ),
+            shape = shape
+        )
+
 /** 页面底色渐变（玻璃要有东西可以"透"，纯色底做不出层次）。 */
 @Composable
 fun glassBackdrop(): Brush {
@@ -131,5 +193,39 @@ fun glassBackdrop(): Brush {
             blue = (base.blue * 0.97f).coerceIn(0f, 1f),
             alpha = base.alpha
         )
+    )
+}
+
+/**
+ * 页面底色的**光斑层**（2026-11-29）。
+ *
+ * ★ 关键认知：半透明卡片之所以看起来像玻璃，是因为**背后有东西在动/有色块**。
+ *   如果背景是一整块纯色渐变，94% 白的卡片后面什么都看不出来，
+ *   再调透明度也只会"变灰"，不会"变玻璃"。
+ *   这里在底色上压两团极淡的径向色斑（蓝 / 紫），卡片透过去就有了冷暖层次，
+ *   滚动时视线移动，玻璃的"通透感"才成立。
+ */
+fun Modifier.glassBlobs(): Modifier = this.drawBehind {
+    val w = size.width
+    val h = size.height
+    // 左上蓝斑
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x333482FF), Color(0x003482FF)),
+            center = Offset(w * 0.18f, h * 0.12f),
+            radius = w * 0.72f
+        ),
+        radius = w * 0.72f,
+        center = Offset(w * 0.18f, h * 0.12f)
+    )
+    // 右下紫斑
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x267C3AED), Color(0x007C3AED)),
+            center = Offset(w * 0.9f, h * 0.82f),
+            radius = w * 0.66f
+        ),
+        radius = w * 0.66f,
+        center = Offset(w * 0.9f, h * 0.82f)
     )
 }

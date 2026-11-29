@@ -90,6 +90,8 @@ import com.mimu.ui.pro.ui.watch.WatchThemeMode
 import com.mimu.ui.pro.ui.watch.WatchThemePref
 import com.mimu.ui.pro.ui.design.Hx
 import com.mimu.ui.pro.ui.design.glassBackdrop
+import com.mimu.ui.pro.ui.design.glassBlobs
+import com.mimu.ui.pro.ui.design.frostedGlass
 import com.mimu.ui.pro.ui.design.LocalGlassAlpha
 import com.mimu.ui.pro.ui.design.Glass
 import com.mimu.ui.pro.ui.design.HxPage
@@ -253,6 +255,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
         Modifier
             .fillMaxSize()
             .background(glassBackdrop())
+            // ★ 2026-11-29：底色之上再压两团淡色光斑。玻璃要"有东西可透"才像玻璃 ——
+            //   纯色渐变透出来还是一片白，卡片就会显得实心。
+            .glassBlobs()
     ) {
     Column(Modifier.fillMaxSize()) {
         // ★ 标题栏：分类页显示分类名，子页显示功能名 + 返回箭头。
@@ -587,16 +592,10 @@ fun GlassSurface(
         ctx.getSharedPreferences("mimu_settings", 0).getInt("glass_alpha", 82)
     }
     val eff = (alpha * (userPct / 82f)).coerceIn(0.35f, 0.99f)
-    Box(
-        modifier
-            .clip(actual)
-            .background(MiuixTheme.colorScheme.surface.copy(alpha = eff))
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.65f),
-                shape = actual
-            )
-    ) {
+    // ★ 2026-11-29：不再只是"半透明白 + 描边"，改成统一的磨砂玻璃：
+    //   颗粒 + 顶部高光 + 底部沉降（见 design/Glass.kt 的 frostedGlass）。
+    //   API 27 上没有真模糊，颗粒和高光是唯一能做出"材质"的手段。
+    Box(modifier.frostedGlass(MiuixTheme.colorScheme.surface, eff, actual)) {
         content()
     }
 }

@@ -135,10 +135,15 @@ fun mimuxColors(): Colors {
         // ★ 2026-11-28 全局毛玻璃：卡片从纯白改成 96% 白。
         //   配合下面背景的渐变，卡片会"透"出一点点底色，层次就出来了；
         //   再低就会影响正文对比度（这块屏在户外阳光下本来就吃力）。
-        surface = Color(0xF5FFFFFF),
-        surfaceVariant = Color(0xF2F7F8FA),
-        surfaceContainer = Color(0xFFFFFFFF),
-        surfaceContainerHigh = Color(0xFFFFFFFF),
+        // ★ 2026-11-29 全局毛玻璃复查：
+        //   之前只有 surface 是 96% 白，而卡片实际取的是 surfaceContainer（纯白）——
+        //   于是"玻璃"只体现在顶栏/底栏，卡片全是不透明的白块，整页看起来是拼的。
+        //   现在把所有容器色一起做成半透明，页面渐变能从卡片后面透出来，
+        //   透明度和顶栏/底栏同一档（~94%），既成体系又不影响正文对比度。
+        surface = Color(0xF0FFFFFF),
+        surfaceVariant = Color(0xEAFFFFFF),
+        surfaceContainer = Color(0xF2FFFFFF),
+        surfaceContainerHigh = Color(0xF2FFFFFF),
         surfaceContainerHighest = Color(0xFFF0F1F3),
         onSurface = Color(0xFF0F0F10),
         onSurfaceSecondary = Color(0xFF3C3C43),
