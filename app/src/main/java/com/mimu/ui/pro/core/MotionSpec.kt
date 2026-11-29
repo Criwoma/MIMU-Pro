@@ -47,16 +47,16 @@ object MotionSpec {
      *   三环还没转到第二圈就消失了，读起来像「根本没有动画」。
      *   调回 620ms：一圈半能看清，又不至于让人等。
      */
-    const val LOADER_RING_MS = 620L
+    const val LOADER_RING_MS = 380L
     /** 最短停留：低于这个数，使用者只看到"闪一下"，反而更差。 */
-    const val LOADER_MIN_MS = 420L
+    const val LOADER_MIN_MS = 240L
     /**
      * 默认上限：预热卡住也不会挡超过这么久（设置里可调 300–2000）。
      *
      * ★ 900 → 1200：预热 420 + 填充 620 ≈ 1040ms，原来的 900 会把尾巴切掉。
      *   上限的作用是「兜底防卡死」，不该比正常时长还短。
      */
-    const val LOADER_CAP_MS = 1_200L
+    const val LOADER_CAP_MS = 800L
     /** 上限的允许范围。 */
     const val LOADER_MAX_MS = 2_000L
 
@@ -71,7 +71,7 @@ object MotionSpec {
      *   预热只是"顺带帮首页一把"，给它 260ms 到这就够了；
      *   超时就直接放行，剩下的活首页自己的 IO 协程会补上。
      */
-    const val LOADER_WARM_MS = 420L
+    const val LOADER_WARM_MS = 260L
 
     /**
      * 环形动画的最小有效时长。

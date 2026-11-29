@@ -170,21 +170,24 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
     // 让背景和主题"看起来是一套"，而不是单纯回到灰色底。
     if (!Wallpaper.usePreset(ctx) && !Wallpaper.useCustom(ctx)) {
         val th = com.mimu.ui.pro.center.ThemeCenter.current(ctx)
-        val top = th.background
-        val bottom = androidx.compose.ui.graphics.lerp(th.background, th.primary, 0.18f)
+        // ★ 2026-11-29 性能：Brush 与渐变只建一次。
+        //   之前是在 drawBehind 里现建 —— 每帧都 new 两个 Brush，滚动时白白制造垃圾。
+        val bg = remember(th.id) {
+            Brush.verticalGradient(
+                listOf(th.background, androidx.compose.ui.graphics.lerp(th.background, th.primary, 0.18f))
+            )
+        }
+        val blob = remember(th.id) {
+            Brush.radialGradient(
+                listOf(th.primary.copy(alpha = 0.22f), th.primary.copy(alpha = 0f))
+            )
+        }
         androidx.compose.foundation.layout.Box(
             modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(top, bottom)))
+                .background(bg)
                 .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(th.primary.copy(alpha = 0.22f), th.primary.copy(alpha = 0f)),
-                            center = Offset(size.width * 0.22f, size.height * 0.14f),
-                            radius = size.width * 0.7f
-                        ),
-                        radius = size.width * 0.7f,
-                        center = Offset(size.width * 0.22f, size.height * 0.14f)
-                    )
+                    val c = Offset(size.width * 0.22f, size.height * 0.14f)
+                    drawCircle(brush = blob, radius = size.width * 0.7f, center = c)
                 }
         )
         return

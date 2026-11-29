@@ -9,6 +9,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -219,27 +220,22 @@ fun glassBackdrop(): Brush {
  *   这里在底色上压两团极淡的径向色斑（蓝 / 紫），卡片透过去就有了冷暖层次，
  *   滚动时视线移动，玻璃的"通透感"才成立。
  */
-fun Modifier.glassBlobs(): Modifier = this.drawBehind {
+fun Modifier.glassBlobs(): Modifier = this.drawWithCache {
+    // ★ 2026-11-29 性能：两个径向渐变按尺寸缓存（尺寸不变就不再重建）
     val w = size.width
     val h = size.height
-    // 左上蓝斑
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x663482FF), Color(0x003482FF)),
-            center = Offset(w * 0.18f, h * 0.12f),
-            radius = w * 0.72f
-        ),
-        radius = w * 0.72f,
-        center = Offset(w * 0.18f, h * 0.12f)
+    val blue = Brush.radialGradient(
+        colors = listOf(Color(0x663482FF), Color(0x003482FF)),
+        center = Offset(w * 0.18f, h * 0.12f),
+        radius = w * 0.72f
     )
-    // 右下紫斑
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0x557C3AED), Color(0x007C3AED)),
-            center = Offset(w * 0.9f, h * 0.82f),
-            radius = w * 0.66f
-        ),
-        radius = w * 0.66f,
-        center = Offset(w * 0.9f, h * 0.82f)
+    val purple = Brush.radialGradient(
+        colors = listOf(Color(0x557C3AED), Color(0x007C3AED)),
+        center = Offset(w * 0.9f, h * 0.82f),
+        radius = w * 0.66f
     )
+    onDrawBehind {
+        drawCircle(blue, w * 0.72f, Offset(w * 0.18f, h * 0.12f))
+        drawCircle(purple, w * 0.66f, Offset(w * 0.9f, h * 0.82f))
+    }
 }

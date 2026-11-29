@@ -99,6 +99,9 @@ fun LaunchGate(a: MainActivity, content: @Composable () -> Unit) {
         // ── 预热：首屏要读的东西先读一遍（都不慢，但别让首页自己去付这笔钱）──
         // ★ 只给 LOADER_WARM_MS（260ms）：预热是"顺带帮一把"，不是"必须等它读完"。
         //   实测低端机首次走 IO 要 750ms，给多了会把整个预算吃光、顶穿 cap。
+        // ★ 2026-11-29 启动优化：预热预算从 420ms 收到 260ms。
+        //   实测这台机器读一次 CPU 状态就要几百毫秒，给多了会把整个启动预算吃光；
+        //   预热本身只是顺手帮一把，不该成为首帧的前置条件。
         withTimeoutOrNull(MotionSpec.LOADER_WARM_MS) {
             withContext(Dispatchers.IO) {
                 try {
