@@ -258,14 +258,42 @@ fun UpdateScreen(a: MainActivity) {
                 }
                 Spacer(Modifier.height(16.dp))
                 if (newer && rel != null && rel.apkUrl.isNotBlank()) {
+                    // ★ 2026-11-29：下载进度**留在弹窗里**显示。
+                    //   以前一点就关弹窗、进度只在页面上，用户会以为"点了没反应"。
+                    if (downloading) {
+                        Spacer(Modifier.height(4.dp))
+                        androidx.compose.foundation.Canvas(
+                            Modifier.fillMaxWidth().height(6.dp)
+                        ) {
+                            val w = size.width
+                            val h = size.height
+                            drawRoundRect(
+                                color = androidx.compose.ui.graphics.Color(0x333A3F4B),
+                                size = androidx.compose.ui.geometry.Size(w, h),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                            )
+                            drawRoundRect(
+                                color = androidx.compose.ui.graphics.Color(0xFF6EA8FF),
+                                size = androidx.compose.ui.geometry.Size(w * (progress / 100f), h),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Button(
                         onClick = {
-                            showDialog = false
-                            startDownload(rel)
+                            // 下载中不关弹窗：进度就显示在这上面
+                            if (!downloading) startDownload(rel)
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        BasicText(if (downloading) "下载中 " + progress + "%" else "下载并安装")
+                        BasicText(
+                            when {
+                                downloading -> "下载中 " + progress + "%"
+                                progress >= 100 -> "安装中…"
+                                else -> "下载并安装"
+                            }
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                 }

@@ -185,7 +185,7 @@
 
 <header class="hero">
   <div class="wrap">
-    <span class="pill"><span class="dot"></span>Beta1 · 已开源 · GPL-3.0</span>
+    <span class="pill"><span class="dot"></span><span id="verPill">正在获取最新版本…</span></span>
     <h1>把锁死的<br><span class="grad">手表系统重新打开</span></h1>
     <p class="lead">
       面向搭载 MIMU UI 的插卡智能手表的本地增强工具集。
@@ -193,13 +193,14 @@
       所有能力都在设备本地完成，不依赖任何云端服务。
     </p>
     <div class="cta">
-      <a class="btn btn-primary" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">↓ 下载 Beta1</a>
+      <a class="btn btn-primary" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">↓ 下载最新版</a>
       <a class="btn btn-ghost" href="https://github.com/Criwoma/MIMU-Pro">★ 查看源码</a>
     </div>
     <div class="meta">
       <span>Android 8.1+</span><span>·</span>
-      <span>Kotlin / Compose</span><span>·</span>
-      <span>APK 约 2.6 MB</span><span>·</span>
+      <!-- ★ 2026-11-29：原来这里写着 "Kotlin / Compose"，属于技术栈名（项目铁律 5 禁止），已去掉 -->
+      <span>368×448 圆屏适配</span><span>·</span>
+      <span id="metaSize">APK 约 2.9 MB</span><span>·</span>
       <span>需 Root + 模块框架</span>
     </div>
   </div>
@@ -321,9 +322,10 @@
       <p>需要 Root 与模块框架（已在 Vector 2.1 验证）</p>
     </div>
     <div class="steps">
-      <div class="step reveal">下载并安装 APK（<code>MIMU-Pro-Beta1.apk</code>）</div>
-      <div class="step reveal">授予<strong>悬浮窗权限</strong>与<strong>通知使用权</strong>（灵动通知、护眼、侧边栏需要）</div>
-      <div class="step reveal">安装 <strong>Vector</strong>（或兼容框架）并启用 MIMU Pro 模块</div>
+      <!-- ★ 2026-11-29：APK 名改成动态读取；框架名按铁律 5 换成通用说法 -->
+      <div class="step reveal">下载并安装 APK（<code id="apkName">最新发行版</code>）</div>
+      <div class="step reveal">授予<strong>通知使用权</strong>；<strong>悬浮窗</strong>会由 Root 自动授权，不用手动去设置里开</div>
+      <div class="step reveal">安装模块框架（已在主流框架上验证）并在其中启用 MIMU Pro 模块</div>
       <div class="step reveal">作用域勾选：<code>com.android.settings</code>、<code>com.android.systemui</code></div>
       <div class="step reveal">重启设备，让系统进程中的 Hook 生效</div>
     </div>
@@ -337,7 +339,7 @@
       <h2>版本记录</h2>
       <p>这是第一个公开发行版本</p>
     </div>
-    <div class="log-list">
+    <div class="log-list" id="logList">
       <div class="log-item reveal">
         <div class="log-ver">Beta1</div>
         <div class="log-body">
@@ -388,6 +390,93 @@
     e.style.transitionDelay = (i % 4) * 60 + 'ms';
     io.observe(e);
   });
+})();
+</script>
+
+<script>
+/* ===============================================================
+   首页数据驱动（2026-11-29 升级）
+   ---------------------------------------------------------------
+   以前版本号、APK 大小、下载按钮文案全是手写死的，发新版忘了改就一直
+   显示 "Beta1 / 2.6 MB"。现在直接从 GitHub 读最新发行版：
+     · 版本号、APK 名、大小、下载直链、最新一条更新日志 全部实时联动；
+     · 结果缓存 10 分钟（匿名接口每小时 60 次，刷新页面不至于打满）；
+     · 接口失败就退回页面里写死的默认值 —— 静态站不能因为网络挂了变空白。
+   =============================================================== */
+(function () {
+  var REPO = 'Criwoma/MIMU-Pro';
+  var CACHE_KEY = 'mimu_latest_rel';
+  var TTL = 10 * 60 * 1000;
+
+  function parseVer(v) {
+    var s = String(v || '').replace(/^[vV]/, '');
+    var cut = s.search(/[-+]/);
+    var core = cut >= 0 ? s.slice(0, cut) : s;
+    var letter = core.search(/\d/);
+    if (letter > 0) core = core.slice(letter);
+    return core.split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  }
+  function newer(a, b) {
+    var x = parseVer(a), y = parseVer(b);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var p1 = x[i] || 0, q = y[i] || 0;
+      if (p1 !== q) return q > p1;
+    }
+    return false;
+  }
+
+  function apply(rel) {
+    if (!rel) return;
+    var tag = rel.tag_name || rel.name || '';
+    var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
+    var pill = document.getElementById('verPill');
+    if (pill) pill.textContent = tag + ' · 已开源 · GPL-3.0';
+    var btn = document.getElementById('dlBtn');
+    if (btn) {
+      btn.textContent = '↓ 下载 ' + tag;
+      if (apk) btn.href = apk.browser_download_url;
+    }
+    var size = document.getElementById('metaSize');
+    if (size && apk) size.textContent = 'APK ' + (apk.size / 1048576).toFixed(1) + ' MB';
+    var name = document.getElementById('apkName');
+    if (name) name.textContent = apk ? apk.name : tag;
+
+    var list = document.getElementById('logList');
+    if (list && rel.body && !document.getElementById('dynLog')) {
+      var d = document.createElement('div');
+      d.className = 'log-item';
+      d.id = 'dynLog';
+      d.innerHTML = '<div class="log-ver">' + tag + '</div>' +
+        '<div class="log-body"><pre style="white-space:pre-wrap;font:inherit;margin:0">' +
+        rel.body.replace(/[<>&]/g, function (c) {
+          return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
+        }) + '</pre></div>';
+      list.insertBefore(d, list.firstChild);
+    }
+  }
+
+  function fromCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (Date.now() - o.t > TTL) return null;
+      return o.v;
+    } catch (e) { return null; }
+  }
+
+  var cached = fromCache();
+  if (cached) { apply(cached); return; }
+
+  fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=100', {
+    headers: { 'Accept': 'application/vnd.github+json' }
+  }).then(function (r) { return r.json(); }).then(function (list) {
+    if (!Array.isArray(list) || !list.length) return;
+    var best = list[0];
+    list.forEach(function (r) { if (newer(best.tag_name, r.tag_name)) best = r; });
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), v: best }));
+    apply(best);
+  }).catch(function () { /* 网络失败：保持页面里写死的默认值 */ });
 })();
 </script>
 </body>
