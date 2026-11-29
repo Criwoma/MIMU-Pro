@@ -124,12 +124,28 @@ object PluginManager {
         c.getSharedPreferences(PREF, 0).edit().putBoolean(id, on).apply()
     }
 
-    /** 执行插件：返回每条的 (命令, 是否成功)。 */
-    fun run(c: Context, p: Plugin): List<Pair<String, Boolean>> =
+    /** 执行结果：命令 + 是否成功 + 读回的实际值（settings 类才读）。 */
+    data class Result(val command: String, val ok: Boolean, val actual: String)
+
+    /**
+     * 执行插件。
+     *
+     * ★ 2026-11-29 优化：**写完立刻读回**。
+     *   以前只回一句"已执行"，看不出到底有没有生效；
+     *   现在每步都跑一次 get，把真实值带回来 —— 这就是"可验证"。
+     */
+    fun run(c: Context, p: Plugin): List<Result> =
         p.actions.mapNotNull { a ->
             val cmd = a.command() ?: return@mapNotNull null
             val ok = runCatching { Root.execAndWait(cmd).isNotEmpty() }.getOrDefault(false)
-            cmd to ok
+            val actual = if (a.type == "settings") {
+                runCatching {
+                    Root.execAndWait("settings get ${a.ns} ${a.key}").trim()
+                }.getOrDefault("")
+            } else {
+                ""
+            }
+            Result(cmd, ok, actual)
         }
 
     /**

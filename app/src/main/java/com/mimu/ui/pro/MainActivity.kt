@@ -179,7 +179,11 @@ class MainActivity : ComponentActivity() {
                         UiStyle.MIUIX -> {
                             ProvideWatchStyle(false) {
                                 MiuixTheme(
-                        colors = remember(com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity)) {
+                        colors = remember(
+                            com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
+                            // 主题版本变化 → 重新取色（否则切完主题要重启才生效）
+                            com.mimu.ui.pro.center.ThemeCenter.version
+                        ) {
                             val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
                             if (t.id == "default") mimuxColors()
                             else mimuxColors().copy(
@@ -207,7 +211,11 @@ class MainActivity : ComponentActivity() {
                 //   否则在手表版里打开会没有 MiuixTheme，直接崩。
                 ProvideWatchStyle(false) {
                     MiuixTheme(
-                        colors = remember(com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity)) {
+                        colors = remember(
+                            com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
+                            // 主题版本变化 → 重新取色（否则切完主题要重启才生效）
+                            com.mimu.ui.pro.center.ThemeCenter.version
+                        ) {
                             val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
                             if (t.id == "default") mimuxColors()
                             else mimuxColors().copy(

@@ -35,8 +35,8 @@ android {
         //   版本规则（使用者定）：**只有修 bug 走末位 +1；其余一律升第二位/第一位**。
         //   本版新增应用图标、第一屏改版、侧边栏整体搬到系统界面进程 —— 属于功能级，
         //   所以从 2.2.x 升到 2.3。
-        versionCode = 22
-        versionName = "Beta2.7"
+        versionCode = 23
+        versionName = "Beta2.7.1"
     }
 
     buildFeatures {

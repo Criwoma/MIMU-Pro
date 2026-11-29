@@ -1,6 +1,9 @@
 package com.mimu.ui.pro.center
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -44,6 +47,17 @@ object ThemeCenter {
         Theme("fatfish", "大肥鱼", Color(0xFFDCEBF7), Color(0xB3FFFFFF), Color(0xFFFF8A3D), Color(0xFF12324A), 22)
     )
 
+    /**
+     * 主题版本号（Compose 状态）。
+     *
+     * ★ 为什么需要它：主题是存在 SharedPreferences 里的，
+     *   而 MainActivity 的配色是 `remember(id) { ... }` —— 选完主题回到主界面，
+     *   没有任何东西触发重组，**必须杀进程重开才会变**。这就是"开了跟没开一样"的另一半原因。
+     *   现在 select() 自增这个状态，所有读它的地方立刻重组。
+     */
+    var version by mutableIntStateOf(0)
+        private set
+
     fun currentId(c: Context): String =
         c.getSharedPreferences(PREF, 0).getString(K_ID, "default") ?: "default"
 
@@ -59,5 +73,6 @@ object ThemeCenter {
             .apply()
         // 图标跟着主题走（暖色系用暖色图标）
         com.mimu.ui.pro.core.IconSwitcher.apply(c, id)
+        version++
     }
 }

@@ -87,12 +87,11 @@ fun PluginCenterScreen(a: Context) {
                                             val r = withContext(Dispatchers.IO) {
                                                 PluginManager.run(ctx, p)
                                             }
-                                            msg = if (r.all { it.second }) {
-                                                "已执行：${p.name}（${r.size} 步）"
-                                            } else {
-                                                "部分失败：" + r.joinToString("；") { (c, ok) ->
-                                                    if (ok) "✓" else "✗ $c"
-                                                }
+                                            msg = r.joinToString("\n") { x ->
+                                                val head = if (x.ok) "✓" else "✗"
+                                                val tail = if (x.actual.isNotBlank())
+                                                    " → 当前值 ${x.actual}" else ""
+                                                "$head ${x.command}$tail"
                                             }
                                         }
                                     }
