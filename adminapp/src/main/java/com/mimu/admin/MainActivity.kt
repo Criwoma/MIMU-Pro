@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFFF2F3F5.toInt())
-            setPadding(dp(14), dp(18), dp(14), dp(18))
+            setPadding(dp(10), dp(12), dp(10), dp(10))
         }
 
         page.addView(title("上传台"))
@@ -64,29 +64,32 @@ class MainActivity : Activity() {
 
         // ── 表单卡片 ──
         val form = card()
-        fId = field(form, "ID", "如 com.example.app 或 theme.dark")
-        fName = field(form, "名称", "显示名")
-        fDesc = field(form, "简介", "一句话说明")
-        fVer = field(form, "版本", "如 1.0.0")
+        // ★ 2026-11-29：小屏上"标签 + 输入框"两行太费高度，改成标签进 hint
+        fId = field(form, "ID", "ID · 如 theme.dark", top = 0)
+        fName = field(form, "名称", "名称 · 显示给别人的名字")
+        fDesc = field(form, "简介", "简介 · 一句话说明")
+        fVer = field(form, "版本", "版本 · 如 1.0.0")
 
         val pickBtn = Button(this).apply {
             text = "选择文件"
-            setBackgroundColor(0xFFDCE2EA.toInt())
+            background = pill(0xFFE7EAF0.toInt(), 14)
             setTextColor(0xFF0F0F10.toInt())
+            stateListAnimator = null
             setOnClickListener {
                 val i = Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*" }
                 startActivityForResult(Intent.createChooser(i, "选择文件"), 1001)
             }
         }
-        form.addView(pickBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        form.addView(pickBtn, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
 
         val upBtn = Button(this).apply {
             text = "上传"
-            setBackgroundColor(accent)
+            background = pill(accent, 14)
             setTextColor(Color.WHITE)
+            stateListAnimator = null
             setOnClickListener { doUpload() }
         }
-        form.addView(upBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        form.addView(upBtn, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
 
         status = TextView(this).apply {
             text = "等待选择文件"
@@ -104,8 +107,9 @@ class MainActivity : Activity() {
         listCard.addView(listBox)
         val refresh = Button(this).apply {
             text = "刷新列表"
-            setBackgroundColor(0xFFDCE2EA.toInt())
+            background = pill(0xFFE7EAF0.toInt(), 14)
             setTextColor(0xFF0F0F10.toInt())
+            stateListAnimator = null
             setOnClickListener { loadList() }
         }
         listCard.addView(refresh, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
@@ -127,8 +131,14 @@ class MainActivity : Activity() {
     // ── 组件小工具 ──
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /** 圆角底色（Button 默认是直角，跟主应用差得远）。 */
+    private fun pill(color: Int, radiusDp: Int) = GradientDrawable().apply {
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(color)
+    }
+
     private fun title(t: String) = TextView(this).apply {
-        text = t; textSize = 20f; setTextColor(0xFF0F0F10.toInt())
+        text = t; textSize = 16f; setTextColor(0xFF0F0F10.toInt())
     }
 
     private fun title2(t: String) = TextView(this).apply {
@@ -137,33 +147,29 @@ class MainActivity : Activity() {
     }
 
     private fun sub(t: String) = TextView(this).apply {
-        text = t; textSize = 12f; setTextColor(0xFF8A8A8E.toInt())
+        text = t; textSize = 10.5f; setTextColor(0xFF8A8A8E.toInt())
         setPadding(0, dp(2), 0, dp(4))
     }
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
+            cornerRadius = dp(14).toFloat()
             setColor(Color.WHITE)
             setStroke(1, 0x14000000)
         }
-        setPadding(dp(14), dp(14), dp(14), dp(14))
+        setPadding(dp(10), dp(10), dp(10), dp(10))
     }
 
-    private fun field(parent: LinearLayout, label: String, hint: String): EditText {
-        parent.addView(TextView(this).apply {
-            text = label; textSize = 11.5f; setTextColor(0xFF8A8A8E.toInt())
-            setPadding(0, dp(6), 0, dp(2))
-        })
+    private fun field(parent: LinearLayout, label: String, hint: String, top: Int = 6): EditText {
         val e = EditText(this).apply {
             this.hint = hint
             textSize = 13f
             inputType = InputType.TYPE_CLASS_TEXT
-            setBackgroundColor(0xFFF5F6F8.toInt())
+            background = pill(0xFFF3F5F8.toInt(), 12)
             setPadding(dp(10), dp(7), dp(10), dp(7))
         }
-        parent.addView(e, LinearLayout.LayoutParams(-1, -2))
+        parent.addView(e, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
         return e
     }
 

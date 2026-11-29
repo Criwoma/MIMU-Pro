@@ -114,6 +114,22 @@ fun PluginCenterScreen(a: Context) {
                 }
             }
 
+            // ★ 2026-11-29：执行历史（最近 5 条），重开应用也还在
+            item { SmallTitle("最近执行") }
+            item {
+                Card(Modifier.padding(horizontal = 12.dp)) {
+                    val his = PluginManager.history(ctx)
+                    if (his.isEmpty()) {
+                        BasicComponent(title = "还没有记录", summary = "执行一次插件就会出现在这里", onClick = { })
+                    } else {
+                        his.forEachIndexed { i, line ->
+                            if (i > 0) HorizontalDivider()
+                            BasicComponent(title = line, summary = "", onClick = { })
+                        }
+                    }
+                }
+            }
+
             item { SmallTitle("获取插件") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp)) {

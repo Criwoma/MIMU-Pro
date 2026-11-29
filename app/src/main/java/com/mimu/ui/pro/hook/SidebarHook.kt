@@ -53,6 +53,10 @@ object SidebarHook {
     private var wm: WindowManager? = null
     private var strip: View? = null
     private var panel: View? = null
+
+    /** ★ 2026-11-29：面板**建一次，反复用**。以前每次打开都重建整棵视图树（十几个图标），
+     *  小屏上首次弹出要顿一下；现在只是把它从窗口上摘下来/挂回去。 */
+    private var panelAttached = false
     private var running = false
 
     private val main = Handler(Looper.getMainLooper())
@@ -145,7 +149,25 @@ object SidebarHook {
 
     private fun openPanel() {
         val a = app ?: return
-        if (panel != null) return
+        // 已有面板：直接挂回去（比重建快一个数量级）
+        panel?.let { p ->
+            if (!panelAttached) {
+                try {
+                    wm?.addView(p, WindowManager.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                        TYPE_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                        android.graphics.PixelFormat.TRANSLUCENT
+                    ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = -dp(a, 8f) })
+                    panelAttached = true
+                    p.alpha = 0f
+                    p.animate().alpha(1f).setDuration(140L).start()
+                } catch (_: Throwable) {
+                }
+            }
+            return
+        }
         val dm = a.resources.displayMetrics
         val d = dm.density
         val panelW = (dm.widthPixels * 0.56f).toInt()
@@ -169,7 +191,7 @@ object SidebarHook {
                 colors = intArrayOf(0xF7FFFFFF.toInt(), 0xE8F2F6FF.toInt())
                 setStroke(dp(a, 1f), 0x33FFFFFF)
             }
-            setPadding(dp(a, 12f), dp(a, 10f), dp(a, 12f), dp(a, 10f))
+            setPadding(dp(a, 10f), dp(a, 8f), dp(a, 10f), dp(a, 6f))
             setOnClickListener { /* 吃掉点击，避免传给 root 关闭 */ }
         }
 
@@ -180,8 +202,8 @@ object SidebarHook {
         }
         val close = TextView(a).apply {
             text = "✕"
-            textSize = 14f
-            setTextColor(0xFF6B7280.toInt())
+            textSize = 17f
+            setTextColor(0xFFDC2626.toInt())
             gravity = Gravity.CENTER
             isClickable = true
             setOnClickListener { closePanel() }
@@ -205,6 +227,28 @@ object SidebarHook {
             topMargin = dp(a, 8f)
         })
 
+        // ★ 2026-11-29：底部再放一个明确的「关闭侧边栏」。
+        //   只靠右上角小叉，表盘上很容易点不到；这一条同时把属性关掉，
+        //   回到 App 里看到的开关状态也是一致的（不会出现"关了又自己回来"）。
+        card.addView(TextView(a).apply {
+            text = "关闭侧边栏"
+            textSize = 10.5f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFDC2626.toInt())
+            isClickable = true
+            setPadding(0, dp(a, 8f), 0, dp(a, 2f))
+            setOnClickListener {
+                closePanel()
+                try {
+                    val cl = Class.forName("android.os.SystemProperties")
+                    val m = cl.getMethod("set", String::class.java, String::class.java)
+                    m.invoke(null, "persist.mimupro.sidebar", "0")
+                } catch (_: Throwable) {
+                }
+                removeAll()
+            }
+        }, LinearLayout.LayoutParams(-1, -2))
+
         val count = prop(PROP_COUNT)?.toIntOrNull() ?: 0
         val pkgs = (0 until count.coerceIn(0, 12))
             .mapNotNull { prop(PROP_ITEM + it) }
@@ -217,7 +261,7 @@ object SidebarHook {
         }
         // ★ 单元格：36dp 圆形图标（浅蓝底）+ 下方 9.5sp 名字，
         //   两列布局。比旧版的「小图标 + 一行小字」更像手表上的应用栏。
-        val cellH = dp(a, 62f)
+        val cellH = dp(a, 60f)
         var row: LinearLayout? = null
         pkgs.forEachIndexed { i, pkg ->
             if (i % 2 == 0) {
@@ -230,24 +274,18 @@ object SidebarHook {
                 isClickable = true
                 setOnClickListener { launch(pkg) }
             }
-            val holder = FrameLayout(a)
+            // ★ 2026-11-29：按需求**去掉圆形底板**，直接用应用自己的图标（32dp），
+            //   名字放下面 —— 就是第一版那种"图标 + 应用名"的排法。
             val icon = ImageView(a)
             val ai = try { a.packageManager.getApplicationInfo(pkg, 0) } catch (_: Throwable) { null }
             if (ai != null) icon.setImageDrawable(a.packageManager.getApplicationIcon(ai))
-            val circle = View(a).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0x1A3482FF)
-                }
-            }
-            holder.addView(circle, FrameLayout.LayoutParams(dp(a, 36f), dp(a, 36f), Gravity.CENTER))
-            holder.addView(icon, FrameLayout.LayoutParams(dp(a, 24f), dp(a, 24f), Gravity.CENTER))
-            cell.addView(holder, LinearLayout.LayoutParams(dp(a, 36f), dp(a, 36f)))
+            icon.scaleType = ImageView.ScaleType.FIT_CENTER
+            cell.addView(icon, LinearLayout.LayoutParams(dp(a, 32f), dp(a, 32f)))
             cell.addView(TextView(a).apply {
                 text = try { a.packageManager.getApplicationLabel(ai!!).toString() }
                 catch (_: Throwable) { pkg.substringAfterLast('.') }
                 setTextColor(0xFF3C3C43.toInt())
-                textSize = 9.5f
+                textSize = 10f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
@@ -273,6 +311,7 @@ object SidebarHook {
         try {
             wm?.addView(root, lp)
             panel = root
+            panelAttached = true
             // 入场：从右侧 12dp 滑入 + 淡入
             root.alpha = 0f
             root.translationX = dp(a, 16f).toFloat()
@@ -284,11 +323,12 @@ object SidebarHook {
 
     private fun closePanel() {
         val p = panel ?: return
-        panel = null
+        if (!panelAttached) return
         try {
             wm?.removeView(p)
         } catch (_: Throwable) {
         }
+        panelAttached = false
     }
 
     private fun launch(pkg: String) {
@@ -312,6 +352,8 @@ object SidebarHook {
             }
         }
         strip = null
+        panel = null
+        panelAttached = false
     }
 
     private fun dp(c: Context, v: Float): Int =

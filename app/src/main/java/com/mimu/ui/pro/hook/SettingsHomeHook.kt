@@ -611,18 +611,75 @@ object SettingsHomeHook {
         }
     }
 
-    /** 只在自己那一行上设置图标，并记录原值以便下次还原。 */
+    /**
+     * 给注入行设置图标。
+     *
+     * ★ 2026-11-29 修「被注入的其他应用也显示 M」：
+     *   原来这个函数**无条件**套上本应用的图标 —— 不管这一行是我们自己的入口，
+     *   还是使用者加进来的别的应用。于是列表里所有注入行都变成了 M。
+     *   现在先看这一行的标题：
+     *     · 是我们固定那两条 → 用本应用图标；
+     *     · 是捷径条目 → 用**那个应用自己的图标**；
+     *     · 都对不上 → 什么都不做（保留系统原图）。
+     */
+    /** 取这一行第一个非空文本（设置列表项的标题）。 */
+    private fun firstText(v: View): String {
+        if (v is android.widget.TextView && v.text?.isNotBlank() == true) return v.text.toString()
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) {
+                val t = firstText(v.getChildAt(i))
+                if (t.isNotBlank()) return t
+            }
+        }
+        return ""
+    }
+
+    /** 标题 → 包名（读捷径属性；取不到返回 null）。 */
+    private fun pkgForLabel(label: String): String? {
+        val ctx = appContext() ?: return null
+        val pm = ctx.packageManager
+        val count = prop("persist.mimupro.sc.count")?.toIntOrNull() ?: 0
+        for (i in 0 until count.coerceIn(0, 10)) {
+            val v = prop("persist.mimupro.sc.$i").orEmpty()
+            val pkg = v.substringBefore('|')
+            if (pkg.isBlank()) continue
+            val name = try {
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            } catch (_: Throwable) {
+                continue
+            }
+            if (name == label) return pkg
+        }
+        return null
+    }
+
+    private fun prop(key: String): String? = try {
+        val c = Class.forName("android.os.SystemProperties")
+        val m = c.getMethod("get", String::class.java, String::class.java)
+        (m.invoke(null, key, "") as? String)?.takeIf { it.isNotEmpty() }
+    } catch (_: Throwable) {
+        null
+    }
+
     private fun applyIcon(itemView: View) {
         try {
-            val ctx = itemView.context.createPackageContext(MY_PKG, Context.CONTEXT_IGNORE_SECURITY)
-            val res = ctx.resources
-            var id = res.getIdentifier("ic_launcher", "mipmap", MY_PKG)
-            if (id == 0) id = res.getIdentifier("ic_launcher", "drawable", MY_PKG)
-            if (id == 0) {
-                Hook.log("$TAG icon not found in $MY_PKG")
-                return
+            val rowText = firstText(itemView).trim()
+            val mine = rowText.isEmpty() || ENTRIES.any { it.first == rowText }
+            val drawable = if (mine) {
+                val ctx = itemView.context.createPackageContext(MY_PKG, Context.CONTEXT_IGNORE_SECURITY)
+                val res = ctx.resources
+                var id = res.getIdentifier("ic_launcher", "mipmap", MY_PKG)
+                if (id == 0) id = res.getIdentifier("ic_launcher", "drawable", MY_PKG)
+                if (id == 0) {
+                    Hook.log("$TAG icon not found in $MY_PKG")
+                    return
+                }
+                res.getDrawable(id)
+            } else {
+                val pkg = pkgForLabel(rowText) ?: return
+                val pm = itemView.context.packageManager
+                pm.getApplicationIcon(pkg)
             }
-            val drawable = res.getDrawable(id)
             val images = ArrayList<ImageView>()
             collectImages(itemView, images)
             if (images.isEmpty()) {
@@ -639,7 +696,7 @@ object SettingsHomeHook {
                 iv.requestLayout()
                 iv.invalidate()
             }
-            Hook.log("$TAG icon applied, id=$id, views=${images.size}")
+            Hook.log("$TAG icon applied for \"$rowText\", views=${images.size}")
         } catch (t: Throwable) {
             Hook.log("$TAG applyIcon fail: $t")
         }

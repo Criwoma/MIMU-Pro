@@ -68,8 +68,19 @@ object Root {
     }
 
     /** 写属性（异步去重，同名属性只落最后一次）。 */
+    /**
+     * 写系统属性。
+     *
+     * ★ 2026-11-29 修「App 里关掉侧边栏关不掉」：
+     *   之前只走 `resetprop -n`。这台机器上 resetprop 有时不可用（或 -n 被忽略），
+     *   命令失败是静默的 —— 属性没变、SystemUI 那侧就不会收栏。
+     *   现在 resetprop 失败立刻回落 setprop，两条都试。
+     */
     fun setProp(key: String, value: Any) {
-        exec("resetprop -n $key $value", dedupKey = "prop:$key")
+        exec(
+            "resetprop -n $key $value 2>/dev/null || setprop $key $value",
+            dedupKey = "prop:$key"
+        )
     }
 
     fun delProp(key: String) {

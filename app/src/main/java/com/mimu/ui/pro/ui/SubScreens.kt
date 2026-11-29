@@ -1959,6 +1959,8 @@ fun MarketScreen(a: MainActivity) {
     //   原来进页面只读「缓存 → 内置清单」，必须手动点刷新才会去拉 GitHub。
     //   结果就是后台改了清单，使用者打开市场还是那几条内置的，以为没接入。
     //   现在进页面自动拉一次；拉不到也没关系，仍显示缓存/内置，不会白屏。
+    var shownAll by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         if (!busy) refresh()
     }
@@ -2110,7 +2112,9 @@ fun MarketScreen(a: MainActivity) {
         if (items.isEmpty()) {
             InfoCard("清单是空的。切到「GitHub 官方源」点刷新试试。")
         }
-        items.forEach { item ->
+        // ★ 2026-11-29 性能：这段不是 LazyColumn，全量渲染在条目多时会明显卡顿。
+        //   先渲染前 40 条，剩下的点「显示更多」再加 —— 视觉上没有损失，首屏快很多。
+        items.take(if (shownAll) Int.MAX_VALUE else 40).forEach { item ->
             Card(Modifier.fillMaxWidth()) {
                 BasicComponent(
                     title = item.name,

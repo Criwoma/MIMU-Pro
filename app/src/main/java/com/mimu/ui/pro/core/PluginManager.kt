@@ -117,6 +117,18 @@ object PluginManager {
         null
     }
 
+    /** 执行历史：最近 5 条，重启后还在（共享偏好里存纯文本，不涉及隐私）。 */
+    fun history(c: Context): List<String> =
+        c.getSharedPreferences(PREF, 0).getString("history", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() }
+
+    fun pushHistory(c: Context, line: String) {
+        val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val next = (listOf("$now  $line") + history(c)).take(5)
+        c.getSharedPreferences(PREF, 0).edit().putString("history", next.joinToString("\n")).apply()
+    }
+
     fun isOn(c: Context, id: String): Boolean =
         c.getSharedPreferences(PREF, 0).getBoolean(id, false)
 
