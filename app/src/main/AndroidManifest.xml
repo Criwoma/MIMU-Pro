@@ -9,6 +9,12 @@
 
     <!-- 天气卡片：ipapi.co 取城市 + open-meteo 取温度（见 core/Weather.kt） -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      ★ 2026-11-29：读「下载」里的 .mimu-theme / .json 需要它。
+      没有它就只能靠系统选择器（content:// 授权）—— 手表上那个体验太差。
+      App 自身没有 su 授权（Magisk 里没给），所以不指望 root 复制文件。
+    -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <!-- 计时结束的震动反馈 -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 2026-11-28：应用内下载更新后直接拉起安装器，需要这个权限 -->
@@ -85,6 +91,19 @@
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden">
+            <!--
+              ★ 2026-11-29：主题包可「打开即安装」。
+              文件管理器里点 .mimu-theme（或从市场下载完点「打开」）直接进 App 安装，
+              省掉手表上翻文件选择器的三层点击。
+              只按扩展名匹配，不限 MIME：.mimu-theme 这类自定义后缀在多数设备上没有
+              MIME 映射，写 mimeType 会让文件点不动。
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:pathPattern=".*\\.mimu-theme" />
+                <data android:scheme="file" android:pathPattern=".*\\.mimu-theme" />
+            </intent-filter>
         </activity>
 
         <!-- 快捷设置磁贴 -->

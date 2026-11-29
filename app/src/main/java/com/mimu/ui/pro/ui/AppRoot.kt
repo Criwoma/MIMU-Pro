@@ -134,9 +134,20 @@ private const val R_ABOUT = "about"
 private const val R_ISLAND = "island"
 private const val R_A11Y = "a11y"
 private const val R_DIAG = "diag"
+
+/** Root 控制台：任意命令 + 授权状态（2026-11-29）。 */
+private const val R_ROOT = "root-console"
 private const val R_MARKET = "market"
+/** 毛玻璃浓度的版本号：拖动时自增，所有读取点跟着重组（Compose 状态）。 */
+internal object GlassState {
+    var version by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
 const val R_THEME = "theme-center"
 const val R_PLUGIN = "plugin-center"
+
+/** 主题制作器（插件）的目标页面。插件只声明这个路由名，页面代码留在 App 里。 */
+const val R_THEME_MAKER = "theme-maker"
 
 /*
  * ★ 2026-11-28：开发者选项（含密码门）**已经不在这棵树里了**。
@@ -180,9 +191,11 @@ private fun routeTitle(r: String): String = when (r) {
     R_ISLAND -> "灵动通知"
     R_A11Y -> "无障碍守护"
     R_DIAG -> "诊断与测试"
+    R_ROOT -> "Root 控制台"
     R_MARKET -> "市场"
     R_THEME -> "主题中心"
     R_PLUGIN -> "插件中心"
+    R_THEME_MAKER -> "主题制作器"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -357,10 +370,12 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_ISLAND -> IslandScreen(a)
                         R_A11Y -> A11yScreen(a)
                         R_DIAG -> DiagScreen(a)
+                        R_ROOT -> RootConsoleScreen(a)
                         R_MARKET -> MarketScreen(a)
                         // ★ Beta2.4：主题中心 / 插件中心
                         R_THEME -> ThemeCenterScreen(a)
-                        R_PLUGIN -> PluginCenterScreen(a)
+                        R_PLUGIN -> PluginCenterScreen(a) { r -> route = r }
+                        R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)
@@ -601,7 +616,9 @@ fun GlassSurface(
     //   比原来写死的 0.74~0.94 中间值更"玻璃"，但不会透到看不清字。
     //   各调用点传的 alpha 仍然作为「这一处的基准」，使用者设置只做整体缩放。
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val userPct = remember {
+    // ★ 2026-11-29：原来 remember{} 不带 key，滑块拖完这一层不会重组，
+    //   表现为"松手没反应，要退出重进"。现在跟随 GlassState.version 重新取值。
+    val userPct = remember(GlassState.version) {
         ctx.getSharedPreferences("mimu_settings", 0).getInt("glass_alpha", 82)
     }
     val eff = (alpha * (userPct / 82f)).coerceIn(0.35f, 0.99f)
@@ -729,9 +746,11 @@ private fun readBattery(a: MainActivity): String {
             else -> ""
         }
 
+        // ★ 2026-11-29：这一行不再输出"充电中/已充满"。
+        //   下面的 ChargeInfo 已经会打印充电状态与功率，两行都写就成了
+        //   「98% · 充电中 · 4.27V / ⚡ … · 充电中」—— 用户看到的"两个充电"就是它。
         val sb = StringBuilder()
         sb.append(pct).append('%')
-        if (charging.isNotBlank()) sb.append(" · ").append(charging)
         if (mv > 0) sb.append(" · ").append(String.format("%.2f", mv / 1000f)).append("V")
         sb.toString()
     } catch (t: Throwable) {
@@ -748,7 +767,7 @@ private fun nowHms(): String =
  * 运行环境快照：一次 su 同时拿到 root / LSPosed / 模块启用三件事。
  *
  * ★ 为什么合并成一条命令：
- *   原来 Root.available() / hasLsposed() / hasMimuModuleEnabled() 各起一个 su，
+ *   原来 Root.available() / 框架检测 / 模块启用检测 各起一个 su，
  *   刷新一次要 fork 三个 su 进程 —— 现在这个卡片是 3 秒一刷，那样会非常贵。
  *   改成一条 sh 打印 R/L/M 三行数字，本地解析。
  */
@@ -768,14 +787,14 @@ private fun readEnvSnapshot(): String {
         "Root　　　✗ 未授权\n" +
                 "LSPosed　─ 未检测（需要 root）\n" +
                 "设置注入　✗ 不可用\n\n" +
-                "没有 root：性能选择写不了 sysfs，LSPosed 起不来，" +
+                "没有 root：性能选择写不了 sysfs，框架起不来，" +
                 "系统设置里不会出现 MIMU Pro 入口。"
     } else {
         "Root　　　✓ 已授权\n" +
                 "LSPosed　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
                 "设置注入　" + when {
             !lsp -> "✗ 不可用"
-            !mod -> "✗ 未在 LSPosed 启用"
+            !mod -> "✗ 未在框架里启用"
             else -> "✓ 就绪（需重启设置进程）"
         }
     }
@@ -1271,40 +1290,44 @@ private fun SettingsScreen(
             )
         }
 
-        // ★ 2026-11-28 需求：毛玻璃透明度可手动调节。
-        //   0–100 映射到 GlassSurface 的实际 alpha（35%–99%），默认 82。
+        // ★ 2026-11-29 重做「毛玻璃浓度」：
+        //   旧版有个"自动关闭"的坑 —— 开关的 checked 是 `glass >= 70`，
+        //   滑块一拖到 60 开关就自己变成关闭态（看起来像"被强制关掉了"），
+        //   而且 steps=5 让 40–100 只剩 6 档，手感是"一格一格跳"。
+        //   现在：连续滑块 30–100，去掉那个会自己变的开关，数值直接显示在卡片里。
         var glass by remember { mutableStateOf(a.prefs().getInt("glass_alpha", 82)) }
-        HxSwitch(
-            title = "毛玻璃浓度",
-            summary = when {
-                glass >= 92 -> "很实 · 几乎不透（$glass%）"
-                glass >= 70 -> "均衡 · 能透出一点内容（$glass%）"
-                else -> "很透 · 能看到下面的内容（$glass%）"
-            },
-            checked = glass >= 70,
-            onCheckedChange = { v ->
-                glass = if (v) 82 else 62
-                a.prefs().edit().putInt("glass_alpha", glass).apply()
-            }
-        )
+        SectionTitleMx("毛玻璃浓度")
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        text = "%d%%".format(glass),
+                        style = TextStyle(fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    BasicText(
+                        text = when {
+                            glass >= 92 -> "很实 · 几乎不透"
+                            glass >= 70 -> "均衡 · 能透出一点内容"
+                            glass >= 50 -> "通透 · 背景看得很清楚"
+                            else -> "极透 · 接近纯玻璃"
+                        },
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    )
+                }
                 Slider(
                     value = glass.toFloat(),
                     onValueChange = { v ->
-                        glass = v.toInt()
-                        a.prefs().edit().putInt("glass_alpha", glass).apply()
+                        glass = v.toInt().coerceIn(30, 100)
+                        a.prefs().edit().putInt("glass_alpha", glass).commit()
+                        GlassState.version++
                     },
-                    valueRange = 40f..100f,
-                    steps = 5,
+                    valueRange = 30f..100f,
+                    // 不设 steps：连续调节，不再"一格一格跳"
                     modifier = Modifier.fillMaxWidth()
-                )
-                BasicText(
-                    text = "拖动调节（$glass%）· 松手立即生效，整块界面同时变",
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
                 )
             }
         }

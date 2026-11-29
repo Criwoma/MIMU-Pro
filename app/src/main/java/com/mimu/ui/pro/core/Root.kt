@@ -88,7 +88,53 @@ object Root {
     }
 
     /** 是否有 root（调用会阻塞，请放后台线程）。 */
-    fun available(): Boolean = execAndWait("id").contains("uid=0")
+    /**
+     * 真实 root 探测（2026-11-29 重写）。
+     *
+     * ★ 为什么要"探测"而不是看包名：
+     *   这台机器上的 root 管理器**换了包名**（隐藏 Magisk / Vector 管理器），
+     *   按 `com.topjohnwu.magisk` 之类的包名判断只会永远"未授权"。
+     *   真正要看的是：**能不能拿到 uid 0**，以及 su 在哪、为什么失败。
+     *
+     * 依次尝试常见 su 路径（不同 root 方案放的位置不一样）：
+     *   su（PATH）/ /sbin/su / /system/xbin/su / /system/bin/su / /su/bin/su
+     *
+     * 返回的是"证据"而不只是布尔：界面能显示用的是哪个 su、原始输出是什么。
+     */
+    data class Probe(val ok: Boolean, val suPath: String, val raw: String, val reason: String)
+
+    fun probe(): Probe {
+        for (path in arrayOf("su", "/sbin/su", "/system/xbin/su", "/system/bin/su", "/su/bin/su")) {
+            val out = runCatching {
+                val p = Runtime.getRuntime().exec(arrayOf(path, "-c", "id"))
+                val sb = StringBuilder()
+                BufferedReader(InputStreamReader(p.inputStream)).use { r ->
+                    r.lineSequence().forEach { line -> sb.append(line).append('\n') }
+                }
+                BufferedReader(InputStreamReader(p.errorStream)).use { r ->
+                    r.lineSequence().forEach { line -> sb.append(line).append('\n') }
+                }
+                p.waitFor()
+                sb.toString()
+            }.getOrDefault("")
+
+            if (out.contains("uid=0")) {
+                return Probe(true, path, out.trim(), "已拿到 uid 0")
+            }
+            if (out.isNotBlank()) {
+                return Probe(
+                    false, path, out.trim(),
+                    if (out.contains("rejected") || out.contains("denied"))
+                        "su 存在，但请求被拒绝（在管理器里给本应用授权一次）"
+                    else "su 执行失败"
+                )
+            }
+        }
+        return Probe(false, "", "", "找不到可用的 su")
+    }
+
+    /** 向后兼容：能拿到 uid 0 才算有 root。 */
+    fun available(): Boolean = probe().ok
 
     /** LSPosed 是否装了（Magisk 的 zygisk_lsposed 模块 + /data/adb/lspd）。 */
     fun hasLsposed(): Boolean {

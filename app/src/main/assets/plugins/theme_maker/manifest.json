@@ -1,0 +1,9 @@
+{
+  "id": "theme_maker",
+  "name": "主题制作器",
+  "version": "1.0",
+  "summary": "可视化挑色 + 实时预览，保存即生效；也能在网页里编辑",
+  "screen": "theme-maker",
+  "web": "theme_editor.html",
+  "actions": []
+}

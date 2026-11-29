@@ -72,6 +72,8 @@ object Catalog {
             // ★ 2026-11-27 需求：灵动通知功能尚不成熟，从日常入口撤下，
             //   入口移到「开发者选项」里（代码与功能都保留，只是不对外露出）。
             Feature("a11y", "无障碍守护", "系统关掉就当场拦回 · 保活", Icons.Rounded.Accessibility),
+            // 2026-11-29：任意命令 + su 授权状态（之前 root 失败只能靠猜）
+            Feature("root-console", "Root 控制台", "执行任意命令 · 查看 su 是否授权", Icons.Rounded.Build),
             Feature("perf", "性能选择", "三档 CPU 频率上限 · interactive 调度", Icons.Rounded.Bolt),
             // 可选功能：直接写充电 IC 的 force_chg_cur（需要 Root，不需要 Hook）
             Feature("chargeboost", "快充加速", "强制充电电流 400–1200 mA · 需 Root", Icons.Rounded.Bolt),
@@ -109,7 +111,8 @@ object Catalog {
         items = listOf(
             Feature("appearance", "界面风格", "手表版 / AI 自绘版 / MIMUX", Icons.Rounded.Settings),
             Feature("eyecare", "护眼模式", "琥珀遮罩 · 降蓝光", Icons.Rounded.Visibility),
-            Feature("loadanim", "启动动画", "图标 + 三环转圈", Icons.Rounded.PlayArrow),
+            // ★ 2026-11-29 需求：加载态整体下线（含三环闸门与这个入口），
+            //   不再对外暴露任何"启动加载"相关设置。
             // ★ 2026-11-28 需求：**iOS 动效整块下线**。
             //   那个 RRO 模块在新固件上会导致 system_server 反复崩溃（历史事故），
             //   代码和入口一起移除，不留"点了没反应"的死条目。

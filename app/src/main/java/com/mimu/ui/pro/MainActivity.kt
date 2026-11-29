@@ -18,7 +18,6 @@ import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.ui.AppRoot
 import com.mimu.ui.pro.ui.DEV_UNLOCKED
 import com.mimu.ui.pro.ui.DevHost
-import com.mimu.ui.pro.ui.LaunchGate
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.HazeState
 import com.mimu.ui.pro.ui.watch.ProvideWatchStyle
@@ -129,6 +128,11 @@ class MainActivity : ComponentActivity() {
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
 
+        // 从文件管理器/市场「打开」一个 .mimu-theme 进来：装好后自动启用。
+        // ★ 安装是异步的（要解压 + 校验图片），所以界面会先按当前主题渲染，
+        //   装完 select() 自增 ThemeCenter.version，颜色随即自动切到新主题。
+        handleThemeIntent(intent)
+
 
 
         // Activity 字段初始化阶段 Context 还没 attach，SharedPreferences 必须等 onCreate
@@ -161,77 +165,76 @@ class MainActivity : ComponentActivity() {
                     } else {
                         androidx.compose.ui.Modifier.fillMaxSize()
                     }
-                LaunchGate(this@MainActivity) {
-                // 换风格走同一套动效语言：居中材质式淡入 + 0.98 缩放，280ms 进 / 200ms 出
-                AnimatedContent(
-                    targetState = style,
-                    transitionSpec = { UiTransitions.style(reduced) },
-                    label = "styleSwitch",
-                    // 把三棵界面树登记成"被模糊源"（Haze 的内容侧）
-                    modifier = treeModifier
-                ) { s ->
-                    when (s) {
-                        // 手表版：官方 Wear Compose（ScalingLazyColumn 弧形滚动 + Chip）
-                        UiStyle.WATCH -> WearAppRoot(this@MainActivity, route)
-                        // AI 自绘版：纯 Foundation 手绘，另一种审美
-                        UiStyle.AI -> AiAppRoot(this@MainActivity, route)
-                        // MIMUX：原有 miuix 界面
-                        UiStyle.MIUIX -> {
-                            ProvideWatchStyle(false) {
-                                MiuixTheme(
-                        colors = remember(
-                            com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
-                            // 主题版本变化 → 重新取色（否则切完主题要重启才生效）
-                            com.mimu.ui.pro.center.ThemeCenter.version
-                        ) {
-                            val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
-                            if (t.id == "default") mimuxColors()
-                            else mimuxColors().copy(
-                                background = t.background,
-                                surface = t.surface,
-                                surfaceContainer = t.surface,
-                                surfaceContainerHigh = t.surface,
-                                primary = t.primary,
-                                onSurface = t.onSurface
-                            )
-                        }
+                            // 换风格走同一套动效语言：居中材质式淡入 + 0.98 缩放，280ms 进 / 200ms 出
+            AnimatedContent(
+                targetState = style,
+                transitionSpec = { UiTransitions.style(reduced) },
+                label = "styleSwitch",
+                // 把三棵界面树登记成"被模糊源"（Haze 的内容侧）
+                modifier = treeModifier
+            ) { s ->
+                when (s) {
+                    // 手表版：官方 Wear Compose（ScalingLazyColumn 弧形滚动 + Chip）
+                    UiStyle.WATCH -> WearAppRoot(this@MainActivity, route)
+                    // AI 自绘版：纯 Foundation 手绘，另一种审美
+                    UiStyle.AI -> AiAppRoot(this@MainActivity, route)
+                    // MIMUX：原有 miuix 界面
+                    UiStyle.MIUIX -> {
+                        ProvideWatchStyle(false) {
+                            MiuixTheme(
+                    colors = remember(
+                        com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
+                        // 主题版本变化 → 重新取色（否则切完主题要重启才生效）
+                        com.mimu.ui.pro.center.ThemeCenter.version
                     ) {
-                                    AppRoot(
-                                        a = this@MainActivity,
-                                        initialRoute = route
-                                    )
-                                }
+                        val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
+                        if (t.id == "default") mimuxColors()
+                        else mimuxColors().copy(
+                            background = t.background,
+                            surface = t.surface,
+                            surfaceContainer = t.surface,
+                            surfaceContainerHigh = t.surface,
+                            primary = t.primary,
+                            onSurface = t.onSurface
+                        )
+                    }
+                ) {
+                                AppRoot(
+                                    a = this@MainActivity,
+                                    initialRoute = route
+                                )
                             }
                         }
                     }
                 }
-                // ★ 开发者选项：**盖在三棵树上面**，不属于任何一套风格。
-                //   面板内部统一用 MIMUX 的版式（它是工具页，不是皮肤），
-                //   所以这里自己套一层 ProvideWatchStyle + MiuixTheme ——
-                //   否则在手表版里打开会没有 MiuixTheme，直接崩。
-                ProvideWatchStyle(false) {
-                    MiuixTheme(
-                        colors = remember(
-                            com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
-                            // 主题版本变化 → 重新取色（否则切完主题要重启才生效）
-                            com.mimu.ui.pro.center.ThemeCenter.version
-                        ) {
-                            val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
-                            if (t.id == "default") mimuxColors()
-                            else mimuxColors().copy(
-                                background = t.background,
-                                surface = t.surface,
-                                surfaceContainer = t.surface,
-                                surfaceContainerHigh = t.surface,
-                                primary = t.primary,
-                                onSurface = t.onSurface
-                            )
-                        }
+            }
+            // ★ 开发者选项：**盖在三棵树上面**，不属于任何一套风格。
+            //   面板内部统一用 MIMUX 的版式（它是工具页，不是皮肤），
+            //   所以这里自己套一层 ProvideWatchStyle + MiuixTheme ——
+            //   否则在手表版里打开会没有 MiuixTheme，直接崩。
+            ProvideWatchStyle(false) {
+                MiuixTheme(
+                    colors = remember(
+                        com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
+                        // 主题版本变化 → 重新取色（否则切完主题要重启才生效）
+                        com.mimu.ui.pro.center.ThemeCenter.version
                     ) {
-                        DevHost(this@MainActivity)
+                        val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
+                        if (t.id == "default") mimuxColors()
+                        else mimuxColors().copy(
+                            background = t.background,
+                            surface = t.surface,
+                            surfaceContainer = t.surface,
+                            surfaceContainerHigh = t.surface,
+                            primary = t.primary,
+                            onSurface = t.onSurface
+                        )
                     }
+                ) {
+                    DevHost(this@MainActivity)
                 }
-                }
+            }
+            
                 }
             }
         }
@@ -239,6 +242,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** 两套界面共用的唯一切换入口：写偏好 + 同步系统侧属性 + 触发重组。 */
+    /** 「打开主题包」时若缺存储权限，先把 uri 存下来，授权回来再装。 */
+    private var pendingThemeUri: android.net.Uri? = null
+    private val REQ_STORAGE = 1001
+
     fun setUiStyle(style: UiStyle) {
         StylePref.write(this, style)
         styleState.value = style
@@ -246,6 +253,90 @@ class MainActivity : ComponentActivity() {
 
     /** 统一偏好文件，界面设置都存这里。 */
     fun prefs() = getSharedPreferences("mimu_settings", MODE_PRIVATE)
+
+    /**
+     * 处理「打开主题包」进来的 Intent。
+     *
+     * ★ 为什么要做这条链路（2026-11-29）：手表上从「最近」翻文件太痛苦，
+     *   而市场下载完 .mimu-theme 后系统会给出「打开方式」，点一下就能装是最顺的路径。
+     *
+     * 两条读取路径：
+     *   · content:// —— 文件管理器给的临时授权，直接 contentResolver 读；
+     *   · file://    —— App 没有存储权限，读不了公开目录，走 root 把文件拷进私有缓存再读
+     *                   （本机有 root，且这是用户主动点开的文件，不存在越权读别人数据）。
+     */
+    private fun handleThemeIntent(i: Intent?) {
+        if (i?.action != Intent.ACTION_VIEW) return
+        val uri = i.data ?: return
+        val name = uri.lastPathSegment.orEmpty()
+        if (!name.endsWith(".mimu-theme")) return
+
+        // ★ 读 /sdcard 需要存储权限；没有就先申请，授权回来再继续（不丢这次点击）。
+        if (!hasStorage()) {
+            pendingThemeUri = uri
+            requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), REQ_STORAGE)
+            return
+        }
+        installThemeFrom(uri)
+    }
+
+    private fun hasStorage(): Boolean = try {
+        checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) {
+        true
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_STORAGE) return
+        val uri = pendingThemeUri
+        pendingThemeUri = null
+        if (uri == null) return
+        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            installThemeFrom(uri)
+        } else {
+            Toast.makeText(this, "需要「读取存储」权限才能打开主题包", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 真正的安装：先按 uri 读（content:// 授权可用），失败再按路径读（file://）。 */
+    private fun installThemeFrom(uri: android.net.Uri) {
+        Thread({
+            val result = runCatching {
+                val direct = com.mimu.ui.pro.center.ThemeCenter.install(applicationContext, uri)
+                if (direct.isSuccess) direct else fallbackFromPath(uri)
+            }.getOrElse { Result.failure(it) }
+
+            runOnUiThread {
+                result.onSuccess { t ->
+                    com.mimu.ui.pro.center.ThemeCenter.select(applicationContext, t.id)
+                    Toast.makeText(this, "已安装并启用主题「${t.name}」", Toast.LENGTH_SHORT).show()
+                }.onFailure { e ->
+                    Toast.makeText(this, "主题安装失败：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }, "theme-import").start()
+    }
+
+    /** file:// 走不动时的兜底：用 root 把文件拷进私有缓存，再按本地文件安装。 */
+    private fun fallbackFromPath(uri: android.net.Uri): Result<com.mimu.ui.pro.center.ThemeCenter.Theme> {
+        val path = uri.path ?: return Result.failure(Exception("无法读取该文件"))
+        val tmp = java.io.File(cacheDir, "incoming.mimu-theme")
+        val cmd = "cat '$path' > '${tmp.absolutePath}' 2>/dev/null; " +
+                "chown ${android.os.Process.myUid()}:${android.os.Process.myUid()} '${tmp.absolutePath}' 2>/dev/null; " +
+                "chmod 600 '${tmp.absolutePath}' 2>/dev/null; " +
+                "restorecon '${tmp.absolutePath}' 2>/dev/null"
+        com.mimu.ui.pro.core.Root.execAndWait(cmd)
+        if (!tmp.isFile || tmp.length() == 0L) {
+            return Result.failure(Exception("打不开文件（可能需要存储权限）"))
+        }
+        return com.mimu.ui.pro.center.ThemeCenter.installFromFile(applicationContext, tmp)
+    }
 
     fun toast(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

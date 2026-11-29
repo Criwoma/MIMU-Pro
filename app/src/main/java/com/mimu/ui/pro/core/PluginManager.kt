@@ -55,7 +55,16 @@ object PluginManager {
         val summary: String,
         val version: String,
         val actions: List<Action>,
-        val dir: File
+        val dir: File,
+        /**
+         * 带界面的插件：值是一个 App 内路由名（例如 theme-maker）。
+         * ★ 2026-11-29 新增：之前的插件只能"执行一串命令"，
+         *   像主题制作器这种需要交互的功能没法承载，所以加了这个字段 ——
+         *   插件只声明"打开哪一页"，页面代码仍在 App 里（插件依旧拿不到额外能力）。
+         */
+        val screen: String = "",
+        /** 可选：随包附带的网页（文件名，落在插件目录里），用于"网页编辑"入口。 */
+        val web: String = ""
     )
 
     fun home(c: Context): File = File(c.filesDir, DIR).apply { mkdirs() }
@@ -75,10 +84,13 @@ object PluginManager {
         val f = File(dir, "manifest.json")
         if (!f.exists()) return null
         val o = JSONObject(f.readText())
-        val arr = o.optJSONArray("actions") ?: return null
+        val screen = o.optString("screen")
+        // ★ 允许没有 actions：纯界面插件（如主题制作器）只声明 screen
+        val arr = o.optJSONArray("actions")
+        if (arr == null && screen.isBlank()) return null
         val acts = ArrayList<Action>()
-        for (i in 0 until arr.length()) {
-            val a = arr.getJSONObject(i)
+        for (i in 0 until (arr?.length() ?: 0)) {
+            val a = arr!!.getJSONObject(i)
             acts.add(
                 Action(
                     type = a.optString("type"),
@@ -94,7 +106,9 @@ object PluginManager {
             summary = o.optString("summary"),
             version = o.optString("version", "1.0"),
             actions = acts,
-            dir = dir
+            dir = dir,
+            screen = screen,
+            web = o.optString("web")
         )
     } catch (t: Throwable) {
         Log.w(TAG, "parse ${dir.name}: ${t.message}")

@@ -170,6 +170,26 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
     // 让背景和主题"看起来是一套"，而不是单纯回到灰色底。
     if (!Wallpaper.usePreset(ctx) && !Wallpaper.useCustom(ctx)) {
         val th = com.mimu.ui.pro.center.ThemeCenter.current(ctx)
+
+        // ★ 2026-11-29：主题包可以自带背景图（.mimu-theme 里的 bg.png）。
+        //   有图就铺图（Crop 铺满），没有才用同色系渐变 —— 这样主题作者
+        //   既能只给配色（轻量），也能给一张完整壁纸（有氛围）。
+        val themeBg = remember(th.id) { com.mimu.ui.pro.center.ThemeCenter.bgImage(ctx, th.id) }
+        if (themeBg != null) {
+            val bmp = remember(themeBg.length()) {
+                runCatching { BitmapFactory.decodeFile(themeBg.absolutePath) }.getOrNull()
+            }
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = modifier.fillMaxSize()
+                )
+                return
+            }
+        }
+
         // ★ 2026-11-29 性能：Brush 与渐变只建一次。
         //   之前是在 drawBehind 里现建 —— 每帧都 new 两个 Brush，滚动时白白制造垃圾。
         val bg = remember(th.id) {

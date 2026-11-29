@@ -35,7 +35,7 @@ import com.mimu.ui.pro.core.PluginManager
  * 这一页只做三件事：列出已装插件、启用/停用、执行一次。
  */
 @Composable
-fun PluginCenterScreen(a: Context) {
+fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var ver by remember { mutableStateOf(0) }
@@ -71,16 +71,22 @@ fun PluginCenterScreen(a: Context) {
                                 title = p.name,
                                 summary = p.summary.ifBlank { "v${p.version}" },
                                 endActions = {
-                                    Switch(
-                                        checked = PluginManager.isOn(ctx, p.id),
-                                        onCheckedChange = { v ->
-                                            PluginManager.setOn(ctx, p.id, v)
-                                            ver++
-                                        }
-                                    )
+                                    // 界面类插件（screen 非空）没有"启用"概念，不显示开关
+                                    if (p.screen.isBlank()) {
+                                        Switch(
+                                            checked = PluginManager.isOn(ctx, p.id),
+                                            onCheckedChange = { v ->
+                                                PluginManager.setOn(ctx, p.id, v)
+                                                ver++
+                                            }
+                                        )
+                                    }
                                 },
                                 onClick = {
-                                    if (!PluginManager.isOn(ctx, p.id)) {
+                                    if (p.screen.isNotBlank()) {
+                                        // ★ 界面插件：直接进对应页面（主题制作器）
+                                        onOpen(p.screen)
+                                    } else if (!PluginManager.isOn(ctx, p.id)) {
                                         msg = "先在右边启用"
                                     } else {
                                         scope.launch {
