@@ -34,6 +34,8 @@ object IslandCfg {
     const val P_BG_ON = "persist.mimupro.island_bg_on"
     const val P_BG_MODE = "persist.mimupro.island_bg_mode"
     const val P_BG_PATH = "persist.mimupro.island_bg_path"
+    // ── 2026-11-29：应用在前台时，不在岛上显示它的通知 ──
+    const val P_HIDE_FG = "persist.mimupro.island_hide_fg"
 
     const val DEF_ON = 1
     const val DEF_MAX = 3
@@ -86,6 +88,8 @@ object IslandCfg {
      *   2 纯背景  —— 只用背景图，不带暗色蒙版（图亮时字可能看不清，用户自选）
      */
     const val DEF_BG_MODE = 1
+    /** 默认关闭：行为改变需要用户主动打开，不默认改变现有习惯。 */
+    const val DEF_HIDE_FG = 0
     const val MIN_BG_MODE = 0
     const val MAX_BG_MODE = 2
 
@@ -110,7 +114,8 @@ object IslandCfg {
         val alphaPct: Int = 100,
         val bgOn: Boolean = false,
         val bgMode: Int = 1,
-        val bgPath: String = BG_FILE
+        val bgPath: String = BG_FILE,
+        val hideFg: Boolean = false
     )
 
     /** 反射拿隐藏 API，任何失败都回落到默认值，绝不抛给宿主进程。 */
@@ -141,6 +146,7 @@ object IslandCfg {
         alphaPct = intProp(P_ALPHA, DEF_ALPHA, MIN_ALPHA, MAX_ALPHA),
         bgOn = intProp(P_BG_ON, DEF_BG_ON, 0, 1) == 1,
         bgMode = intProp(P_BG_MODE, DEF_BG_MODE, MIN_BG_MODE, MAX_BG_MODE),
-        bgPath = getProp(P_BG_PATH, BG_FILE)
+        bgPath = getProp(P_BG_PATH, BG_FILE),
+        hideFg = intProp(P_HIDE_FG, DEF_HIDE_FG, 0, 1) == 1
     )
 }

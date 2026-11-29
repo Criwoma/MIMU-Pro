@@ -1249,6 +1249,8 @@ fun IslandScreen(a: MainActivity) {
     var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
     var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
     var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
+    // ★ 2026-11-29 新增：应用在前台时不显示它的通知（默认关闭）
+    var hideFg by remember { mutableStateOf(p.getBoolean("island_hide_fg", false)) }
     var bgMsg by remember { mutableStateOf("") }
     val pickBg = rememberIslandBgPicker(a) { ok, msg ->
         bgMsg = msg
@@ -1276,6 +1278,7 @@ fun IslandScreen(a: MainActivity) {
             .putInt("island_alpha", alphaPct)
             .putBoolean("island_bg_on", bgOn)
             .putInt("island_bg_mode", bgMode)
+            .putBoolean("island_hide_fg", hideFg)
             .apply()
         // SystemUI 侧每次心跳重读这些属性 —— 松手即生效，不用重启
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
@@ -1293,6 +1296,7 @@ fun IslandScreen(a: MainActivity) {
         Root.setProp(IslandCfg.P_ALPHA, alphaPct)
         Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
         Root.setProp(IslandCfg.P_BG_MODE, bgMode)
+        Root.setProp(IslandCfg.P_HIDE_FG, if (hideFg) 1 else 0)
     }
 
     fun fire(n: Int) {
@@ -1411,6 +1415,14 @@ fun IslandScreen(a: MainActivity) {
                 summary = "卡片上直接放通知的按钮，点一下就执行",
                 checked = actions,
                 onCheckedChange = { v -> actions = v; persist() }
+            )
+            HxDivider()
+            // ★ 2026-11-29：新的显示策略 —— 正在用的应用不占岛
+            HxSwitch(
+                title = "应用在前台时不显示",
+                summary = "比如正在用网易云音乐，它的通知就不浮出来；退出后才出现",
+                checked = hideFg,
+                onCheckedChange = { v -> hideFg = v; persist() }
             )
             HxDivider()
             HxSwitch(

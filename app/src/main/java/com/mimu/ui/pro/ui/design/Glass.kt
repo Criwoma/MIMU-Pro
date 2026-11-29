@@ -49,9 +49,12 @@ object Glass {
     private const val KEY = "glass_alpha"
 
     /** 默认 82%：既能看出背后有东西，又不影响正文对比度。 */
-    const val DEF = 0.82f
-    const val MIN = 0.55f
-    const val MAX = 0.96f
+    // ★ 2026-11-29 调整：默认从 0.82 降到 0.62 —— 0.82 叠在浅色渐变上几乎不透，
+    //   视觉上就是一块白板。下限放到 0.25 让"很透"这一端真的能到，
+    //   上限 0.95 对应"几乎不透明"，滑杆两端都有实际意义。
+    const val DEF = 0.62f
+    const val MIN = 0.25f
+    const val MAX = 0.95f
 
     fun read(c: Context): Float = try {
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
@@ -211,7 +214,7 @@ fun Modifier.glassBlobs(): Modifier = this.drawBehind {
     // 左上蓝斑
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x333482FF), Color(0x003482FF)),
+            colors = listOf(Color(0x4D3482FF), Color(0x003482FF)),
             center = Offset(w * 0.18f, h * 0.12f),
             radius = w * 0.72f
         ),
@@ -221,7 +224,7 @@ fun Modifier.glassBlobs(): Modifier = this.drawBehind {
     // 右下紫斑
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x267C3AED), Color(0x007C3AED)),
+            colors = listOf(Color(0x3D7C3AED), Color(0x007C3AED)),
             center = Offset(w * 0.9f, h * 0.82f),
             radius = w * 0.66f
         ),

@@ -140,10 +140,14 @@ fun mimuxColors(): Colors {
         //   于是"玻璃"只体现在顶栏/底栏，卡片全是不透明的白块，整页看起来是拼的。
         //   现在把所有容器色一起做成半透明，页面渐变能从卡片后面透出来，
         //   透明度和顶栏/底栏同一档（~94%），既成体系又不影响正文对比度。
-        surface = Color(0xF0FFFFFF),
-        surfaceVariant = Color(0xEAFFFFFF),
-        surfaceContainer = Color(0xF2FFFFFF),
-        surfaceContainerHigh = Color(0xF2FFFFFF),
+        // ★ 2026-11-29 第二次调：上一版 0xE8~0xF2（91%~95% 白）等于不透明，
+        //   用户原话"跟没有一样"。参考业界玻璃拟态的取值区间
+        //   （Light 模式 alpha 0.2~0.4、Dark 0.5~0.7，模糊 10–20px），
+        //   这里取 0.62~0.70：底色能透出来，正文仍是深色压在浅底上，可读性不塌。
+        surface = Color(0xB8FFFFFF),
+        surfaceVariant = Color(0xA8FFFFFF),
+        surfaceContainer = Color(0xB3FFFFFF),
+        surfaceContainerHigh = Color(0xB3FFFFFF),
         surfaceContainerHighest = Color(0xFFF0F1F3),
         onSurface = Color(0xFF0F0F10),
         onSurfaceSecondary = Color(0xFF3C3C43),

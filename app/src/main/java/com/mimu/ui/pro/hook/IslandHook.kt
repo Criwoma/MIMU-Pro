@@ -196,7 +196,10 @@ object IslandHook {
         val actions: List<Act>,
         val media: Boolean,
         val token: MediaSession.Token?,
-        val persistent: Boolean
+        val persistent: Boolean,
+        // ★ 2026-11-29：下载类通知的进度（0..max），没有进度时 max = 0
+        val progressCur: Int = 0,
+        val progressMax: Int = 0
     )
 
     private data class Media(
@@ -812,6 +815,14 @@ object IslandHook {
             snapshot.clear()
             synchronized(notiCache) { snapshot.addAll(notiCache.values) }
         }
+        // ★ 2026-11-29 新功能（默认关闭）：「应用在前台时，不在岛上显示它的通知」。
+        //   判定用 ActivityManager.getRunningAppProcesses —— SystemUI 是 system uid，
+        //   能拿到全量进程；取 importance == FOREGROUND 的第一个进程，
+        //   去掉 ":remote" 之类的子进程后缀就是包名。
+        //   为什么要这个功能：正在用网易云时，岛上再弹一张"正在播放"是纯噪声，
+        //   用户已经在那个界面里了；退出应用后才需要岛来接管。
+        val fgPkg = if (s.hideFg) foregroundPackage(a) else null
+
         val pm = a.packageManager
         val now = SystemClock.uptimeMillis()
         val alive = HashSet<String>()
@@ -839,6 +850,8 @@ object IslandHook {
                 if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
                 val key = sbn.key ?: continue
                 val pkg = sbn.packageName ?: continue
+                // 前台应用过滤：正在用的应用不占岛
+                if (fgPkg != null && pkg == fgPkg) continue
                 alive.add(key)
 
                 val ex = n.extras
@@ -900,7 +913,17 @@ object IslandHook {
                         actions = acts,
                         media = media,
                         token = token,
-                        persistent = persistent
+                        persistent = persistent,
+                        progressCur = try {
+                            ex?.getInt(Notification.EXTRA_PROGRESS, 0) ?: 0
+                        } catch (_: Throwable) {
+                            0
+                        },
+                        progressMax = try {
+                            ex?.getInt(Notification.EXTRA_PROGRESS_MAX, 0) ?: 0
+                        } catch (_: Throwable) {
+                            0
+                        }
                     )
                 )
             } catch (_: Throwable) {
@@ -932,6 +955,22 @@ object IslandHook {
             }
         }
         return out
+    }
+
+    /**
+     * 当前前台应用的包名（取不到返回 null）。
+     *
+     * ★ 只认 importance == IMPORTANCE_FOREGROUND 的进程，且排除自己的子进程。
+     *   失败（权限/异常）时返回 null —— 功能静默失效，绝不因为取不到前台就吞通知。
+     */
+    private fun foregroundPackage(a: Application): String? = try {
+        val am = a.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val procs = am?.runningAppProcesses
+        procs?.firstOrNull { it.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND }
+            ?.processName
+            ?.substringBefore(':')
+    } catch (_: Throwable) {
+        null
     }
 
     private fun isMedia(n: Notification, ex: android.os.Bundle?, token: MediaSession.Token?): Boolean {
@@ -1504,6 +1543,26 @@ object IslandHook {
             )
         )
 
+        // ★ 2026-11-29 新增：**非媒体通知的进度条**（下载类）。
+        //   VIA 浏览器的下载通知带 EXTRA_PROGRESS / EXTRA_PROGRESS_MAX，
+        //   以前只在卡片上显示一行"正在下载 45%"，看不见进度本身。
+        //   这里复用 MediaBar（同一套蓝青渐变 + 三颗小球），把 pct 喂进去、
+        //   playing=false 就不会自驱动画，静止停在当前进度。
+        try {
+            val maxP = n.progressMax
+            val curP = n.progressCur
+            if (!n.media && maxP > 0 && curP in 0..maxP) {
+                val bar = MediaBar(ctx).apply {
+                    tag = "bar:${n.key}"
+                    setProgress(curP.toFloat() / maxP.toFloat(), false, 0L, 0L)
+                }
+                col.addView(bar, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, (7 * density).toInt().coerceAtLeast(4)
+                ).apply { setMargins(0, (4 * density).toInt(), 0, 0) })
+            }
+        } catch (_: Throwable) {
+        }
+
         if (interactive && n.actions.isNotEmpty()) {
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             n.actions.forEach { ac ->
@@ -1703,21 +1762,25 @@ object IslandHook {
     private fun bindCardClicks(card: View, n: Noti, expandedMode: Boolean) {
         card.setOnClickListener {
             log("card click (expandedMode=$expandedMode, key=${n.key})")
-            // ★ 2026-11-28 用户要求：**点灵动岛 = 打开这条通知对应的应用**（安卓那一套语义）。
-            //   以前收起态点一下只是"展开"，要再点一次才真打开 —— 多一步，且没人猜得到。
-            //   现在两种状态都是"点 → 打开"，展开交给长按（见下面的 setOnLongClickListener）。
-            openNotification(n)
+            // ★ 2026-11-29 按新的交互定义改回：**点击 = 展开**。
+            //   岛的第一职责是"看一眼、再决定"，不是"一点就跳走"——
+            //   跳转放到长按（明确的意图），打开应用仍由长按 / 展开后的卡片负责。
+            if (expandedMode) {
+                openNotification(n)
+            } else {
+                expanded = true
+                topKey = n.key
+                queueRefresh()
+                log("stack expanded by tap")
+            }
         }
         card.setOnLongClickListener {
             log("card long press (expandedMode=$expandedMode, key=${n.key})")
             if (expandedMode) {
                 hideCard(n.key)
             } else {
-                // 收起态长按 = 展开堆叠（点按已经改成"打开"了，展开挪到这里）
-                expanded = true
-                topKey = n.key
-                queueRefresh()
-                log("stack expanded by long press")
+                // 收起态长按 = 直接打开该通知对应的应用
+                openNotification(n)
             }
             true
         }

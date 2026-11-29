@@ -538,7 +538,8 @@ private fun BottomBar(
             GlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                alpha = 0.94f
+                // ★ 2026-11-29：0.94 → 0.72，配合下面的浓度滑杆（默认 62%）
+                alpha = 0.72f
             ) {
                 row()
             }

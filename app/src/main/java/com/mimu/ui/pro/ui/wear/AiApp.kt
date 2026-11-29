@@ -394,6 +394,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
     var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
     var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
+    var hideFg by remember { mutableStateOf(p.getBoolean("island_hide_fg", false)) }
     var bgMsg by remember { mutableStateOf("") }
     val pickBg = com.mimu.ui.pro.ui.rememberIslandBgPicker(a) { ok, msg ->
         bgMsg = msg
@@ -416,6 +417,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             .putInt("island_alpha", alphaPct)
             .putBoolean("island_bg_on", bgOn)
             .putInt("island_bg_mode", bgMode)
+            .putBoolean("island_hide_fg", hideFg)
             .apply()
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
         Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
@@ -427,6 +429,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         Root.setProp(IslandCfg.P_ALPHA, alphaPct)
         Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
         Root.setProp(IslandCfg.P_BG_MODE, bgMode)
+        Root.setProp(IslandCfg.P_HIDE_FG, if (hideFg) 1 else 0)
     }
 
     WPage(title = "灵动通知", onBack = back, subtitle = if (on) "已启用" else "已关闭") {
@@ -450,6 +453,15 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                 sub = "USB 调试 / 开发者选项",
                 checked = ignoreSys
             ) { ignoreSys = it; persist() }
+            WDivider()
+            // ★ 2026-11-29：应用在前台时不占岛（默认关闭）
+            WSwitchRow(
+                "前台应用不显示",
+                Icons.Rounded.Visibility,
+                WC.teal,
+                sub = "正在用的应用不弹岛",
+                checked = hideFg
+            ) { hideFg = it; persist() }
         }
 
         WSection("堆叠")
