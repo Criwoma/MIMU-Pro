@@ -14,3 +14,6 @@ replay_pid*.log
 build/
 .tmp/
 .workbuddy/
+
+# 管理端凭据（构建时生成，绝不入库）
+adminapp/src/main/java/com/mimu/admin/Secret.kt

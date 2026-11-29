@@ -169,13 +169,28 @@ object SidebarHook {
             setOnClickListener { /* 吃掉点击，避免传给 root 关闭 */ }
         }
 
+        // ★ 顶部一行：标题 + 关闭按钮（没有叉就关不掉，这是个真缺口）
+        val headRow = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val close = TextView(a).apply {
+            text = "✕"
+            textSize = 14f
+            setTextColor(0xFF6B7280.toInt())
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener { closePanel() }
+        }
         val title = TextView(a).apply {
             text = "应用"
             setTextColor(0xFF0F0F10.toInt())
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
-        card.addView(title, LinearLayout.LayoutParams(-1, -2))
+        card.addView(headRow, LinearLayout.LayoutParams(-1, -2))
+        headRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        headRow.addView(close, LinearLayout.LayoutParams(dp(a, 28f), dp(a, 28f)))
 
         val grid = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(a).apply {

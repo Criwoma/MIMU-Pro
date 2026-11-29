@@ -2024,50 +2024,76 @@ fun MarketScreen(a: MainActivity) {
     }
 
     PageShell {
+        // ★ 2026-11-29 按需求重做数据源：
+        //   不再是「三个开关 + 常驻输入框」，而是一行入口 → 点开弹窗选择；
+        //   只有选了「自定义」才显示地址输入与保存/刷新。默认状态下页面干净得多。
         SectionTitle("数据源")
-        // ★ 2026-11-27 改造：市场清单托管到 GitHub 仓库，提供三个源：
-        //   GitHub 官方、镜像加速、自定义地址
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "GitHub 官方源",
-                summary = "raw.githubusercontent.com · 直连，境外网络或代理正常时最快",
-                endActions = {
-                    Switch(source == Market.SRC_GITHUB, { v -> if (v) persist(Market.SRC_GITHUB) })
-                },
-                onClick = { if (source != Market.SRC_GITHUB) persist(Market.SRC_GITHUB) }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "GitHub 镜像加速",
-                summary = "经 ghfast.top 中转 · 国内网络更稳定（可换 gh-proxy / ghproxy）",
-                endActions = {
-                    Switch(source == Market.SRC_MIRROR, { v -> if (v) persist(Market.SRC_MIRROR) })
-                },
-                onClick = { if (source != Market.SRC_MIRROR) persist(Market.SRC_MIRROR) }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "自定义地址",
-                summary = "自建清单或任意静态 JSON 地址",
-                endActions = {
-                    Switch(source == Market.SRC_CUSTOM, { v -> if (v) persist(Market.SRC_CUSTOM) })
-                },
-                onClick = { if (source != Market.SRC_CUSTOM) persist(Market.SRC_CUSTOM) }
-            )
+        var dlg by remember { mutableStateOf(false) }
+        val sourceName = when (source) {
+            Market.SRC_MIRROR -> "GitHub 镜像加速"
+            Market.SRC_CUSTOM -> "自定义地址"
+            else -> "GitHub 官方源"
         }
         Card(Modifier.fillMaxWidth()) {
-            TextField(
-                state = urlState,
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                label = "https://example.com/market.json"
+            BasicComponent(
+                title = "数据源",
+                summary = sourceName,
+                onClick = { dlg = true }
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
-                persist(Market.SRC_CUSTOM)
-                msg = "地址已保存"
-            }, modifier = Modifier.weight(1f)) { BasicText("保存地址") }
-            Button(onClick = { refresh() }, modifier = Modifier.weight(1f)) {
+
+        if (dlg) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { dlg = false }) {
+                Card(Modifier.fillMaxWidth()) {
+                    BasicComponent(
+                        title = "GitHub 官方源",
+                        summary = "直连，境外或代理正常时最快",
+                        endActions = { if (source == Market.SRC_GITHUB) BasicText("当前") },
+                        onClick = { persist(Market.SRC_GITHUB); dlg = false }
+                    )
+                    HxDivider()
+                    BasicComponent(
+                        title = "GitHub 镜像加速",
+                        summary = "经 ghfast.top 中转 · 国内更稳",
+                        endActions = { if (source == Market.SRC_MIRROR) BasicText("当前") },
+                        onClick = { persist(Market.SRC_MIRROR); dlg = false }
+                    )
+                    HxDivider()
+                    BasicComponent(
+                        title = "自定义地址",
+                        summary = "自建清单或任意静态 JSON",
+                        endActions = { if (source == Market.SRC_CUSTOM) BasicText("当前") },
+                        onClick = { persist(Market.SRC_CUSTOM); dlg = false }
+                    )
+                    HxDivider()
+                    BasicComponent(
+                        title = "取消",
+                        summary = "",
+                        onClick = { dlg = false }
+                    )
+                }
+            }
+        }
+
+        if (source == Market.SRC_CUSTOM) {
+            Card(Modifier.fillMaxWidth()) {
+                TextField(
+                    state = urlState,
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    label = "https://example.com/market.json"
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = {
+                    persist(Market.SRC_CUSTOM)
+                    msg = "地址已保存"
+                }, modifier = Modifier.weight(1f)) { BasicText("保存地址") }
+                Button(onClick = { refresh() }, modifier = Modifier.weight(1f)) {
+                    BasicText(if (busy) "刷新中…" else "刷新清单")
+                }
+            }
+        } else {
+            Button(onClick = { refresh() }, modifier = Modifier.fillMaxWidth()) {
                 BasicText(if (busy) "刷新中…" else "刷新清单")
             }
         }
@@ -2117,16 +2143,9 @@ fun MarketScreen(a: MainActivity) {
             }
         }
 
-        SectionTitle("维护")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
-                Market.clearCache(a)
-                msg = "缓存已清空"
-            }, modifier = Modifier.weight(1f)) { BasicText("清空缓存") }
-            Button(onClick = {
-                items = Market.builtin(a)
-                msg = "已回到内置清单"
-            }, modifier = Modifier.weight(1f)) { BasicText("重载内置") }
-        }
+        // ★ 2026-11-29：「清空缓存」「重载内置」两个按钮去掉 ——
+        //   缓存本来就会自动过期，内置清单是兜底而不是一个需要手动"重载"的东西，
+        //   摆在这里只会让人误以为不动它们就会出问题。
+
     }
 }

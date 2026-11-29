@@ -360,7 +360,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_MARKET -> MarketScreen(a)
                         // ★ Beta2.4：主题中心 / 插件中心
                         R_THEME -> ThemeCenterScreen(a)
-                        R_PLUGIN -> MarketScreen(a)   // 插件中心先复用市场页（后续按 type 过滤）
+                        R_PLUGIN -> PluginCenterScreen(a)
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)

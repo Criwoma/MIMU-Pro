@@ -36,8 +36,8 @@ import kotlinx.coroutines.withContext
  */
 object AboutData {
 
-    /** 设备与系统。★ 不写品牌臆造：系统属性显示 M53/M60t，芯片 sc8541e。 */
-    const val DEVICE = "M53 · 展锐 sc8541e · Android 8.1"
+    /** 设备与系统。★ 按需求不再暴露具体机型与芯片，只保留系统版本。 */
+    const val DEVICE = "Android 8.1（API 27）"
 
     /** 一句话定位：一个 APK 两种身份。 */
     const val TAGLINE = "普通应用 + 系统模块，一个 APK 两种身份"

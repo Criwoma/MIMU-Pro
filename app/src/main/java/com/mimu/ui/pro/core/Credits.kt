@@ -38,6 +38,22 @@ object Credits {
                 "Apache-2.0"
             ),
             // ★ 2026-11-29：这一版引入了毛玻璃库，按 Apache-2.0 必须列出来。
+            // ★ 2026-11-29：这一轮新用到的东西，一并列入致谢
+            Credit(
+                "AndroidX AppCompat",
+                "androidx.appcompat:appcompat 1.6.1\n管理端上传器（独立包）的界面基座",
+                "Apache-2.0"
+            ),
+            Credit(
+                "Cloudflare Workers",
+                "后台口令校验与设备黑名单（服务端运行时）",
+                "服务"
+            ),
+            Credit(
+                "GitHub REST API",
+                "发行版检查、市场清单、用户上传",
+                "服务"
+            ),
             Credit(
                 "Haze",
                 "dev.chrisbanes.haze:haze 1.6.10\n玻璃材质的模糊层实现；系统不支持实时模糊时自动降级为半透明合成",

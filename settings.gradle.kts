@@ -29,3 +29,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "MIMU Pro"
 include(":app")
+// ★ 管理端上传器：只给自己用，不进公开发行版
+include(":adminapp")

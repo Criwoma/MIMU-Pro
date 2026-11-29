@@ -1,0 +1,1 @@
+-keep class com.mimu.admin.Secret { *; }

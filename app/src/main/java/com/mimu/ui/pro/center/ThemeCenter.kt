@@ -51,6 +51,11 @@ object ThemeCenter {
         builtIns.firstOrNull { it.id == currentId(c) } ?: builtIns[0]
 
     fun select(c: Context, id: String) {
-        c.getSharedPreferences(PREF, 0).edit().putString(K_ID, id).apply()
+        c.getSharedPreferences(PREF, 0).edit()
+            .putString(K_ID, id)
+            // ★ 换主题时把壁纸一并交还给主题（-1 = 跟随主题），
+            //   否则之前选的壁纸会盖住主题底色，看起来"换了个寂寞"。
+            .putInt("bg_kind", -1)
+            .apply()
     }
 }

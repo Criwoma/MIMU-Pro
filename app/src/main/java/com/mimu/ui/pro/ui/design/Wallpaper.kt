@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
@@ -164,7 +166,29 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
             return
         }
     }
-    // 默认「跟随主题」时不铺壁纸，让主题自己的底色透出来
+    // 默认「跟随主题」：按当前主题生成一层同色系渐变 + 主色光斑，
+    // 让背景和主题"看起来是一套"，而不是单纯回到灰色底。
+    if (!Wallpaper.usePreset(ctx) && !Wallpaper.useCustom(ctx)) {
+        val th = com.mimu.ui.pro.center.ThemeCenter.current(ctx)
+        val top = th.background
+        val bottom = androidx.compose.ui.graphics.lerp(th.background, th.primary, 0.18f)
+        androidx.compose.foundation.layout.Box(
+            modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(top, bottom)))
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(th.primary.copy(alpha = 0.22f), th.primary.copy(alpha = 0f)),
+                            center = Offset(size.width * 0.22f, size.height * 0.14f),
+                            radius = size.width * 0.7f
+                        ),
+                        radius = size.width * 0.7f,
+                        center = Offset(size.width * 0.22f, size.height * 0.14f)
+                    )
+                }
+        )
+        return
+    }
     if (!Wallpaper.usePreset(ctx)) return
     androidx.compose.foundation.layout.Box(
         modifier.fillMaxSize().background(Wallpaper.brush(ctx))
