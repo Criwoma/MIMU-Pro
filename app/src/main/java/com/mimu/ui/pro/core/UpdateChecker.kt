@@ -292,50 +292,11 @@ object UpdateChecker {
      *
      * 这样 "3.14.0" > "3.13.1-beta"、"3.13.2-beta" > "3.13.1-beta" 都成立。
      */
-    fun isNewer(current: String, remote: String): Boolean {
-        val a = parse(current)
-        val b = parse(remote)
-        for (i in 0 until maxOf(a.nums.size, b.nums.size)) {
-            val x = a.nums.getOrElse(i) { 0 }
-            val y = b.nums.getOrElse(i) { 0 }
-            if (y != x) return y > x
-        }
-        // 数字完全一致时的唯一一种"更新"：当前是 -beta 这类预发布，
-        // 而远端是正式版（同样数字、没有后缀）。其它一律视为无更新。
-        return a.suffix.isNotEmpty() && b.suffix.isEmpty()
-    }
-
-    private data class Ver(val nums: List<Int>, val suffix: String)
-
-    /**
-     * 解析版本号，兼容三种写法：
-     *   · "3.14.0"            → [3,14,0]
-     *   · "v1.0-beta1"        → [1,0] + 预发布后缀 "beta1"
-     *   · "Beta2.1" / "Beta2" → [2,1] / [2] + 预发布后缀 "beta"
-     *
-     * ★ 2026-11-28：加了第三种。本项目的发行版是 "Beta2.1" 这种**字母开头**的写法，
-     *   老解析器只会把 "1" 当数字（"Beta2" 这一段 toIntOrNull 失败被丢掉），
-     *   于是 "Beta2.1" 被当成 [1]，和 "v1.0-beta1" 的 [1,0] 一比就判成"旧版本"。
-     *   现在先把字母前缀剥掉、把它记为预发布后缀，数字按点分段。
-     */
-    private fun parse(v: String): Ver {
-        val s = v.trim().removePrefix("v").removePrefix("V")
-        val cut = s.indexOfFirst { it == '-' || it == '+' }
-        val core = if (cut >= 0) s.substring(0, cut) else s
-        val suffix = if (cut >= 0) s.substring(cut + 1) else ""
-
-        // 字母前缀（Beta / beta / alpha …）：剥掉并记录成 suffix
-        val letterIdx = core.indexOfFirst { it.isDigit() }
-        if (letterIdx > 0) {
-            val prefix = core.substring(0, letterIdx).lowercase()
-            val rest = core.substring(letterIdx)
-            val nums = rest.split('.').mapNotNull { it.toIntOrNull() }
-            val sfx = if (suffix.isNotEmpty()) "$prefix$suffix" else prefix
-            return Ver(nums, sfx)
-        }
-        val nums = core.split('.').mapNotNull { it.toIntOrNull() }
-        return Ver(nums, suffix)
-    }
+    fun isNewer(current: String, remote: String): Boolean =
+        // ★ 2026-11-29：比较逻辑全部交给 core/Version.kt（独立组件、有明确的规则注释）。
+        //   原来这里自带一份 parse/compare，把 "Beta2.1" 解析成 [1]，还分不清正式版与 Beta，
+        //   结果就是用户看到的"更新里永远是 1.0 Beta1"。
+        Version.isNewer(current, remote)
 
     /** 把字节数变成 "2.6 MB" 这种。 */
     fun sizeText(bytes: Long): String = when {

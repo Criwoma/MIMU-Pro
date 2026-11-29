@@ -27,8 +27,12 @@ android {
         //     · 修复：更新永远显示旧版本、岛展开卡顿、搜索框重复注入
         //   命名规则：只有**大功能**才进位到 Beta3；这类修正走 Beta2.x。
         //   versionCode 仍然 +1（安装器靠它判断升级，跟名字无关）。
-        versionCode = 3
-        versionName = "Beta2.2"
+        // ★ 2026-11-29 Beta2.2.1：
+        //   按用户定的规则「没有大功能就在 Beta2.2 后面再加一位」——
+        //   这次只是把版本比较抽成独立组件（core/Version.kt）并修 2.10 vs 2.1 的判定，
+        //   属于修正，不进位到 Beta2.3，更不能跳到 Beta3。
+        versionCode = 4
+        versionName = "Beta2.2.1"
     }
 
     buildFeatures {

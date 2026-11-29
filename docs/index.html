@@ -408,22 +408,61 @@
   var CACHE_KEY = 'mimu_latest_rel';
   var TTL = 10 * 60 * 1000;
 
-  function parseVer(v) {
-    var s = String(v || '').replace(/^[vV]/, '');
-    var cut = s.search(/[-+]/);
-    var core = cut >= 0 ? s.slice(0, cut) : s;
-    var letter = core.search(/\d/);
-    if (letter > 0) core = core.slice(letter);
-    return core.split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  /* 版本比较：与 App 里的 core/Version.kt 同一套规则
+     ------------------------------------------------------------
+     1) 先比数字段，从头一位一位比，**按数值**（10 > 9，不是按字符）；
+     2) 数字全一样时，不带 beta 的正式版更大；
+     3) 都带 beta 时逐段比标记（数字段 < 字母段）；
+     4) 段少了更小（1.0-alpha < 1.0-alpha.1）。
+     例：Beta2.1 < Beta2.2 < Beta2.10 < 2.2 */
+  var TAG_PREFIX = /^(alpha|beta|rc|pre|preview|dev|snapshot|canary|nightly)/i;
+
+  function parseVer(raw) {
+    var s = String(raw || '').trim().replace(/^[vV]/, '').replace(/^(release|rel)[-_]?/i, '');
+    var pre = [];
+    var m = TAG_PREFIX.exec(s);
+    if (m) { pre.push(m[0].toLowerCase()); s = s.slice(m[0].length); }
+    s = s.replace(/^[-_. +]+/, '');
+    var core = s, tail = '';
+    var cut = s.search(/[-+_]/);
+    if (cut >= 0) { core = s.slice(0, cut); tail = s.slice(cut + 1); }
+    var nums = [];
+    core.split('.').forEach(function (part) {
+      var d = (part.match(/^\d+/) || [''])[0];
+      var rest = part.slice(d.length);
+      if (d) nums.push(parseInt(d, 10) || 0);
+      if (rest) rest.split(/[.\-_]/).forEach(function (x) { if (x) pre.push(x.toLowerCase()); });
+    });
+    if (tail) tail.split(/[.\-_]/).forEach(function (x) { if (x) pre.push(x.toLowerCase()); });
+    return { nums: nums, pre: pre };
   }
-  function newer(a, b) {
+
+  function cmpVer(a, b) {
     var x = parseVer(a), y = parseVer(b);
-    for (var i = 0; i < Math.max(x.length, y.length); i++) {
-      var p1 = x[i] || 0, q = y[i] || 0;
-      if (p1 !== q) return q > p1;
+    var n = Math.max(x.nums.length, y.nums.length);
+    for (var i = 0; i < n; i++) {
+      var p1 = x.nums[i] || 0, q = y.nums[i] || 0;
+      if (p1 !== q) return p1 > q ? 1 : -1;
     }
-    return false;
+    if (!x.pre.length && y.pre.length) return 1;
+    if (x.pre.length && !y.pre.length) return -1;
+    if (!x.pre.length && !y.pre.length) return 0;
+    var m = Math.max(x.pre.length, y.pre.length);
+    for (var j = 0; j < m; j++) {
+      if (j >= x.pre.length) return -1;
+      if (j >= y.pre.length) return 1;
+      var s1 = x.pre[j], s2 = y.pre[j];
+      var n1 = /^\d+$/.test(s1) ? parseInt(s1, 10) : null;
+      var n2 = /^\d+$/.test(s2) ? parseInt(s2, 10) : null;
+      if (n1 !== null && n2 !== null) { if (n1 !== n2) return n1 > n2 ? 1 : -1; }
+      else if (n1 !== null && n2 === null) return -1;
+      else if (n1 === null && n2 !== null) return 1;
+      else if (s1 !== s2) return s1 > s2 ? 1 : -1;
+    }
+    return 0;
   }
+
+  function newer(a, b) { return cmpVer(b, a) > 0; }
 
   function apply(rel) {
     if (!rel) return;
