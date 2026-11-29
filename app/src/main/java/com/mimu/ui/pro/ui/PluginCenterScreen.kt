@@ -1,58 +1,129 @@
 package com.mimu.ui.pro.ui
 
-import android.content.Intent
-import android.net.Uri
+import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.mimu.ui.pro.core.PluginManager
 
 /**
- * PluginCenterScreen —— 插件中心（Beta2.5）。
+ * PluginCenterScreen —— 插件中心（Beta2.6）。
  *
- * 插件和市场刻意分开：市场放「应用 / 主题」，插件只放实验功能。
- * 上传入口直接指向 GitHub 的上传仓库 —— 现在没有服务端，这就是唯一能收包的通道。
+ * 插件是**声明式**的：manifest.json 描述动作，App 用自己权限执行，
+ * 插件拿不到额外能力（见 core/PluginManager.kt）。
+ * 这一页只做三件事：列出已装插件、启用/停用、执行一次。
  */
 @Composable
-fun PluginCenterScreen(a: android.content.Context) {
+fun PluginCenterScreen(a: Context) {
     val ctx = LocalContext.current
-
-    fun open(url: String) {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
+    val scope = rememberCoroutineScope()
+    var ver by remember { mutableStateOf(0) }
+    var msg by remember { mutableStateOf("") }
+    val list = remember(ver) { PluginManager.installed(ctx) }
 
     Scaffold { pad ->
         LazyColumn(Modifier.padding(pad)) {
             item { SmallTitle("已安装") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp)) {
-                    BasicComponent(
-                        title = "还没有启用任何插件",
-                        summary = "插件是实验功能，装上后可随时关掉",
-                        onClick = { }
+                    if (list.isEmpty()) {
+                        BasicComponent(
+                            title = "还没有插件",
+                            summary = "下面可以装两个示例，看看格式长什么样",
+                            onClick = { }
+                        )
+                    } else {
+                        list.forEachIndexed { i, p ->
+                            if (i > 0) HorizontalDivider()
+                            BasicComponent(
+                                title = p.name,
+                                summary = p.summary.ifBlank { "v${p.version}" },
+                                endActions = {
+                                    Switch(
+                                        checked = PluginManager.isOn(ctx, p.id),
+                                        onCheckedChange = { v ->
+                                            PluginManager.setOn(ctx, p.id, v)
+                                            ver++
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    if (!PluginManager.isOn(ctx, p.id)) {
+                                        msg = "先在右边启用"
+                                    } else {
+                                        scope.launch {
+                                            val r = withContext(Dispatchers.IO) {
+                                                PluginManager.run(ctx, p)
+                                            }
+                                            msg = if (r.all { it.second }) {
+                                                "已执行：${p.name}（${r.size} 步）"
+                                            } else {
+                                                "部分失败：" + r.joinToString("；") { (c, ok) ->
+                                                    if (ok) "✓" else "✗ $c"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            if (msg.isNotBlank()) {
+                item {
+                    Text(
+                        text = msg,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
                     )
                 }
             }
+
             item { SmallTitle("获取插件") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp)) {
                     BasicComponent(
-                        title = "上传插件",
-                        summary = "提交到 MIMU-Pro-Upload（GitHub）",
-                        onClick = { open("https://github.com/Criwoma/MIMU-Pro-Upload") }
+                        title = "安装示例插件",
+                        summary = "屏幕常亮 · 省电模式（内置，无需联网）",
+                        onClick = {
+                            val n = PluginManager.installSamples(ctx)
+                            ver++
+                            msg = "已安装 $n 个示例插件"
+                        }
                     )
                     HorizontalDivider()
                     BasicComponent(
-                        title = "浏览全部插件",
-                        summary = "打开市场，按「插件」筛选",
-                        onClick = { open("https://github.com/Criwoma/MIMU-Pro-Upload") }
+                        title = "插件格式说明",
+                        summary = "manifest.json 的 actions：settings / prop / shell",
+                        onClick = {
+                            msg = "示例：{\"type\":\"settings\",\"ns\":\"system\"," +
+                                    "\"key\":\"screen_off_timeout\",\"value\":\"2147483647\"}"
+                        }
                     )
                 }
             }

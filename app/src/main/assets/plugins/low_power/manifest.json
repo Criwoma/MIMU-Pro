@@ -1,0 +1,10 @@
+{
+  "id": "low_power",
+  "name": "省电模式",
+  "summary": "一键打开系统的省电策略（降频、限制后台）",
+  "version": "1.0",
+  "actions": [
+    { "type": "settings", "ns": "global", "key": "low_power", "value": "1" },
+    { "type": "shell", "ns": "", "key": "", "value": "cmd power set-fixed-performance-mode-enabled false" }
+  ]
+}

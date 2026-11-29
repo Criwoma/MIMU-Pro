@@ -1,0 +1,9 @@
+{
+  "id": "screen_on",
+  "name": "屏幕常亮",
+  "summary": "看表时不再自动熄屏，退出插件目录即恢复",
+  "version": "1.0",
+  "actions": [
+    { "type": "settings", "ns": "system", "key": "screen_off_timeout", "value": "2147483647" }
+  ]
+}

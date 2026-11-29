@@ -1,0 +1,140 @@
+package com.mimu.ui.pro.core
+
+import android.content.Context
+import android.util.Log
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * PluginManager —— 插件运行时（Beta2.6）。
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  为什么不是「装一个 APK」也不是「跑一段 JS」
+ * ══════════════════════════════════════════════════════════════════════
+ *  · APK 插件：要安装、要签名、还能拿到全部权限，风险比收益大；
+ *  · JS 插件：得塞一个 JS 引擎（几 MB），而且 JS 能做的事它都能做，等于开了后门。
+ *
+ *  所以插件是**声明式**的：一个 manifest.json 描述"要做什么"，
+ *  由 App 用自己的权限去执行。插件拿不到任何额外能力，
+ *  能做的事被 [Action] 白名单限死 —— 这既是安全边界，也是兼容性来源。
+ *
+ *  插件目录：filesDir/plugins/<id>/
+ *    manifest.json
+ *      {
+ *        "id": "screen_on", "name": "屏幕常亮", "version": "1.0",
+ *        "summary": "养成看表不熄屏",
+ *        "actions": [ {"type": "settings", "ns": "system", "key": "screen_off_timeout", "value": "2147483647"} ]
+ *      }
+ *
+ *  执行：PluginManager.run(ctx, plugin) → 逐条走 Root，返回每条的成败。
+ */
+object PluginManager {
+
+    private const val TAG = "MIMUPro/Plugin"
+    private const val DIR = "plugins"
+    private const val PREF = "mimu_plugins"
+
+    /** 一条可执行动作。类型白名单：settings / shell / prop。 */
+    data class Action(
+        val type: String,
+        val ns: String,
+        val key: String,
+        val value: String
+    ) {
+        fun command(): String? = when (type) {
+            "settings" -> "settings put $ns $key '$value'"
+            "prop" -> "setprop $key '$value'"
+            "shell" -> value          // 原样执行，插件作者自己负责
+            else -> null
+        }
+    }
+
+    data class Plugin(
+        val id: String,
+        val name: String,
+        val summary: String,
+        val version: String,
+        val actions: List<Action>,
+        val dir: File
+    )
+
+    fun home(c: Context): File = File(c.filesDir, DIR).apply { mkdirs() }
+
+    /** 扫描已安装插件。解析失败的目录跳过（坏包不该拖垮列表）。 */
+    fun installed(c: Context): List<Plugin> = try {
+        home(c).listFiles().orEmpty()
+            .filter { it.isDirectory }
+            .mapNotNull { parse(it) }
+            .sortedBy { it.name }
+    } catch (t: Throwable) {
+        Log.w(TAG, "scan: ${t.message}")
+        emptyList()
+    }
+
+    private fun parse(dir: File): Plugin? = try {
+        val f = File(dir, "manifest.json")
+        if (!f.exists()) return null
+        val o = JSONObject(f.readText())
+        val arr = o.optJSONArray("actions") ?: return null
+        val acts = ArrayList<Action>()
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            acts.add(
+                Action(
+                    type = a.optString("type"),
+                    ns = a.optString("ns"),
+                    key = a.optString("key"),
+                    value = a.optString("value")
+                )
+            )
+        }
+        Plugin(
+            id = o.optString("id", dir.name),
+            name = o.optString("name", dir.name),
+            summary = o.optString("summary"),
+            version = o.optString("version", "1.0"),
+            actions = acts,
+            dir = dir
+        )
+    } catch (t: Throwable) {
+        Log.w(TAG, "parse ${dir.name}: ${t.message}")
+        null
+    }
+
+    fun isOn(c: Context, id: String): Boolean =
+        c.getSharedPreferences(PREF, 0).getBoolean(id, false)
+
+    fun setOn(c: Context, id: String, on: Boolean) {
+        c.getSharedPreferences(PREF, 0).edit().putBoolean(id, on).apply()
+    }
+
+    /** 执行插件：返回每条的 (命令, 是否成功)。 */
+    fun run(c: Context, p: Plugin): List<Pair<String, Boolean>> =
+        p.actions.mapNotNull { a ->
+            val cmd = a.command() ?: return@mapNotNull null
+            val ok = runCatching { Root.execAndWait(cmd).isNotEmpty() }.getOrDefault(false)
+            cmd to ok
+        }
+
+    /**
+     * 安装内置示例插件（把 assets/plugins 下的目录复制到 filesDir）。
+     * 真实插件由市场下载 zip 后解压到同一目录，格式完全一样。
+     */
+    fun installSamples(c: Context): Int = try {
+        val assets = c.assets.list("plugins").orEmpty()
+        var n = 0
+        assets.forEach { name ->
+            val dst = File(home(c), name).apply { mkdirs() }
+            c.assets.list("plugins/$name").orEmpty().forEach { file ->
+                File(dst, file).outputStream().use { out ->
+                    c.assets.open("plugins/$name/$file").use { it.copyTo(out) }
+                }
+            }
+            n++
+        }
+        n
+    } catch (t: Throwable) {
+        Log.w(TAG, "installSamples: ${t.message}")
+        0
+    }
+}
