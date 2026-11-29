@@ -15,7 +15,7 @@ import android.graphics.drawable.Drawable
  * LoadDrawable —— 启动加载态的背景层（Kotlin 重写）。
  *
  * 用法：hook Activity.onCreate，在 super 之前 `window.setBackgroundDrawable(LoadDrawable(act))`，
- * 系统启动窗口就会用这张图当预览，用户看到的是「居中图标 + 圆环」而不是白屏。
+ * 系统启动窗口就会用这张图当预览，使用者看到的是「居中图标 + 圆环」而不是白屏。
  *
  * 为什么必须自己画：
  *   系统预览窗口只显示 window 背景，任何 View 都还没 inflate，

@@ -24,8 +24,8 @@ import java.util.WeakHashMap
  * ★ 为什么和原 SettingsHook 完全两套（这套是实测在这台机器上验证有效的实现）：
  *
  *   原实现 hook 的是 `newsettings.A` 的**构造函数** —— 但那套适配器服务的是
- *   **AOSP 风格设置页**（com.android.settings.Settings），不是用户日常看到的
- *   **定制首页 Settings2**，所以注了等于没注（用户看到的设置首页一直没有入口）。
+ *   **AOSP 风格设置页**（com.android.settings.Settings），不是使用者日常看到的
+ *   **定制首页 Settings2**，所以注了等于没注（使用者看到的设置首页一直没有入口）。
  *
  *   这台 ROM 的真实结构（Settings.vdex 静态分析 + 运行期日志共同确认）：
  *
@@ -119,9 +119,9 @@ object SettingsHomeHook {
     }
 
     /**
-     * 全部要注入的条目 = 固定两条 + 「设置捷径」里用户加的应用。
+     * 全部要注入的条目 = 固定两条 + 「设置捷径」里使用者加的应用。
      *
-     * 每次注入都重新读（不是缓存）—— 用户在设置里加完一条，
+     * 每次注入都重新读（不是缓存）—— 使用者在设置里加完一条，
      * 下次进设置首页就该出现。读十个属性，开销可以忽略。
      */
     private fun allEntries(): List<Pair<String, Intent>> {
@@ -332,7 +332,7 @@ object SettingsHomeHook {
     private fun tryInject(adapter: Any, host: String?) {
         if (injected.contains(adapter)) return
 
-        // ★★ 2026-11-27 关键性能修复（用户报告"打开设置卡死几秒"）。
+        // ★★ 2026-11-27 关键性能修复（使用者报告"打开设置卡死几秒"）。
         //
         //   原来的顺序是：先 itemCount() + listFields() 做完整反射遍历，
         //   最后才判断 host != HOME_ACTIVITY 就 return。

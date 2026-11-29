@@ -59,7 +59,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * ── 为什么写完要提示「重启设置进程才生效」 ──
  *  注入发生在设置首页创建 adapter 的时候。设置进程如果已经活着，
  *  adapter 早建好了，只有下一次进设置首页（或进程被回收）才会重新读配置。
- *  这不是缺陷，是 hook 的固有节奏，写在界面上比让用户以为「没生效」更好。
+ *  这不是缺陷，是 hook 的固有节奏，写在界面上比让使用者以为「没生效」更好。
  */
 @Composable
 fun SettingsShortcutScreen(a: MainActivity) {

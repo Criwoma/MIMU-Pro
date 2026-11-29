@@ -181,7 +181,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                         }
                     }
 
-                    // ★ 2026-11-28 用户要求：应用内的返回键用 **MD3 官方控件**，并且放在**底部居中**。
+                    // ★ 2026-11-28 需求：应用内的返回键用 **MD3 官方控件**，并且放在**底部居中**。
                     //   · 顶部左右角是弧面，放箭头必然贴边（上一版就贴边了）；
                     //   · 底部中间是这块圆屏最稳的位置，拇指也最容易够到；
                     //   · 只在子页出现 —— 首页没有"返回"这回事。
@@ -293,7 +293,7 @@ internal fun WearPage(
 /**
  * 固定顶栏：返回按钮缩放下沉，标题淡入切换。
  *
- * ★ 2026-11-20 用户要求：标题要**居中在正上方**。
+ * ★ 2026-11-20 需求：标题要**居中在正上方**。
  *   上一版是 Row：返回键 + 标题挤在左边，看起来像"导航栏没做完"。
  *   手表上顶栏本来就窄，标题居中才是 MD3/Wear 的标准形态，
  *   返回键单独浮在左上角、不参与标题的对齐。
@@ -306,7 +306,7 @@ internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
             .fillMaxWidth()
             .height(46.dp)
     ) {
-        // ★ 2026-11-28 用户要求：返回键**放到页面底部**、用 MD3 官方控件。
+        // ★ 2026-11-28 需求：返回键**放到页面底部**、用 MD3 官方控件。
         //   所以顶栏只留居中的标题，不再在这里画箭头 ——
         //   圆形表盘的左右上角本来就是弧面，放那儿怎么调都像"挂"在边上。
         //   底部的按钮在 WearAppRoot 里统一加（见 WM3BackButton）。
@@ -741,7 +741,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         WSliderItem(3, "最多显示", max, IslandCfg.MIN_MAX..IslandCfg.MAX_MAX, " 条") {
             max = it; persist()
         }
-        // ★ 2026-11-28：尺寸 / 透明度（用户要求岛能调长短、更透）
+        // ★ 2026-11-28：尺寸 / 透明度（需求岛能调长短、更透）
         WSliderItem(15, "自动隐藏", autoHide, 0..IslandCfg.MAX_AUTO_HIDE, " 秒") {
             autoHide = it; persist()
         }
@@ -1106,7 +1106,7 @@ private fun WWeather(a: MainActivity, back: () -> Unit) {
 
 @Composable
 private fun WAbout(a: MainActivity, back: () -> Unit) {
-    // ★ 2026-11-28：关于页**不再共用 MIMUX 版式**（用户要求"按不同的风格做不同的"）。
+    // ★ 2026-11-28：关于页**不再共用 MIMUX 版式**（需求"按不同的风格做不同的"）。
     //   以前这里是把 MIMUX 那套卡片塞进 watchColors 里，圆角/行高/分组标题
     //   全都不是手表版的语言，一眼出戏。
     //   现在用 ui/wear/WearAbout.kt 的手表版原生版式；数据仍来自 ui/AboutCommon.kt。
@@ -1304,7 +1304,7 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
 //
 //  ★ 实现只有一份（ui/SubScreens.kt 的 ChargeBoostContent），这里只负责套本套的深色配色，
 //   和「关于页」用的是同一套路 —— 避免同一个功能在三套界面里各写一遍慢慢走样。
-//  ★ 2026-11-28：iOS 动效整块下线（用户要求），这里只剩快充加速。
+//  ★ 2026-11-28：iOS 动效整块下线（需求），这里只剩快充加速。
 // =====================================================================
 
 /** 快充加速（手表版配色：OLED 黑底 + systemBlue）。 */

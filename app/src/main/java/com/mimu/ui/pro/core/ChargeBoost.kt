@@ -40,9 +40,9 @@ object ChargeBoost {
 
     /**
      * 可调范围：低于 400 没意义（驱动默认就是 400）。
-     * 上限提到 1200 —— 用户实测同一套系统在充电头上能到 2 W 左右（约 500–600 mA @3.9V），
+     * 上限提到 1200 —— 使用者实测同一套系统在充电头上能到 2 W 左右（约 500–600 mA @3.9V），
      * 而接电脑 USB 口时怎么写都只有 150–200 mA，**瓶颈在供电端不在软件**。
-     * 所以档位留到 1200，让接充电头的用户能真正吃到高功率；IC 自己会按输入能力钳制。
+     * 所以档位留到 1200，让接充电头的使用者能真正吃到高功率；IC 自己会按输入能力钳制。
      */
     const val MIN_MA = 400
     const val MAX_MA = 1200
@@ -80,7 +80,7 @@ object ChargeBoost {
     private fun write(ma: Int): Boolean = try {
         val f = File(NODE)
         if (!f.exists()) {
-            // 没这个节点说明不是同一颗充电 IC，直接放弃（不报错、不打扰用户）
+            // 没这个节点说明不是同一颗充电 IC，直接放弃（不报错、不打扰使用者）
             false
         } else {
             Root.execAndWait("echo $ma > $NODE")

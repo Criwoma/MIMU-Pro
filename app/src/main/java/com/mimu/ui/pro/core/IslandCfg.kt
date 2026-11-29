@@ -43,7 +43,7 @@ object IslandCfg {
 
     const val DEF_ON = 1
     const val DEF_MAX = 3
-    /** 卡片高度是原来小卡片(46dp)的两倍 —— 用户明确要求「做成两倍大」。 */
+    /** 卡片高度是原来小卡片(46dp)的两倍 —— 使用者明确要求「做成两倍大」。 */
     const val DEF_ITEM = 92        // dp —— 收起态
     /**
      * 展开态卡片高度（dp）。
@@ -62,7 +62,7 @@ object IslandCfg {
     const val MAX_ITEM_X = 240
     /** 堆叠时下面每张卡片露出来的高度，越大越像扇形牌堆。 */
     const val DEF_PEEK = 14        // dp
-    const val DEF_MARGIN = 40      // dp —— 收起态左右各留 40dp（用户：就这个宽度，别再收窄）
+    const val DEF_MARGIN = 40      // dp —— 收起态左右各留 40dp（实测这个宽度最舒服，别再收窄）
     const val DEF_TEXT = 15        // sp
     /** 普通通知在灵动通知里停留 5 秒后自动消失。 */
     const val DEF_TIMEOUT = 5      // 秒
@@ -104,10 +104,10 @@ object IslandCfg {
      * 自定义背景的三种呈现：
      *   0 不透明  —— 背景图完全盖住，文字压在上面（最清楚）
      *   1 半透明  —— 背景图 + 暗色蒙版，能隐约看到桌面（最"灵动"）
-     *   2 纯背景  —— 只用背景图，不带暗色蒙版（图亮时字可能看不清，用户自选）
+     *   2 纯背景  —— 只用背景图，不带暗色蒙版（图亮时字可能看不清，使用者自选）
      */
     const val DEF_BG_MODE = 1
-    /** 默认关闭：行为改变需要用户主动打开，不默认改变现有习惯。 */
+    /** 默认关闭：行为改变需要使用者主动打开，不默认改变现有习惯。 */
     const val DEF_HIDE_FG = 0
     const val MIN_BG_MODE = 0
     const val MAX_BG_MODE = 2

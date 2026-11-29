@@ -102,7 +102,7 @@ object Market {
      * ★ 三个源的区别：
      *   SRC_GITHUB —— 直连 raw.githubusercontent.com，境外网络或代理正常时最快
      *   SRC_MIRROR —— 走 GitHub 镜像加速（前缀拼接），国内网络更稳
-     *   SRC_CUSTOM —— 用户自填地址（自建清单或第三方 JSON）
+     *   SRC_CUSTOM —— 使用者自填地址（自建清单或第三方 JSON）
      *
      * 常量沿用旧名 SRC_BUILTIN 的语义位置（值为 0），避免已有配置失效。
      */
@@ -134,7 +134,7 @@ object Market {
         "https://ghproxy.net/"
     )
 
-    /** 按当前源给出清单地址；自定义源返回用户填的地址。 */
+    /** 按当前源给出清单地址；自定义源返回使用者填的地址。 */
     fun resolvedUrl(c: Context): String = when (source(c)) {
         SRC_MIRROR -> MIRRORS[0] + RAW_BASE + MARKET_PATH
         SRC_CUSTOM -> remoteUrl(c)
@@ -214,7 +214,7 @@ object Market {
      * 「目录源」：地址给的不是 JSON，而是一个**列出了 .apk 链接的页面**时，直接从页面里扫条目。
      *
      * ★ 为什么要这个（2026-11-14 加）：
-     *   用户最省事的做法是把 APK 丢到一个静态目录（自己的服务器目录列表、GitHub Release 页、
+     *   使用者最省事的做法是把 APK 丢到一个静态目录（自己的服务器目录列表、GitHub Release 页、
      *   任意列出 .apk 链接的目录页），而不是手写一份清单 JSON。
      *   蓝奏云那条路不行（只存文件、还有 JS 反爬，见 Lanzou.kt），走「静态目录」才是正解。
      *   这里只认 href 里的 .apk，不执行页面脚本，也不跟随目录外的路径。
@@ -285,7 +285,7 @@ object Market {
         //   经常超时。现在按候选列表依次尝试，第一个成功的就用：
         //     官方源   → 先直连，失败换第一个镜像
         //     镜像源   → 先镜像，失败回退直连
-        //     自定义源 → 只试用户填的那一个（不擅自换线）
+        //     自定义源 → 只试使用者填的那一个（不擅自换线）
         val src = source(c)
         val candidates: List<String> = when (src) {
             SRC_GITHUB -> listOf(
@@ -385,7 +385,7 @@ object Market {
             val f = File(dir, "$safeId.apk")
             var conn: HttpURLConnection? = null
             try {
-                // ★ 2026-11-28 修复（用户反馈「后台上传 APK 之后没用」）：
+                // ★ 2026-11-28 修复（反馈「后台上传 APK 之后没用」）：
                 //   后台「上传」按钮回填的是仓库内相对路径（market/apk/xxx.apk），
                 //   原来这里直接 URL(item.url) —— 相对路径不是合法 URL，下载必失败。
                 //   现在相对路径自动拼成 raw 地址；直连失败再套镜像。
@@ -461,7 +461,7 @@ object Market {
         }
     }
 
-    /** 优先 root 静默安装；没有 root 就把文件路径交回去，由界面提示用户。 */
+    /** 优先 root 静默安装；没有 root 就把文件路径交回去，由界面提示使用者。 */
     fun install(c: Context, apk: File, cb: (Boolean, String) -> Unit) {
         if (!apk.exists()) {
             cb(false, "文件不存在")

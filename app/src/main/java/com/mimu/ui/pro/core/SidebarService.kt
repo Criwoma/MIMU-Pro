@@ -89,7 +89,7 @@ class SidebarService : Service() {
          *
          * ★ 原来热区是 MATCH_PARENT（整条右边框全吃掉），在手表这块小屏上是灾难：
          *   手指从屏幕右缘往里滑、或者点靠右的按钮，全被这层 14dp 的透明窗口吞掉，
-         *   用户描述就是「屏幕右边点不动 / 系统卡住了」。
+         *   使用者描述就是「屏幕右边点不动 / 系统卡住了」。
          *   现在只在屏幕垂直居中的一小段留热区（84dp），其余右缘完全还给系统。
          */
         private const val STRIP_HEIGHT_DP = 84
@@ -137,7 +137,7 @@ class SidebarService : Service() {
             screenHeight = size.y
         }
         stripWidthPx = dp(14)
-        // ★ v3.6（用户要求）：面板占**屏幕宽度的一半**，两列图标因此更舒展。
+        // ★ v3.6（需求）：面板占**屏幕宽度的一半**，两列图标因此更舒展。
         //   原来按 dp 写死（96 → 112dp），在不同屏幕上占的比例不一致；
         //   直接取屏幕宽的一半，观感在所有设备上统一。
         panelWidthPx = if (screenWidth > 0) screenWidth / 2 else dp(160)
@@ -204,7 +204,7 @@ class SidebarService : Service() {
             val n = builder
                 // ★ 2026-11-28：这条通知的职责变了 —— 它现在是"侧边栏还活着"的凭证。
                 //   前台服务 + setOngoing(true) 让 App 退出后通知仍然留着，
-                //   系统也就不敢随手把进程回收掉（这就是用户要的"常驻一条通知防杀后台"）。
+                //   系统也就不敢随手把进程回收掉（这就是使用者要的"常驻一条通知防杀后台"）。
                 .setContentTitle("侧边栏常驻中")
                 .setContentText("在屏幕右缘向左滑打开应用 · 点此进入设置")
                 .setSmallIcon(android.R.drawable.ic_menu_sort_by_size)
@@ -262,8 +262,8 @@ class SidebarService : Service() {
                 android.util.Log.w("MIMUPro/Sidebar", "addStrip: 没有悬浮窗权限，跳过")
                 return
             }
-            // ★ v3.9：把手改成**白色**（用户要求），并且加粗 3dp → 6dp、拉长 48dp → 64dp。
-            //   原来用主色 + alpha 150，在深色应用上几乎看不见，用户根本不知道右边能滑。
+            // ★ v3.9：把手改成**白色**（需求），并且加粗 3dp → 6dp、拉长 48dp → 64dp。
+            //   原来用主色 + alpha 150，在深色应用上几乎看不见，使用者根本不知道右边能滑。
             //   四个角都做成半圆 → 胶囊形，贴屏幕右缘时观感更完整。
             val handle = View(this).apply {
                 background = GradientDrawable().apply {
@@ -346,12 +346,12 @@ class SidebarService : Service() {
 
     /** 组装面板内容并加到窗口；成功返回 true。
      *
-     *  ★ v3.9 面板整体重构（用户要求「侧边栏的界面要直接重构」）：
+     *  ★ v3.9 面板整体重构（需求「侧边栏的界面要直接重构」）：
      *    旧版是「一个孤零零的 ✕ + 一排裸图标」，信息层级全靠图标自己撑，
      *    看起来像调试面板。现在改成三段式：
      *      ① 顶部标题条 —— 标题「应用」+ 副标题（N 个 · 点一下打开）+ 圆形关闭按钮
      *      ② 应用网格   —— 两列，每格是**带圆角底的卡片**，图标坐在浅色圆角块里
-     *      ③ 底部提示条 —— 告诉用户怎么收起
+     *      ③ 底部提示条 —— 告诉使用者怎么收起
      *    面板左缘两个大圆角 22 → 28dp，底色与白色高光描边沿用原来的玻璃质感。
      */
     private fun buildPanel(): Boolean = runCatching {

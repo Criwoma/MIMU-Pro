@@ -107,7 +107,7 @@ bash tools/build.sh              # 构建 + 签名
 | `StylePref.kt` | 界面风格偏好（三套风格的选择与持久化） |
 | `Palette.kt` | 配色常量（护眼遮罩、强调色等） |
 | `MotionSpec.kt` | 动画时长与刷新心跳的统一定义 |
-| `Weather.kt` | 天气读取（灵动通知的场景信息） |
+
 | `TestNotiReceiver.kt` | 测试通知：用于验证通知链路是否通 |
 | `Credits.kt` | 关于页的致谢数据源（组件与许可） |
 | `UpdateChecker.kt` | 检查更新：多线路拉取 releases 与推送渠道配置 |
@@ -162,7 +162,7 @@ bash tools/build.sh              # 构建 + 签名
 
 | 路径 | 用途 |
 | --- | --- |
-| `docs/` | 官网与控制台页面（GitHub Pages 从这里发布） |
+| `docs/` | 项目官网（GitHub Pages 从这里发布） |
 | `market/` | 市场清单与 APK 存放目录 |
 | `tools/` | 构建与打包脚本 |
 

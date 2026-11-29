@@ -8,14 +8,14 @@ import android.content.Intent
 import android.os.Build
 
 /**
- * BootFix —— 开机静默自愈（默认开启、没有开关、不提示用户）。
+ * BootFix —— 开机静默自愈（默认开启、没有开关、不提示使用者）。
  *
- * 干三件事，全部是「用户看不见」的：
+ * 干三件事，全部是「使用者看不见」的：
  *
  * ① 调度复位
  *   这台表的调度写在 sysfs / dev/cpuset 里，任何一次调档（省电/性能/蓝牙模式）
  *   都会留下痕迹；进程中途被杀、或者某一档参数不适合当前负载时，这些限制会一直
- *   挂在内核上，用户看到的就是「越用越卡，最后像卡死」。
+ *   挂在内核上，使用者看到的就是「越用越卡，最后像卡死」。
  *   开机立刻拉回一个已知可用的状态（正常系统 4 核 1.4G / 蓝牙档 3 核 1.2G）。
  *
  * ② 防盗插件保活
@@ -30,7 +30,7 @@ import android.os.Build
  *   10 秒进程启动超时，桌面会 `failed to attach → start timeout`，
  *   而开机动画只在「首帧绘制完成」后才退出 —— 于是整机永远停在第二屏。
  *   开机 40 秒后检查一次：动画还在跑就直接放行动画并把桌面拉起来。
- *   （这里不判断是不是自己造成的，任何原因卡住都救 —— 用户不需要知道。）
+ *   （这里不判断是不是自己造成的，任何原因卡住都救 —— 使用者不需要知道。）
  */
 class BootFix : BroadcastReceiver() {
 
@@ -54,7 +54,7 @@ class BootFix : BroadcastReceiver() {
                         restoreSidebar(app)
                         dedupeSettingsEntry()
                         // 快充加速：驱动在开机/插拔后会复位成默认 400mA，
-                        // 用户开着加速就必须重新写一遍，否则「开了但没用」。
+                        // 使用者开着加速就必须重新写一遍，否则「开了但没用」。
                         try {
                             ChargeBoost.apply(app)
                         } catch (_: Throwable) {
@@ -90,7 +90,7 @@ class BootFix : BroadcastReceiver() {
     // ---------------- ① 调度复位 ----------------
 
     private fun restoreScheduling(app: Context) {
-        // 按用户自己选的那一档恢复（不是硬写均衡档）
+        // 按使用者自己选的那一档恢复（不是硬写均衡档）
         PerfEngine.apply(PerfEngine.readMode(app), app)
     }
 
@@ -114,10 +114,10 @@ class BootFix : BroadcastReceiver() {
 
     /**
      * 这台 ROM 的 com.android.settings 里**有两个设置首页**，都挂了 LAUNCHER：
-     *   · `com.android.settings/.Settings`   —— 老 UI（用户说的「设置一」，**要禁的就是它**）
-     *   · `com.android.settings/.Settings2`  —— 新卡片式 UI（用户要保留的）
+     *   · `com.android.settings/.Settings`   —— 老 UI（使用者说的「设置一」，**要禁的就是它**）
+     *   · `com.android.settings/.Settings2`  —— 新卡片式 UI（使用者要保留的）
      *
-     * 症状（用户 2026-11-15 反馈）：点图标先进「设置二」，按返回又落到「设置一」，
+     * 症状（使用者 2026-11-15 反馈）：点图标先进「设置二」，按返回又落到「设置一」，
      * 栈里多一层，来回看着像两个设置。
      *
      * 处理：**禁用 `.Settings`（设置一）**，只留 `.Settings2`。
@@ -128,7 +128,7 @@ class BootFix : BroadcastReceiver() {
      *   · 开机重跑一次，防止 ROM 更新 / 恢复出厂把状态还原。
      *
      * ★ 注意方向别搞反：是禁「一」留「二」。第一次我禁反了（禁了 Settings2），
-     *   用户当场指出来 —— 这里留注释防止以后再弄错。
+     *   使用者当场指出来 —— 这里留注释防止以后再弄错。
      */
     private fun dedupeSettingsEntry() {
         Root.exec(
@@ -142,7 +142,7 @@ class BootFix : BroadcastReceiver() {
 
     /**
      * 侧边栏是前台 Service 撑着的悬浮窗，**进程一重启就没了**。
-     * 用户明明开着（sidebar_on=true），重启后却要再进 App 点一次 —— 这是 bug。
+     * 使用者明明开着（sidebar_on=true），重启后却要再进 App 点一次 —— 这是 bug。
      *
      * ★ 为什么在进程内直接 startForegroundService，而不是让 shell 去起：
      *   实测 `am startservice` 两条路都被挡：

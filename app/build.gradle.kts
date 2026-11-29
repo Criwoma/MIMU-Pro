@@ -21,19 +21,22 @@ android {
         //     关于页旧机型名与框架名、界面文案里的技术栈词、AI 底栏贴底裁切）
         //   按铁律 1（5 个大功能或 10 个修复）达标，从 Beta1 升到 Beta2。
         // ★ 2026-11-29 Beta2.2：
-        //   用户明确要求「不要迭代这么快」——这一轮是小版本推进，不是大版本：
+        //   使用者明确要求「不要迭代这么快」——这一轮是小版本推进，不是大版本：
         //     · 新能力：设置页搜索（仅首页注入）、毛玻璃接入开源库、
         //       更新检查读全量发行版、灵动岛尺寸/透明度/背景、官网与控制台数据驱动
         //     · 修复：更新永远显示旧版本、岛展开卡顿、搜索框重复注入
         //   命名规则：只有**大功能**才进位到 Beta3；这类修正走 Beta2.x。
         //   versionCode 仍然 +1（安装器靠它判断升级，跟名字无关）。
         // ★ 2026-11-29 Beta2.2.1：
-        //   按用户定的规则「没有大功能就在 Beta2.2 后面再加一位」——
+        //   按使用者定的规则「没有大功能就在 Beta2.2 后面再加一位」——
         //   这次只是把版本比较抽成独立组件（core/Version.kt）并修 2.10 vs 2.1 的判定，
         //   属于修正，不进位到 Beta2.3，更不能跳到 Beta3。
-        // Beta2.25.5：新增应用图标（与启动页 Logo 同款）
-        versionCode = 13
-        versionName = "Beta2.25.5"
+        // ★ 2026-11-29 Beta2.3：
+        //   版本规则（使用者定）：**只有修 bug 走末位 +1；其余一律升第二位/第一位**。
+        //   本版新增应用图标、第一屏改版、侧边栏整体搬到系统界面进程 —— 属于功能级，
+        //   所以从 2.2.x 升到 2.3。
+        versionCode = 15
+        versionName = "Beta2.3"
     }
 
     buildFeatures {
@@ -94,7 +97,7 @@ kotlin {
 
 dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-android:0.8.8")
-    // ★ 2026-11-29 用户要求「毛玻璃直接用别人开源做好的库」：
+    // ★ 2026-11-29 需求「毛玻璃直接用别人开源做好的库」：
     //   Haze 是 Compose 圈里做得最完整的毛玻璃库（Chris Banes 维护）。
     //   ★ 注意：真模糊走 RenderEffect，**要求 API 31+**；这块表是 API 27，
     //     Haze 会自动降级成"半透明 + 着色"（和我们现在手写的一层玻璃等价）。
@@ -106,7 +109,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.6")
     // 手表版：官方 Wear Compose（ScalingLazyColumn / Chip / ToggleChip）
     implementation("androidx.wear.compose:compose-material:1.7.1")
-    // ★ 2026-11-28 用户要求「按钮和返回键都用 MD3 官方规范」：
+    // ★ 2026-11-28 需求「按钮和返回键都用 MD3 官方规范」：
     //   material3 是 Wear 的新一代组件库（Card / Button / IconButton / SwitchButton / Slider），
     //   形状、按压变形、无障碍语义都由官方实现，别再手拼。
     implementation("androidx.wear.compose:compose-material3:1.7.1")

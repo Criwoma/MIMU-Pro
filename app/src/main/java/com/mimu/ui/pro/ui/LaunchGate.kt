@@ -51,7 +51,7 @@ import kotlin.math.min
  *  上一版为什么"不可用"（三个叠加起来的问题）
  * ══════════════════════════════════════════════════════════════════════
  *  ① **写死 1.1 秒**：不管准备得怎么样都硬等，而且 **不看 anim_on 开关** ——
- *     用户在设置里关了启动动画，进 App 还是要傻等 1.1 秒。
+ *     使用者在设置里关了启动动画，进 App 还是要傻等 1.1 秒。
  *  ② **只挂在 MIMUX 一棵树上**：手表版 / AI 自绘版直接没有加载层，
  *     冷启动先是白屏再"啪"地出现内容，三套界面体验不一致。
  *  ③ **动画是无限循环**：三环每 900ms 从 1 硬跳回 0，1.1 秒只看到一小半就消失，
@@ -62,7 +62,7 @@ import kotlin.math.min
  * ══════════════════════════════════════════════════════════════════════
  *  · **真的在等准备**：首屏要用的 sysfs / prefs 先在 IO 上读一遍（预热），
  *    读的这段时间正好放动画；读完就放行，不是硬等。
- *  · **最短 420ms**：低于这个数用户看不到"一次完整的填充"，会读成闪一下；
+ *  · **最短 420ms**：低于这个数使用者看不到"一次完整的填充"，会读成闪一下；
  *  · **最长取设置里的 anim_ms（默认 900，范围 300–2000）**：预热卡住也不会一直挡着，
  *    到点无条件放行 —— 加载态永远不能变成"更加起不来"。
  *  · **关掉就真的没有**：anim_on=false 时这层完全不参与组合，一行都不画。
@@ -178,7 +178,7 @@ fun LaunchGate(a: MainActivity, content: @Composable () -> Unit) {
                         animationSpec = tween(MotionSpec.FADE_MS.toInt())
                     )
         ) {
-            // ★ 2026-11-28 用户要求「应用第一屏重做」。
+            // ★ 2026-11-28 需求「应用第一屏重做」。
             //
             //   上一版是一块纯色底 + 三环 + 14sp 的 "MIMU Pro" + 10sp 版本号，
             //   信息量太少、层次也平：看起来像"加载失败页"，不像这个应用的脸。
@@ -187,7 +187,7 @@ fun LaunchGate(a: MainActivity, content: @Composable () -> Unit) {
             //     ① 底色从纯色改成**纵向渐变**（同色系深→更深），有体积感；
             //     ② 中间是三环 + 居中的字母块 "M"（渐变底 + 圆角），Logo 和进度合在一起；
             //     ③ 名称 20sp SemiBold，版本号做成浅底小胶囊；
-            //     ④ 最下面一行 11sp 的"正在启动"——告诉用户"在动"，不是卡住。
+            //     ④ 最下面一行 11sp 的"正在启动"——告诉使用者"在动"，不是卡住。
             //   时长逻辑一行没动（420ms 下限 / anim_ms 上限 / 弱动效直接满环）。
             Box(
                 Modifier
@@ -201,13 +201,14 @@ fun LaunchGate(a: MainActivity, content: @Composable () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // 三环当"进度"，中间叠字母块
+                    // ★ 2026-11-29 按需求：**去掉外面几圈圆环**，只显示应用图标。
+                    //   环虽然能表达"在加载"，但也把图标淹了；启动只有 1 秒左右，
+                    //   一个干净的图标反而更像"应用正在打开"。
                     Box(contentAlignment = Alignment.Center) {
-                        WatchRings(progress = progress.value)
                         Box(
                             Modifier
-                                .size(46.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .size(64.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(19.dp))
                                 .background(
                                     androidx.compose.ui.graphics.Brush.linearGradient(
                                         listOf(Color(0xFF4C8DF6), Color(0xFF2C5FD0))
@@ -218,7 +219,7 @@ fun LaunchGate(a: MainActivity, content: @Composable () -> Unit) {
                             BasicText(
                                 text = "M",
                                 style = TextStyle(
-                                    fontSize = 24.sp,
+                                    fontSize = 34.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )

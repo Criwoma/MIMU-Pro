@@ -32,11 +32,11 @@ import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * UpdateScreen —— 「应用更新」（2026-11-28 按用户要求重写）。
+ * UpdateScreen —— 「应用更新」（2026-11-28 按需求重写）。
  *
  * ── 这次改了什么 ──
- *  ① 隐藏更新源：不再让用户填 owner/repo，仓库固定为官方仓库。
- *     想换仓库的在开发者选项里改（普通用户不需要看到这个词）。
+ *  ① 隐藏更新源：不再让使用者填 owner/repo，仓库固定为官方仓库。
+ *     想换仓库的在开发者选项里改（普通使用者不需要看到这个词）。
  *  ② 检查完弹窗：以前是把结果铺成一个列表塞在页面里，得往下翻才看见；
  *     现在直接弹窗，一眼就知道「有没有新版本 / 有多大 / 更新了什么」。
  *  ③ 应用内下载：以前只能「用浏览器打开」，跳出去还得手动找包；
@@ -111,7 +111,7 @@ fun UpdateScreen(a: MainActivity) {
     }
 
     PageShell {
-        // ★ 2026-11-28 用户要求：**进页面就自动检测**，
+        // ★ 2026-11-28 需求：**进页面就自动检测**，
         //   检测到新版本直接浮出窗口（更新日志 + 下载按钮），不用先点一下"检查更新"。
         //   只跑一次（LaunchedEffect(Unit)），返回再进来不会反复打接口。
         LaunchedEffect(Unit) { check() }
@@ -184,7 +184,7 @@ fun UpdateScreen(a: MainActivity) {
                         else "这个发行版没有 APK 附件",
                         style = TextStyle(fontSize = 11.5.sp, color = c.secondary)
                     )
-                    // ★ 2026-11-28 用户要求：**应用内能看更新日志**。
+                    // ★ 2026-11-28 需求：**应用内能看更新日志**。
                     //   以前只有检查完那一下的弹窗里能看到，关掉就没了；
                     //   现在页面里常驻一张「更新日志」卡 —— 想回头看随时能翻，
                     //   不用再点一次检查、也不用跳浏览器去 GitHub。
@@ -245,7 +245,7 @@ fun UpdateScreen(a: MainActivity) {
                 if (rel != null && rel.notes.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        // ★ 2026-11-28 用户要求「能在应用内看到更新日志」：
+                        // ★ 2026-11-28 需求「能在应用内看到更新日志」：
                         //   弹窗里不再截断到 400 字 —— 发行说明本来就该完整看到，
                         //   截断反而会让人以为"后面还有但没写"。
                         text = rel.notes.trim(),
@@ -259,7 +259,7 @@ fun UpdateScreen(a: MainActivity) {
                 Spacer(Modifier.height(16.dp))
                 if (newer && rel != null && rel.apkUrl.isNotBlank()) {
                     // ★ 2026-11-29：下载进度**留在弹窗里**显示。
-                    //   以前一点就关弹窗、进度只在页面上，用户会以为"点了没反应"。
+                    //   以前一点就关弹窗、进度只在页面上，使用者会以为"点了没反应"。
                     if (downloading) {
                         Spacer(Modifier.height(4.dp))
                         androidx.compose.foundation.Canvas(

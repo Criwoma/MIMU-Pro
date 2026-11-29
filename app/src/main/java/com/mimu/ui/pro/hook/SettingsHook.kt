@@ -10,7 +10,7 @@ import com.mimu.ui.pro.hook.xp.Hook
  * ★ 原来这里的「往设置列表注入入口」已经整体废弃：
  *   它 hook 的是 `newsettings.A` 的构造函数，而那套适配器服务的是
  *   **AOSP 风格设置页**（com.android.settings.Settings），
- *   不是用户日常看到的**定制首页 Settings2** —— 注了等于没注。
+ *   不是使用者日常看到的**定制首页 Settings2** —— 注了等于没注。
  *   定制首页的注入在 [SettingsHomeHook]（RecyclerView.setAdapter + 鸭子类型，
  *   System Plus 移植版，实测有效）。
  *

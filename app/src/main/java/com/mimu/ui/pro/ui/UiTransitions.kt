@@ -37,7 +37,7 @@ object UiTransitions {
     /**
      * 子页转场：forward=true 右进左出；false 左进右出（严格镜像）。
      *
-     * 非对称进出：进入 280ms（用户在读新页面），退出 200ms（系统响应要快）。
+     * 非对称进出：进入 280ms（使用者在读新页面），退出 200ms（系统响应要快）。
      * 父页退出时顺带 scale 0.98 + 淡出 —— 形成纵深，而不是两页对滑的平铺感。
      */
     fun page(forward: Boolean, reduced: Boolean): ContentTransform {

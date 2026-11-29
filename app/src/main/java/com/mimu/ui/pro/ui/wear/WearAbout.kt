@@ -44,7 +44,7 @@ import com.mimu.ui.pro.ui.watch.LocalWatchDark
  * ══════════════════════════════════════════════════════════════════════
  *  为什么不再共用 MIMUX 的版式
  * ══════════════════════════════════════════════════════════════════════
- *  以前三套界面的关于页是同一份 MIMUX 版式、只换配色。用户 2026-11-28 要求
+ *  以前三套界面的关于页是同一份 MIMUX 版式、只换配色。使用者 2026-11-28 要求
  *  「关于页面按不同的风格做不同的」—— 在手表版里打开一张 HyperOS 脸的卡片墙，
  *  确实一眼就出戏：圆角 18dp、行高 44dp、分组标题的排版全不是这套语言。
  *
@@ -52,7 +52,7 @@ import com.mimu.ui.pro.ui.watch.LocalWatchDark
  *    · 卡片 22dp 圆角、行内边距 14×9dp（和首页的 WNav 一致）；
  *    · 字号取 Wear typography（title3 / body1 / caption3），不手写 sp；
  *    · 版本号做成**居中的徽章条**，长按 0.6 秒进开发者选项
- *      （入口位置和三套界面完全一致，用户不用记"哪套界面从哪里进"）。
+ *      （入口位置和三套界面完全一致，使用者不用记"哪套界面从哪里进"）。
  *
  *  ★ 内容仍然来自 ui/AboutCommon.kt（AboutData）：三套界面说的是同一件事，
  *    只是画法不同。改版本、改作用域、改致谢统计，只改那一处。
@@ -209,7 +209,7 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
                 Text(
                     text = AboutData.DEVICE,
                     style = MaterialTheme.typography.caption3,
-                    // ★ 2026-11-28 用户反馈字体偏小：设备副标题 12sp
+                    // ★ 2026-11-28 反馈字体偏小：设备副标题 12sp
                     fontSize = 12.sp,
                     color = AboutSub
                 )
@@ -233,7 +233,7 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
                 color = AboutAccent
             )
             Spacer(Modifier.width(8.dp))
-            // ★ 2026-11-28 用户要求：**去掉这句提示**。
+            // ★ 2026-11-28 需求：**去掉这句提示**。
             //   长按仍然是进开发者选项的入口（功能没动），只是不再在界面上写出来。
             Text(
                 text = "code ${AboutData.versionCode}",

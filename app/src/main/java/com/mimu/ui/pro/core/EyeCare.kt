@@ -56,7 +56,7 @@ object EyeCare {
 
         val i = Intent(c, EyeCareService::class.java)
         if (on) {
-            // 有 root 时直接授予悬浮窗权限，省掉用户去设置里翻的步骤
+            // 有 root 时直接授予悬浮窗权限，省掉使用者去设置里翻的步骤
             if (!Settings.canDrawOverlays(c)) {
                 Root.exec(
                     "appops set ${c.packageName} SYSTEM_ALERT_WINDOW allow",

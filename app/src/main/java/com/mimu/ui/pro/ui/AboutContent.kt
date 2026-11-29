@@ -44,7 +44,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * AboutContent —— 「关于」页（2026-11-22 UI 大重写）。
  *
  * ══════════════════════════════════════════════════════════════════════
- *  用户 2026-11-22 要求：关于页"一直做不好"，先去网上找优秀案例重写。
+ *  使用者 2026-11-22 要求：关于页"一直做不好"，先去网上找优秀案例重写。
  * ══════════════════════════════════════════════════════════════════════
  *  参考的主流开源应用「关于页」结构（GitHub App / MIUI 设置 / Material 3 sample）：
  *
@@ -56,11 +56,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *  与旧版的差异（为什么）：
  *    · 删手搓 FoldSection（自绘箭头 + AnimatedVisibility）→ 官方没有折叠组件，
  *      重写纪律是"官方组件全用"，所以直接平铺。信息本来就不过量，折叠是过度设计。
- *    · 删 StatTile 三格统计（"19 项功能 3 套界面"是自我陶醉，用户找的是版本号和致谢）
+ *    · 删 StatTile 三格统计（"19 项功能 3 套界面"是自我陶醉，使用者找的是版本号和致谢）
  *    · 删渐变描边英雄卡的外框 → 官方 Card + 顶部渐变只保留一点光感
  *    · 诊断工具保持内嵌（DiagContent），避免引入新的导航方式
  *
- *  **保留的交互**：长按版本条 0.6 秒 → 开发者选项（用户定的隐藏入口，绝不能丢）。
+ *  **保留的交互**：长按版本条 0.6 秒 → 开发者选项（使用者定的隐藏入口，绝不能丢）。
  *
  *  数据源不变：致谢读 core/Credits.kt（唯一数据源，已备份 CREDITS_BACKUP.txt）。
  *  本文件只做 UI，不动任何业务逻辑 —— 重写纪律。
@@ -163,7 +163,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     Card(Modifier.fillMaxWidth()) {
         // ★ 2026-11-28：行内容统一来自 AboutData.buildRows() ——
         //   以前这里写着「UI：系统原生组件」「Hook：libxposed 101 + 兼容层」，
-        //   后半句是框架名（铁律 5 明令不许出现在界面），对用户也毫无意义。
+        //   后半句是框架名（铁律 5 明令不许出现在界面），对使用者也毫无意义。
         //   现在三套关于页说的是同一组事实。
         AboutData.buildRows().forEachIndexed { i, (k, v) ->
             if (i > 0) HxDivider()
@@ -209,7 +209,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     Text(
         // ★ 2026-11-28：统计口径与另外两套一致（AboutData.creditsSummary），
         //   并删掉"Hook 框架 / 编译工具链"那句 —— 那是实现细节，
-        //   摆在关于页等于把技术栈摊给用户看（铁律 5）。
+        //   摆在关于页等于把技术栈摊给使用者看（铁律 5）。
         text = AboutData.creditsSummary(),
         style = TextStyle(
             fontSize = 10.5.sp,
@@ -271,7 +271,7 @@ private fun KvRow(label: String, value: String) {
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // ★ 2026-11-28 用户反馈字体偏小：键值行整体提一档
+        // ★ 2026-11-28 反馈字体偏小：键值行整体提一档
         Text(text = label, style = TextStyle(fontSize = 14.sp, color = c.onSurface))
         Spacer(Modifier.width(12.dp))
         Text(
@@ -302,7 +302,7 @@ private fun CreditRow(index: Int, title: String, detail: String, license: String
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            // ★ 2026-11-14 用户要求：协议名放名字下面一行，长名字不被胶囊挤省略
+            // ★ 2026-11-14 需求：协议名放名字下面一行，长名字不被胶囊挤省略
             Text(
                 text = title,
                 style = TextStyle(

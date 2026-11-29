@@ -112,10 +112,10 @@ import androidx.compose.ui.graphics.Brush
  *
  * 子页面用 route 字符串做一级路由，进入后顶栏出现返回箭头、底栏隐藏。
  *
- * ★ 2026-11-14 改版（按用户要求）：底栏从「主页 / 性能 / 设置」三个杂项，
+ * ★ 2026-11-14 改版（按需求）：底栏从「主页 / 性能 / 设置」三个杂项，
  *   改成**按分类分页**——底栏就是 Catalog 的 5 个分类，一分类一页，
  *   分类页里才是功能列表，点功能进功能子页。
- *   · 不再有「主页」把 5 个分类全平铺：那是用户明确否掉的形态；
+ *   · 不再有「主页」把 5 个分类全平铺：那是使用者明确否掉的形态；
  *   · 性能、软件设置不再是 tab：性能在「系统增强」分类里，设置走顶栏齿轮。
  */
 private val DOCK_HEIGHT = 52.dp
@@ -215,7 +215,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     // ★ 2026-11-20：加了返回栈。
     //   以前只有一个 `route` 变量，返回一律 `route = ""` —— 深两层就丢路：
     //     设置 tab → 关于与诊断 → 开发者选项 → 返回 ⇒ 直接弹回设置 tab，
-    //     关于页被吃掉了，用户得重新点一遍。
+    //     关于页被吃掉了，使用者得重新点一遍。
     //   现在 `route` 是当前页，栈里存「来路」，返回就是原路退一级。
     //   栈深只有 3~4（分类 / 功能 / 关于 / 开发者选项 / 市场），用 list 足够。
     val backStack = remember { mutableStateListOf<String>() }
@@ -266,9 +266,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     )
     Column(Modifier.fillMaxSize()) {
         // ★ 标题栏：分类页显示分类名，子页显示功能名 + 返回箭头。
-        // ★ 2026-11-20 用户要求：设置**回归底栏 tab**，
+        // ★ 2026-11-20 需求：设置**回归底栏 tab**，
         //   所以右上角那个齿轮删掉了 —— 同一个目的地挂两个入口，
-        //   用户会分不清「设置」和「分类页里的设置」有什么不一样。
+        //   使用者会分不清「设置」和「分类页里的设置」有什么不一样。
         // ★ 手电筒页不画标题栏：整屏纯白才是灯，顶上留一条深色标题栏就废了。
         val showHeader = if (inSub) route != R_TORCH else true
         if (showHeader) {
@@ -344,7 +344,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                             // 长按版本条 → 开发者选项。
                             // ★ 2026-11-28：入口交给 Activity（a.openDev），
                             //   因为它要浮在三套界面之上 —— 自己 navTo 只会在 MIMUX 里生效，
-                            //   手表版 / AI 版就永远进不去（这就是用户说的"应该也得能进去"）。
+                            //   手表版 / AI 版就永远进不去（这就是使用者说的"应该也得能进去"）。
                             a.openDev()
                         }
                         R_WEATHER -> WeatherScreen(a)
@@ -423,9 +423,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
         //
         //   底栏是半透明玻璃（贴底 0.94 / 悬浮 0.80），内容滚到它下面时会**透过胶囊显形**：
         //   真机截图里能清楚看到「运行环境」那张卡的灰字压在「系统 / 应用」上，
-        //   读起来像两行文字叠在一起（用户对这类"糊"是最敏感的）。
+        //   读起来像两行文字叠在一起（使用者对这类"糊"是最敏感的）。
         //
-        //   这里不改玻璃的透明度 —— 那是「液态玻璃」的观感来源，也是用户要的 ——
+        //   这里不改玻璃的透明度 —— 那是「液态玻璃」的观感来源，也是使用者要的 ——
         //   而是在它下面铺一条 background → transparent 的渐变，
         //   让内容滚到这一带先淡出，既保住观感，又不会出现两行字重叠。
         Box(
@@ -467,7 +467,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
 /**
  * 底栏：**miuix 官方胶囊选项卡**（`TabRow`）。
  *
- * ★ 2026-11-15 重写（用户要求：「选项卡使用官方的胶囊选项卡」）：
+ * ★ 2026-11-15 重写（需求：「选项卡使用官方的胶囊选项卡」）：
  *   之前是自己拿 `NavigationBar` / `FloatingNavigationBar` 拼的「图标 + 文字」底栏 ——
  *   那是手机端导航栏的形态，在 184dp 宽的表盘上又挤又碎，和 HyperOS 的
  *   「分段控件」观感也对不上。现在直接用库里的 `TabRow`：
@@ -492,7 +492,7 @@ private fun BottomBar(
 
     // 胶囊选项卡本体（两种形态共用同一份，只有外面那层壳不同）
     val row: @Composable () -> Unit = {
-        // ★ 2026-11-28 用户要求：「选项卡要分开，不要连在一起」。
+        // ★ 2026-11-28 需求：「选项卡要分开，不要连在一起」。
         //   原来用库的 TabRow —— 五个分类挤在一整条胶囊里，选中态只是其中一个
         //   色块，视觉上像「一个大开关」。手表屏幕小，分开的独立胶囊反而更好点。
         //   现在改成 Row + 每个标签一枚独立胶囊，间距 5dp。
@@ -532,7 +532,7 @@ private fun BottomBar(
     }
 
     if (!floating) {
-        // ★ 2026-11-28 用户反馈：贴底形态是通栏白底，看着贴边、也没有圆角，
+        // ★ 2026-11-28 反馈：贴底形态是通栏白底，看着贴边、也没有圆角，
         //   和悬浮形态割裂。改成同样内缩 + 圆角，只是圆角小一点、底色不透明，
         //   保留"贴底"的稳重感，但左右不再顶到屏幕边。
         Box(
@@ -589,10 +589,10 @@ fun GlassSurface(
     content: @Composable () -> Unit
 ) {
     val actual = shape ?: RoundedCornerShape(LocalWatch.current.cardRadius)
-    // ★ 2026-11-28 用户要求「全量毛玻璃 + 透明度可调」：
+    // ★ 2026-11-28 需求「全量毛玻璃 + 透明度可调」：
     //   透明度统一从这里取（设置 → 外观 → 毛玻璃浓度）。默认 82%，
     //   比原来写死的 0.74~0.94 中间值更"玻璃"，但不会透到看不清字。
-    //   各调用点传的 alpha 仍然作为「这一处的基准」，用户设置只做整体缩放。
+    //   各调用点传的 alpha 仍然作为「这一处的基准」，使用者设置只做整体缩放。
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val userPct = remember {
         ctx.getSharedPreferences("mimu_settings", 0).getInt("glass_alpha", 82)
@@ -610,7 +610,7 @@ fun GlassSurface(
  * 独立的「长椭圆」选项卡片。
  *
  * MIMUX 的列表不是「一张大卡 + 分隔线」，而是**每项一枚圆角胶囊**、
- * 项与项之间留 8dp 空隙。这就是用户要的「长椭圆选项」。
+ * 项与项之间留 8dp 空隙。这就是使用者要的「长椭圆选项」。
  */
 @Composable
 private fun ItemCard(content: @Composable () -> Unit) {
@@ -689,7 +689,7 @@ private fun readStatusSnap(a: MainActivity): String {
     //   thermal 节点对普通应用是 SELinux 拒绝的（avc denied），每 2 秒刷一条审计日志，
     //   温度还永远是空 —— 既不准又白白拖 logd。只保留能真正读到的实时量。
     //
-    // ★ 2026-11-28 补电池：用户反馈「电池信息读不到」。
+    // ★ 2026-11-28 补电池：反馈「电池信息读不到」。
     //   电量 / 充电状态 / 电压走 BatteryManager + ACTION_BATTERY_CHANGED（sticky），
     //   普通应用就能读，不需要 root，也不会有 SELinux 拒绝。
     val perf = PerfEngine.MODE_NAME[PerfEngine.readMode(a)] + " · " +
@@ -777,10 +777,10 @@ private fun readEnvSnapshot(): String {
 @Composable
 private fun StatusCard(a: MainActivity) {
     Card(Modifier.fillMaxWidth()) {
-        // ★ 2026-11-28 用户反馈：卡片太挤，内边距 16/14 撑到 20/18
+        // ★ 2026-11-28 反馈：卡片太挤，内边距 16/14 撑到 20/18
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // ★ 2026-11-28 用户原话：「实时状态卡里面的 MIMU Pro 太小了，比其他的还小」。
+                // ★ 2026-11-28 原话：「实时状态卡里面的 MIMU Pro 太小了，比其他的还小」。
                 //   16sp → 19sp + SemiBold：它是这张卡的**标题**，本来就该比下面的读数重一档。
                 BasicText(
                     text = "MIMU Pro",
@@ -795,7 +795,7 @@ private fun StatusCard(a: MainActivity) {
                 //   这个 ROM 的悬浮球（com.hsc.floatmultitask，窗口 "g"）
                 //   固定浮在屏幕右上角 [308,0]-[368,60]，放那儿会被整个盖住。
                 // ★ 版本号改成读 BuildConfig：原来写死 "2.0.0"，和真实版本差了三个大版本，
-                //   属于「界面上的描述和实现不符」，用户会当成 bug。
+                //   属于「界面上的描述和实现不符」，使用者会当成 bug。
                 // 版本号：浅主色底的小胶囊，和标题拉开层次（以前是一串裸小字）
                 Box(
                     Modifier
@@ -868,7 +868,7 @@ private fun StatusCard(a: MainActivity) {
                     )
                 }
             } else {
-                // ★ 2026-11-28 用户要求去掉「更新 HH:mm:ss」——它只是证明数据在跳，
+                // ★ 2026-11-28 需求去掉「更新 HH:mm:ss」——它只是证明数据在跳，
                 //   但占了一行位置，手表屏上更值钱的是信息本身。
             }
         }
@@ -882,7 +882,7 @@ private fun StatusCard(a: MainActivity) {
 /**
  * 分类页 —— 一个分类就是一页。
  *
- * ★ 这是 2026-11-14 改版的核心：用户明确要求「按分类分成几个页面，不是几个选项」，
+ * ★ 这是 2026-11-14 改版的核心：使用者明确要求「按分类分成几个页面，不是几个选项」，
  *   所以这里不再有「把 5 个分类全平铺在主页」的写法。底栏切分类 → 这一页只放
  *   本分类的功能；点功能进功能子页。
  *
@@ -921,7 +921,7 @@ private fun CategoryScreen(
             )
         )
 
-        // ★ 2026-11-28 用户要求（参考 Apple Watch）：
+        // ★ 2026-11-28 需求（参考 Apple Watch）：
         //   「卡片从大到小，慢慢变小」—— 每项独立成卡，按它离屏幕中心的位置缩放，
         //   越靠近中心越完整，滚到边缘时缩小并变淡。用 graphicsLayer 做，
         //   只影响绘制不影响布局，滚动时不会引起重排。
@@ -938,7 +938,7 @@ private fun CategoryScreen(
                 //   透明度最低 0.88 —— 有呼吸感但不影响阅读。
                 (1f - d / (screenCenterPx * 6f)).coerceIn(0.96f, 1f)
             }
-            // ★ 2026-11-28 用户要求：「慢慢缩小，而不是一下子缩小」。
+            // ★ 2026-11-28 需求：「慢慢缩小，而不是一下子缩小」。
             //   tween 是匀速逼近，看着生硬；spring 有阻尼，收尾会缓下来，像真的浮起来。
             val scale by animateFloatAsState(
                 targetValue = target,
@@ -951,7 +951,7 @@ private fun CategoryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 7.dp)
-                    // ★ 2026-11-29 按用户要求：**取消按距离缩放**。
+                    // ★ 2026-11-29 按需求：**取消按距离缩放**。
                     //   之前模仿苹果手表，卡片滑到边缘会缩到 96%、淡化到 88%，
                     //   在小圆屏上显得"卡片都偏小"，而且看着像没对齐。
                     //   现在一律原始尺寸、完全不透明 —— 列表更整齐，也更好点。
@@ -1084,11 +1084,11 @@ private fun SettingsScreen(
     // ★ 2026-11-29 更正：搜索框**只属于系统设置**（通过模块注入），
     //   MIMU Pro 自己的设置页不再放一个重复的搜索框。
     //   上一版误把它做进了 App 内，等于做了两个入口、却只有一个能用 ——
-    //   用户要的是"系统设置里能搜到设置项"，不是"App 里能搜自己的设置"。
+    //   使用者要的是"系统设置里能搜到设置项"，不是"App 里能搜自己的设置"。
 
     HxPage {
-        // ★ 2026-11-20 用户要求：「关于」和「诊断」合并成一页，并且**住在设置里**。
-        //   放在最上面而不是最下面 —— 用户找版本号/致谢时第一眼就能看到，
+        // ★ 2026-11-20 需求：「关于」和「诊断」合并成一页，并且**住在设置里**。
+        //   放在最上面而不是最下面 —— 使用者找版本号/致谢时第一眼就能看到，
         //   藏在设置页最底部要滚半天，等于没有。
         //
         // ★ 2026-11-20 二次修正：这里改成**按目录遍历**，不再手写单个条目。
@@ -1112,7 +1112,7 @@ private fun SettingsScreen(
         }
 
         // ★ 运行环境：把 root / LSPosed 的真实状态摊开。
-        //   之前这些功能失败是静默的，用户点了没反应会以为是 bug。
+        //   之前这些功能失败是静默的，使用者点了没反应会以为是 bug。
         //
         // ★ 现在是**实时**的（每 3 秒重测一次）：授权状态可能在 App 运行期间变化
         //   （Magisk/KSU 弹窗授权、LSPosed 里刚勾上模块），只测一次就会一直显示旧结论。
@@ -1144,8 +1144,8 @@ private fun SettingsScreen(
         //   这个入口就没了 —— 从 MIMUX 里再也切不到手表版 / AI 版。现在放回设置页，
         //   并且做成「一行三选一」，比原来的两个开关更直白。
         ItemCard {
-            // ★ 2026-11-20 曾经把 AI 自绘版从日常入口撤下（当时用户觉得它和 MIMUX 太像）。
-            // ★ 2026-11-28 又放回来了（用户要求"三套风格都得能进去"）：
+            // ★ 2026-11-20 曾经把 AI 自绘版从日常入口撤下（当时使用者觉得它和 MIMUX 太像）。
+            // ★ 2026-11-28 又放回来了（需求"三套风格都得能进去"）：
             //   现在三套界面**处处都齐** —— 这里三选一、开发者选项里也有三选一，
             //   手表版与 AI 版的外观页同样补齐三项（以前那两页各缺一项，
             //   于是"切到某套界面后就回不去"）。
@@ -1240,7 +1240,7 @@ private fun SettingsScreen(
             )
         }
 
-        // ★ 2026-11-28 用户要求：毛玻璃透明度可手动调节。
+        // ★ 2026-11-28 需求：毛玻璃透明度可手动调节。
         //   0–100 映射到 GlassSurface 的实际 alpha（35%–99%），默认 82。
         var glass by remember { mutableStateOf(a.prefs().getInt("glass_alpha", 82)) }
         HxSwitch(
@@ -1278,7 +1278,7 @@ private fun SettingsScreen(
             }
         }
 
-        // ★ 2026-11-27 用户要求：AI 风格保留并增加浅色。
+        // ★ 2026-11-27 需求：AI 风格保留并增加浅色。
         //   只有当前是 AI 风格时才显示这个开关（别的风格没有这个概念）。
         if (a.uiStyleState.value == UiStyle.AI) {
             var aiLight by remember { mutableStateOf(AiTheme.light) }
@@ -1296,9 +1296,9 @@ private fun SettingsScreen(
 
         // ★ 2026-11-28 删掉两张注水卡片：
         //   ① 原文写着「AI 自绘版已收进开发者选项（不再占普通入口）」——
-        //      而它就在上面那张卡里明晃晃地列着，**文案和界面自相矛盾**（用户最烦这种）；
+        //      而它就在上面那张卡里明晃晃地列着，**文案和界面自相矛盾**（使用者最烦这种）；
         //   ② 另一张列「当前配色 #3482FF / 尺寸 ScalingLazyColumn · Chip」——
-        //      那是写给写代码的人看的自我汇报，对用户没有任何用处，还夹着框架名。
+        //      那是写给写代码的人看的自我汇报，对使用者没有任何用处，还夹着框架名。
         //   现在只留一句真正有用的。
         Card(Modifier.fillMaxWidth()) {
             BasicText(
@@ -1332,7 +1332,7 @@ private fun SettingsScreen(
         }
 
         // ── 手表版明暗（Wear MD3）──
-        // ★ 2026-11-20 用户要求：Wear MD3 支持深色/浅色互换。
+        // ★ 2026-11-20 需求：Wear MD3 支持深色/浅色互换。
         //   这三个选项只对「手表适配版」那套界面生效 —— 标题里写明，
         //   免得有人切完发现 MIMUX 没变、以为坏了。
         SectionTitleMx("手表版主题")
@@ -1374,7 +1374,7 @@ private fun SettingsScreen(
         }
 
         // ── 保活 ──
-        // ★ 2026-11-21 用户要求：加一个「保活通知」，保证侧边栏随时可用。
+        // ★ 2026-11-21 需求：加一个「保活通知」，保证侧边栏随时可用。
         //   这里把三件事摊开说清楚：
         //     ① 开关本身 = 前台 Service 的启停（关掉侧边栏就用不了）；
         //     ② 通知权限单独检测 —— 被系统屏蔽时保活通知发不出去，进程更容易被回收；
@@ -1465,7 +1465,7 @@ private fun SettingsScreen(
 //   为什么搬：它们以前只作为 MIMUX 这棵树里的两个路由存在 ——
 //     · 手表适配版 / AI 自绘版的关于页长按版本条是空回调，等于**进不去**；
 //     · 面板里也没有「界面风格」入口，切到别的界面之后想回来全靠记路线。
-//   用户原话：「开发者选项 WmD 三风格应该也得能进去」。
+//   原话：「开发者选项 WmD 三风格应该也得能进去」。
 //
 //   现在在 `ui/DevPanel.kt`：三套界面共用同一个密码门与同一份面板，
 //   由 MainActivity 的 DevHost 浮在三棵树之上（不属于任何风格）。

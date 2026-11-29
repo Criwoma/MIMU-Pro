@@ -60,7 +60,7 @@ class HookEntry : IYukiHookXposedInit {
             safe("LaunchAnim") { LaunchAnimHook.installAll() }
             safe("Settings") { SettingsHook.installAll() }
             safe("SettingsHome") { SettingsHomeHook.installAll() }
-            // ★ 2026-11-28 新增：系统设置里的悬浮搜索（用户要求，独立 try/catch 避免拖垮其他 hook）
+            // ★ 2026-11-28 新增：系统设置里的悬浮搜索（需求，独立 try/catch 避免拖垮其他 hook）
             safe("SettingsSearch") { SettingsSearchHook.installAll() }
             safe("PhoneFix") { PhoneFixHook.installAll() }
             safe("Island") { IslandHook.installAll() }
@@ -132,7 +132,7 @@ class HookEntry : IYukiHookXposedInit {
  *
  * ★ 2026-11-20 大改，原因是上一版把这件事做成了"全局污染"：
  *   · 它对**所有被注入的包**生效（设置 / 电话 / 桌面白名单外的任何 App），
- *     等于用户打开系统设置也要先看 1 秒 MIMU 的加载图 —— 这不是美化，是添堵；
+ *     等于使用者打开系统设置也要先看 1 秒 MIMU 的加载图 —— 这不是美化，是添堵；
  *   · 它在 decorView 上又盖了一层同样的绘制，和 Compose 里的加载层**重复画**，
  *     8541E 上白白多一份 30fps 的重绘；
  *   · 盖层还带一个 5 秒兜底定时器，Activity 频繁开关时是一串多余的 postDelayed。
@@ -182,6 +182,6 @@ object LaunchAnimHook {
         def
     }
 
-    /** 默认关闭，用户主动打开才生效。 */
+    /** 默认关闭，使用者主动打开才生效。 */
     private fun enabled(): Boolean = prop(P_ON, "0") == "1"
 }

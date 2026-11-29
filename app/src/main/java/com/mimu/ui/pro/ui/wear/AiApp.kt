@@ -93,9 +93,9 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun AiAppRoot(a: MainActivity, initialRoute: String) {
-    // ★ 2026-11-14 改版（按用户要求）：分类不再做成首页上的「几个选项」，
+    // ★ 2026-11-14 改版（按需求）：分类不再做成首页上的「几个选项」，
     //   改成底栏 —— 一分类一页，分类页里才是功能列表。
-    //   原先首页是 3 列分类网格（还算能看，但本质仍是「把选项摆一屏」），用户否掉了。
+    //   原先首页是 3 列分类网格（还算能看，但本质仍是「把选项摆一屏」），使用者否掉了。
     val groups = Catalog.groups
     var tab by remember { mutableStateOf(0) }
     var route by remember { mutableStateOf(initialRoute) }
@@ -987,7 +987,7 @@ private fun AChargeBoost(a: MainActivity, back: () -> Unit) {
 //  AI 风格浅色主题支持（2026-11-27 新增）
 // ═════════════════════════════════════════════════════════════════════
 //
-//  用户要求：AI 风格保留，并增加浅色。
+//  需求：AI 风格保留，并增加浅色。
 //  原来 AI 风格写死了深色渐变 + watchColors(true)；
 //  现在统一走下面两个函数，由 persist.mimupro.ai_light 决定。
 //  开关入口在「设置 → 外观」。

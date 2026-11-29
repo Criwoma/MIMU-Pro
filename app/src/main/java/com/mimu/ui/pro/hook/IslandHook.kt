@@ -143,7 +143,7 @@ object IslandHook {
 
     private val icons = HashMap<String, Drawable?>()
     private val firstSeen = HashMap<String, Long>()       // key -> 首次出现(uptimeMillis)
-    private val hidden = HashSet<String>()                // 用户长按隐藏的通知
+    private val hidden = HashSet<String>()                // 长按隐藏掉的通知
     private val controllers = HashMap<String, MediaController>()
     /**
      * 通知缓存：key → StatusBarNotification。
@@ -295,7 +295,7 @@ object IslandHook {
      * 所以类名不可依赖。但它**做出来的东西**是稳定的：
      *
      *   · 一个贴在屏幕顶部的 Dialog
-     *   · 不抢焦点（FLAG_NOT_FOCUSABLE）—— 否则会打断用户当前操作
+     *   · 不抢焦点（FLAG_NOT_FOCUSABLE）—— 否则会打断使用者当前操作
      *   · 宽度是小胶囊，不会占满屏宽
      *
      * 这三条同时成立，基本只有灵动岛/横幅类窗口。
@@ -348,7 +348,7 @@ object IslandHook {
             null
         }
 
-        // ★ 2026-11-21 用户要求「灵动岛要什么型号都能用」，所以这里不再硬依赖类名。
+        // ★ 2026-11-21 需求「灵动岛要什么型号都能用」，所以这里不再硬依赖类名。
         //
         //   原来 `Hook.findClass(CLS_ISLAND)` 是**必须成功**的：
         //   statusbar.phone.m 是某家固件的混淆名，换一块表/升一次固件就变成别的字母，
@@ -666,6 +666,13 @@ object IslandHook {
             }
         }, 4000L)
 
+        // ★ 2026-11-29：侧边栏也搬进 SystemUI（不再需要悬浮窗权限与常驻通知）
+        try {
+            SidebarHook.install(a)
+        } catch (t: Throwable) {
+            log("sidebar hook install failed: ${t.message}")
+        }
+
         try {
             installShadeWatcher()
         } catch (t: Throwable) {
@@ -763,8 +770,8 @@ object IslandHook {
             lastActiveAt = SystemClock.uptimeMillis()
         }
 
-        // ★ 2026-11-29 新增（用户要求）：**下拉通知栏时岛自动隐藏**。
-        //   岛的意义是"不打扰地看一眼"，用户主动拉开通知栏时，
+        // ★ 2026-11-29 新增（需求）：**下拉通知栏时岛自动隐藏**。
+        //   岛的意义是"不打扰地看一眼"，使用者主动拉开通知栏时，
         //   真正的通知列表已经铺满屏幕，岛再压在上面就是重复信息。
         //   shadeOpen 由 IStatusBar$Stub.onTransact 的事务码维护（见 installShadeWatcher）。
         if (shadeOpen || IslandWindow.shadeExpanded(a)) {
@@ -870,7 +877,7 @@ object IslandHook {
         //   能拿到全量进程；取 importance == FOREGROUND 的第一个进程，
         //   去掉 ":remote" 之类的子进程后缀就是包名。
         //   为什么要这个功能：正在用网易云时，岛上再弹一张"正在播放"是纯噪声，
-        //   用户已经在那个界面里了；退出应用后才需要岛来接管。
+        //   使用者已经在那个界面里了；退出应用后才需要岛来接管。
         val fgPkg = if (s.hideFg) foregroundPackage(a) else null
 
         val pm = a.packageManager
@@ -902,7 +909,7 @@ object IslandHook {
                 val pkg = sbn.packageName ?: continue
                 // ★ 2026-11-29 修复：**自己的通知不进岛**。
                 //   侧边栏是前台服务，必须常驻一条通知；它以前会被当成普通通知
-                //   浮到灵动通知里（用户看到"侧边栏常驻中"那条），既打扰又莫名其妙。
+                //   浮到灵动通知里（使用者看到"侧边栏常驻中"那条），既打扰又莫名其妙。
                 //   岛是给"别的应用"的通知用的，自己的状态不该占这个位置。
                 if (pkg == a.packageName) continue
                 // 前台应用过滤：正在用的应用不占岛
@@ -997,7 +1004,7 @@ object IslandHook {
             controllerTokens.remove(k)
         }
 
-        // 媒体常驻卡优先置顶，其余按时间倒序；用户手动置顶的排最前
+        // 媒体常驻卡优先置顶，其余按时间倒序；使用者手动置顶的排最前
         out.sortWith(compareByDescending<Noti> { it.media }.thenByDescending { it.time })
         val tk = topKey
         if (tk != null) {
@@ -1103,7 +1110,7 @@ object IslandHook {
             val playing = ps?.state == PlaybackState.STATE_PLAYING
             val raw = ps?.position ?: 0L
 
-            // ★ 2026-11-21 进度条修复（用户报的两个现象：一直 0 / 继续播放后卡在暂停位置）。
+            // ★ 2026-11-21 进度条修复（使用者报的两个现象：一直 0 / 继续播放后卡在暂停位置）。
             //
             //   旧写法用 `ps.lastPositionUpdateTime` 去推算：
             //     pos = raw + (now - lastPositionUpdateTime) * speed
@@ -1230,15 +1237,15 @@ object IslandHook {
         bgMode = s.bgMode
 
         val peekPx = (s.peekDp * dm.density).toInt()
-        // ★ 2026-11-21：收起态要「窄」（用户要短灵动通知），展开态要「宽」（要放内容）。
+        // ★ 2026-11-21：收起态要「窄」（使用者要短灵动通知），展开态要「宽」（要放内容）。
         //   以前两者共用一个 marginDp，结果要么岛太宽、要么展开时内容挤成一团。
         //   现在展开态固定 8dp 贴边，收起态用配置值（默认 52dp → 胶囊约 264px）。
         val marginDp = if (expanded) 8 else s.marginDp
         val marginPx = (marginDp * dm.density).toInt()
         val padPx = (3 * dm.density).toInt()
         val screenW = dm.widthPixels
-        // ★ 2026-11-28 用户要求「灵动通知可以调长度、宽度」：
-        //   widthDp > 0 时用用户设的固定宽度（居中），否则沿用"左右留 margin"的老算法。
+        // ★ 2026-11-28 需求「灵动通知可以调长度、宽度」：
+        //   widthDp > 0 时用使用者设的固定宽度（居中），否则沿用"左右留 margin"的老算法。
         //   展开态仍然贴边（内容多，撑满更好读）。
         val winW = if (!expanded && s.widthDp > 0) {
             (s.widthDp * dm.density).toInt().coerceAtMost(screenW)
@@ -1247,7 +1254,7 @@ object IslandHook {
         } else {
             (screenW - marginPx * 2).coerceAtLeast(120)
         }
-        // ★ 堆叠圆：收起态且不止一条时，右侧留出圆的宽度 —— 用户要的是
+        // ★ 堆叠圆：收起态且不止一条时，右侧留出圆的宽度 —— 使用者要的是
         //   「一个窄胶囊 + 旁边一个圆」，没有堆叠时这个圆不出现。
         val badgePx = if (!expanded && list.size > 1) (26 * dm.density).toInt() else 0
         val baseW = (winW - padPx * 2 - badgePx).coerceAtLeast(100)
@@ -1257,7 +1264,7 @@ object IslandHook {
         // 先按「单张卡」开窗，render 完再按真实内容高度 update
         val stack = IslandWindow.ensure(a, winW, itemPx + padPx * 2, topPx) ?: return
 
-        // ★ 2026-11-28 用户要求：更透明 + 支持自定义背景（不透明 / 半透明 / 纯背景）。
+        // ★ 2026-11-28 需求：更透明 + 支持自定义背景（不透明 / 半透明 / 纯背景）。
         //   实现放在"窗口这一层"，而不是每张卡片各画一遍：
         //     · 背景图铺满整块画布，卡片改成半透明黑压在上面 —— 一张图一个观感；
         //     · 透明度（alphaPct）作用在整块画布上，滑杆一拉立刻见效，不用重建卡片。
@@ -1330,7 +1337,7 @@ object IslandHook {
         }
 
         // ── 堆叠计数圆 ──
-        // ★ 用户原话：窄灵动通知旁边画一个圆，没有堆叠时这个圆不出现。
+        // ★ 原话：窄灵动通知旁边画一个圆，没有堆叠时这个圆不出现。
         //   这里做成「蓝色实心圆 + 白色数字」，圆和胶囊等高居中，视觉上像
         //   灵动通知的「次要活动」。数字超过 9 显示 9+。
         if (badgePx > 0) {
@@ -1509,7 +1516,7 @@ object IslandHook {
         // 刚展开 → 播「弹出」；其余（内容变化）直接改尺寸
         IslandWindow.updateAnimated(winW, wanted.coerceAtMost(maxH), if (pop) 1 else 0)
 
-        // ★ 2026-11-21 用户反馈「展开的时候不够美观，还卡」。
+        // ★ 2026-11-21 反馈「展开的时候不够美观，还卡」。
         //   原来只有窗口尺寸在变，里面的内容是一下子出现的 —— 看着像"啪"地糊上去。
         //   这里补一段内容层的入场：从顶部为轴心、纵向压到 80% 再弹回来，
         //   同时淡入。用 ViewPropertyAnimator（跑在 RenderThread 上，不占主线程），
@@ -1643,7 +1650,7 @@ object IslandHook {
         if (interactive && n.actions.isNotEmpty()) {
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             n.actions.forEach { ac ->
-                // ★ 2026-11-21 用户反馈「挂断控件太小、太丑」。
+                // ★ 2026-11-21 反馈「挂断控件太小、太丑」。
                 //   旧版是 9sp 字 + 上下 2dp 内边距，实际高度不到 18dp，
                 //   在 184dp 的表盘上几乎点不中；颜色又是统一的淡蓝，
                 //   「挂断」这种危险操作和「接听」长得一样，容易误触。
@@ -1797,7 +1804,7 @@ object IslandHook {
             )
         }
 
-        // ★ 2026-11-28 用户要求：**控件只在展开态显示**。
+        // ★ 2026-11-28 需求：**控件只在展开态显示**。
         //   收起态的胶囊本来就只有 92dp 高，塞三个按钮会挤掉歌名；
         //   而且收起态的主操作是"点一下打开应用"，按钮反而容易误触。
         if (!expandedMode) {
@@ -1913,7 +1920,7 @@ object IslandHook {
                         x0 = ev.rawX
                         y0 = ev.rawY
                         baseAlpha = moving.alpha
-                        // 按下反馈：卡片整体缩到 97%。没有这层反馈时用户会觉得「点不动」
+                        // 按下反馈：卡片整体缩到 97%。没有这层反馈时使用者会觉得「点不动」
                         baseScaleX = moving.scaleX
                         baseScaleY = moving.scaleY
                         pressScale(moving, baseScaleX, baseScaleY, down = true)
@@ -2102,13 +2109,13 @@ object IslandHook {
     /**
      * 打开一条通知对应的应用。
      *
-     * ★ 2026-11-28 用户要求「点灵动岛打开对应通知的应用，就是安卓上那一套」。
+     * ★ 2026-11-28 需求「点灵动岛打开对应通知的应用，就是安卓上那一套」。
      *   顺序照 Android 自己的做法：
      *     ① 通知带的 contentIntent（PendingIntent）—— 点通知栏时走的就是它，
      *        能直接落到"那条通知指向的页面"（聊天会话 / 播放页 / 下载详情）；
      *     ② 没带的话，退回该应用的启动页（getLaunchIntentForPackage）；
      *     ③ 都失败就什么都不做（绝不抛异常到 SystemUI）。
-     *   打开后把岛收起来，不要挡住用户正在看的界面。
+     *   打开后把岛收起来，不要挡住使用者正在看的界面。
      */
     private fun openNotification(n: Noti) {
         val a = app
@@ -2160,7 +2167,7 @@ object IslandHook {
      * ══════════════════════════════════════════════════════════════════
      *  ① 上一版是"两个 View 按 weight 分配宽度"，只能做一条 3dp 的细线 ——
      *     在 92dp 高的媒体卡里几乎看不见。
-     *  ② 用户要"几颗小球跟着推动"：这需要沿推进端画几个带相位差的圆，
+     *  ② 使用者要"几颗小球跟着推动"：这需要沿推进端画几个带相位差的圆，
      *     用 View 拼是拼不出来的，必须上 Canvas。
      *
      *  ★ 这一套是**通用进度条**，不只为播放：

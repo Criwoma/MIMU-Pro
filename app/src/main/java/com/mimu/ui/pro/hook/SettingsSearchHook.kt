@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * SettingsSearchHook —— 给系统设置加一个「悬浮搜索」（2026-11-28 新增）。
  *
- * ── 用户提的需求 ──
+ * ── 使用者提的需求 ──
  *   ① 搜索框悬浮在系统设置最下面，不管在哪个页面都能看到；
  *   ② 要留安全区，别把系统的选项挡住；
  *   ③ 风格参考 SystemUI 那套「假液态玻璃」；
@@ -75,7 +75,7 @@ object SettingsSearchHook {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val act = param.thisObject as? Activity ?: return
                         if (act.packageName != SETTINGS_PKG) return
-                        // ★ 2026-11-28 用户明确要求：**只在「设置」主页注入**。
+                        // ★ 2026-11-28 使用者明确要求：**只在「设置」主页注入**。
                         //   以前是"只要是设置进程的 Activity 就挂"，结果进任何子页
                         //   （WLAN / 蓝牙 / 显示…）底下都顶着一个搜索框，重复且很吵。
                         if (!isSettingsHome(act)) return
@@ -197,7 +197,7 @@ object SettingsSearchHook {
 
         // ── ② 悬浮搜索条（2026-11-29 第二次重做）──
         //
-        //  用户要求：「搜索也要毛玻璃，而且搜索不用那么宽，
+        //  需求：「搜索也要毛玻璃，而且搜索不用那么宽，
         //            差不多要在两边留下两个圆形小控件的位置」。
         //
         //  结构改成三段，全部半透明白 + 1px 描边 + 阴影（和 App 内的玻璃层同一种语言）：

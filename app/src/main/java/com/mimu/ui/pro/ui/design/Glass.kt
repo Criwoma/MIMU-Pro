@@ -35,7 +35,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *  都会退化成噪声叠加，比不做还脏（AppRoot 的 GlassSurface 注释里也写过同一件事）。
  *
  *  所以整套玻璃观感靠三样东西合成：
- *    ① 半透明底色（alpha 由用户调，默认 0.82 —— 太透会看不清字，太实就没有玻璃感）
+ *    ① 半透明底色（alpha 由使用者调，默认 0.82 —— 太透会看不清字，太实就没有玻璃感）
  *    ② 1dp 的顶部高光边（玻璃的"厚度"）
  *    ③ 底下必须有**会滚动的内容**：玻璃只有在内容从它后面经过时才成立，
  *       这也是为什么 AppRoot 的页面底色改成了渐变、顶栏和底栏都盖在内容之上。
@@ -78,7 +78,7 @@ val LocalGlassAlpha = compositionLocalOf { Glass.DEF }
 /**
  * 全局 Haze 状态（2026-11-29 引入开源库）。
  *
- * ★ 为什么现在才引：用户明确要求"毛玻璃直接用别人开源做好的库"。
+ * ★ 为什么现在才引：使用者明确要求"毛玻璃直接用别人开源做好的库"。
  *   Haze 是 Compose 生态里最完整的实现，做法是：
  *     · 内容侧 `Modifier.hazeSource(state)` 把这一层登记成"被模糊源"；
  *     · 玻璃侧 `Modifier.hazeEffect(state)` 对它取景做模糊。
@@ -158,7 +158,7 @@ private val glassNoise: ShaderBrush by lazy {
  * 磨砂玻璃修饰符：底色 → 颗粒 → 顶部高光。
  *
  * @param color 底色（一般传 surface）
- * @param alpha 底色不透明度（已经算过用户浓度）
+ * @param alpha 底色不透明度（已经算过使用者浓度）
  */
 @Composable
 fun Modifier.frostedGlass(color: Color, alpha: Float, shape: Shape): Modifier =

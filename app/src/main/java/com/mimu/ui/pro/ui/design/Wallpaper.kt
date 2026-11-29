@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -19,10 +21,10 @@ import java.io.File
  * Wallpaper —— 应用背景（2026-11-29 新增）。
  *
  * ══════════════════════════════════════════════════════════════════════
- *  为什么要做「内置壁纸」而不是只让用户选图
+ *  为什么要做「内置壁纸」而不是只让使用者选图
  * ══════════════════════════════════════════════════════════════════════
  *  毛玻璃的"通透"完全取决于背后有什么。之前背后是一层极淡的渐变，
- *  卡片再透也看不出层次（用户的原话："跟没有一样"）。
+ *  卡片再透也看不出层次（使用者的原话："跟没有一样"）。
  *  给几套**有色彩结构**的底：蓝紫、青绿、暖橙、暗夜…… 卡片一透过去就有东西。
  *
  *  两档：
@@ -97,12 +99,36 @@ object Wallpaper {
         false
     }
 
-    /** 背景画法：内置 → 渐变（可选动态）；自定义 → 图片。 */
+    /**
+     * 背景画法：内置 → 渐变（可选动态）；自定义 → 图片。
+     *
+     * ★ 2026-11-29：补上"动态"的实现。之前开关只存了值，画的时候没用上（等于没效果）。
+     *   做法是让两端颜色在 6 秒内做一次往返互混（lerp 0→35%），
+     *   视觉上是"色带缓慢流动"，但只改两个颜色值，不重绘位图，开销可以忽略。
+     */
     @Composable
     fun brush(c: Context): Brush {
         val idx = remember { index(c) }
         val p = presets[idx]
-        return Brush.verticalGradient(listOf(p.top, p.bottom))
+        val moving = remember { motion(c) }
+        if (!moving) return Brush.verticalGradient(listOf(p.top, p.bottom))
+
+        val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
+            .animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    animation = androidx.compose.animation.core.tween(
+                        durationMillis = 6000,
+                        easing = androidx.compose.animation.core.LinearEasing
+                    ),
+                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                ),
+                label = "bgT"
+            )
+        val top = androidx.compose.ui.graphics.lerp(p.top, p.bottom, t * 0.35f)
+        val bottom = androidx.compose.ui.graphics.lerp(p.bottom, p.top, t * 0.25f)
+        return Brush.verticalGradient(listOf(top, bottom))
     }
 }
 

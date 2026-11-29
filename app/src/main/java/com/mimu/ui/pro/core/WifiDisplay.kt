@@ -16,7 +16,7 @@ import android.hardware.display.DisplayManager
  *
  *   所以这里只做「读」：
  *     · getWifiDisplayStatus() 读状态、读系统已经扫到的设备列表
- *     · 连接动作交给系统设置页（ACTION_CAST_SETTINGS），用户点一下就连上
+ *     · 连接动作交给系统设置页（ACTION_CAST_SETTINGS），使用者点一下就连上
  *   这不是偷懒，是 Android 权限模型决定的唯一可行路径 ——
  *   市面上的第三方投屏 App（Flux_Mirror 等）走的也是同一条路。
  *

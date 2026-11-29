@@ -17,7 +17,7 @@ import android.provider.Settings
  *
  * 与 [EyeCare] 同一套路：
  *   · 开关状态存 SharedPreferences，进程被杀也不丢；
- *   · 没有悬浮窗权限时直接用 root 授予 appops，省掉用户去系统设置里翻；
+ *   · 没有悬浮窗权限时直接用 root 授予 appops，省掉使用者去系统设置里翻；
  *   · 真正的窗口在 [SidebarService] 里，用前台 Service 钉住进程。
  */
 object Sidebar {
@@ -34,11 +34,24 @@ object Sidebar {
      */
     private const val KEY_APPS2 = "sidebar_apps2"
 
-    /** 面板列数：一组两列（用户要求「这一组整整有两列」）。 */
+    /** 面板列数：一组两列（需求「这一组整整有两列」）。 */
     const val COLS = 2
 
     /** 最多放几个应用：两列 × 6 行，再多面板就要滚很久。 */
     const val MAX_APPS = 12
+
+    /** 开关属性：SystemUI 侧的 SidebarHook 每秒读一次。 */
+    private const val PROP_ON = "persist.mimupro.sidebar"
+
+    /**
+     * 应用列表：**一条一个属性**（persist.mimupro.sb.N）。
+     *
+     * ★ 为什么不是一个逗号串：系统属性的值有长度上限（实测 91 字节），
+     *   4~5 个包名就写不进去了（setprop 直接报 "value too long"）。
+     *   改成 count + 逐条，长度只受单条包名限制。
+     */
+    private const val PROP_COUNT = "persist.mimupro.sb.count"
+    private const val PROP_ITEM = "persist.mimupro.sb."
 
     /** 一个都没配置时的兜底：常见系统应用，装了的才显示。 */
     private val DEFAULT_APPS = listOf(
@@ -56,30 +69,26 @@ object Sidebar {
         c.getSharedPreferences("mimu_settings", Context.MODE_PRIVATE)
             .getBoolean(PREF_ON, false)
 
-    /** 开启 / 关闭侧边栏。 */
+    /**
+     * 开启 / 关闭侧边栏（2026-11-29 改为**属性驱动**）。
+     *
+     * ★ 不再起前台服务：栏由 SystemUI 进程持有（见 hook/SidebarHook.kt），
+     *   所以这里只做两件事 —— 落盘偏好、把开关写进系统属性。
+     *   顺带解决了两个老问题：不需要悬浮窗权限、不需要常驻通知。
+     */
     fun set(c: Context, on: Boolean) {
         c.getSharedPreferences("mimu_settings", Context.MODE_PRIVATE)
             .edit().putBoolean(PREF_ON, on).apply()
+        Root.setProp(PROP_ON, if (on) 1 else 0)
+        // 同步一次应用列表，避免首次开启时栏里是空的
+        syncAppsProp(c)
+    }
 
-        if (on && !Settings.canDrawOverlays(c)) {
-            // 有 root 时直接授予悬浮窗权限，省掉用户去设置里翻的步骤
-            Root.exec(
-                "appops set ${c.packageName} SYSTEM_ALERT_WINDOW allow",
-                dedupKey = "sidebar_appops"
-            )
-        }
-
-        val i = Intent(c, SidebarService::class.java)
-        i.action = if (on) SidebarService.ACTION_SHOW else SidebarService.ACTION_HIDE
-        if (on) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                c.startForegroundService(i)
-            } else {
-                c.startService(i)
-            }
-        } else {
-            c.startService(i)
-        }
+    /** 把当前应用列表写进属性（SystemUI 侧读这个）。 */
+    fun syncAppsProp(c: Context) {
+        val list = apps(c)
+        list.forEachIndexed { i, pkg -> Root.setProp(PROP_ITEM + i, pkg) }
+        Root.setProp(PROP_COUNT, list.size)
     }
 
     /** 当前是否拿到了悬浮窗权限（用于界面提示）。 */
@@ -88,11 +97,11 @@ object Sidebar {
     // ---------------- 应用列表 ----------------
 
     /**
-     * 用户选中的应用包名（按选择顺序）。
+     * 使用者选中的应用包名（按选择顺序）。
      *
      * ★ v3.4：两组并成一组，一组两列。**旧版的第二组数据不会丢** ——
      *   读的时候按「第一组在前、第二组接在后」合并去重，然后落盘并清掉旧键。
-     *   用户配过就尊重选择（哪怕只有 1 个、甚至 0 个），只过滤已卸载的包；
+     *   使用者配过就尊重选择（哪怕只有 1 个、甚至 0 个），只过滤已卸载的包；
      *   从未配置才给默认集。
      */
     fun apps(c: Context): List<String> {
@@ -126,7 +135,11 @@ object Sidebar {
     }
 
     /** 保存面板应用（保持传入顺序）。 */
-    fun setApps(c: Context, pkgs: List<String>) = write(c, pkgs)
+    fun setApps(c: Context, pkgs: List<String>) {
+        write(c, pkgs)
+        // ★ 2026-11-29：列表变了要立刻告诉 SystemUI 那侧
+        syncAppsProp(c)
+    }
 
     private fun write(c: Context, pkgs: List<String>) {
         val p = c.getSharedPreferences("mimu_settings", Context.MODE_PRIVATE).edit()

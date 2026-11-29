@@ -12,7 +12,7 @@ import android.provider.Settings
  * ★ 2026-11-28：加了 [blurb]（界面上的一句话说明）。
  *   之前三套界面各自在设置页里写自己的描述，措辞不一样，
  *   而且其中两处写的是实现细节（"Wear Compose"、"Foundation 手绘"、"miuix 官方组件"）——
- *   这些是源码里的事，不该出现在用户看到的文字里（见铁律：界面不得出现框架名）。
+ *   这些是源码里的事，不该出现在使用者看到的文字里（见铁律：界面不得出现框架名）。
  *   现在描述只有这一份，三套界面共用。
  */
 enum class UiStyle(val key: String, val label: String, val short: String, val blurb: String) {
@@ -30,7 +30,7 @@ enum class UiStyle(val key: String, val label: String, val short: String, val bl
     );
 
     companion object {
-        /** 默认手表版；历史值 "ios" 等无效值一律落回默认，不会把用户卡在失效值上。 */
+        /** 默认手表版；历史值 "ios" 等无效值一律落回默认，不会把使用者卡在失效值上。 */
         fun of(k: String?): UiStyle = when (k) {
             MIUIX.key -> MIUIX
             AI.key -> AI

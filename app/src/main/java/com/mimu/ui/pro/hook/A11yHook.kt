@@ -30,7 +30,7 @@ import java.util.Locale
  *
  *  两层防线：
  *    第一层 putString/putInt 拦截 —— 同步、零延迟。
- *      识别「用户自己在设置界面关的」：调用栈里出现设置包名就放行并清快照，
+ *      识别「使用者自己在设置界面关的」：调用栈里出现设置包名就放行并清快照，
  *      否则视为系统清理 → 直接吞掉这次写入（返回 true 假装成功）。
  *    第二层 watchdog —— 兜底：万一 ROM 走的是我们没挂到的路径（例如直接
  *      改内存状态后由 ServiceManager 写回），每 2.5 秒比对一次快照并写回。
@@ -48,7 +48,7 @@ object A11yHook {
 
     private const val TAG = "MIMUPro/A11y"
 
-    /** 用户自己在设置界面动无障碍时，这些包的帧会出现在调用栈里。 */
+    /** 使用者自己在设置界面动无障碍时，这些包的帧会出现在调用栈里。 */
     private val USER_PKGS = arrayOf(
         "com.android.settings",
         "com.hsc.settings",
@@ -88,9 +88,9 @@ object A11yHook {
         takeContentResolver()
         hookSettingsWrites()
 
-        // ★ 2026-11-15 用户要求：「不要保活，直接给它解开」。
+        // ★ 2026-11-15 需求：「不要保活，直接给它解开」。
         //   所以默认**不再轮询守护**：保留 putString/putInt 的写拦截（系统一清就当场挡回去，
-        //   这是同步拦截，不是定时恢复），只有用户显式把
+        //   这是同步拦截，不是定时恢复），只有使用者显式把
         //   `persist.mimupro.a11y_keepalive` 设成 1 才启动原来的轮询线程兜底。
         //   为什么保留开关：这台 ROM 之前出现过「清空操作不走 NameValueTable」的情况，
         //   留一条后路，但默认关闭，避免每 2.5 秒唤醒一次白白耗电。
@@ -160,7 +160,7 @@ object A11yHook {
         if (services) {
             val nv = newValue ?: ""
             if (userAction) {
-                // 用户自己在设置里改的：尊重，更新（或清空）快照
+                // 使用者自己在设置里改的：尊重，更新（或清空）快照
                 if (nv.isBlank()) {
                     snapshot = null
                     deleteFile(A11yCfg.F_SNAPSHOT)
@@ -212,7 +212,7 @@ object A11yHook {
         return a.containsAll(b)
     }
 
-    /** 调用栈里是否出现设置界面（= 用户在手动操作）。 */
+    /** 调用栈里是否出现设置界面（= 使用者在手动操作）。 */
     private fun isUserAction(): Boolean {
         val st = stack()
         return USER_PKGS.any { st.contains(it) }
@@ -292,7 +292,7 @@ object A11yHook {
 
         val snap = snapshot
         if (cur.isNotBlank()) {
-            // 正常状态：把快照对齐到当前值（用户新加的服务也要记住）
+            // 正常状态：把快照对齐到当前值（使用者新加的服务也要记住）
             if (snap != cur && covers(cur, snap ?: cur)) {
                 snapshot = cur
                 writeFile(A11yCfg.F_SNAPSHOT, cur)

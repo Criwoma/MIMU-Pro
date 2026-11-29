@@ -30,11 +30,11 @@ import com.mimu.ui.pro.hook.xp.MethodHook
  *  · 这个服务在 system_server 里，而我们的模块已经注入 system_server（无障碍守护
  *    用的同一个作用域），所以不需要额外扩作用域。
  *  · 显示窗口也用 system_server 的 context —— 它自带 INTERNAL_SYSTEM_WINDOW 权限，
- *    能直接叠 `TYPE_SYSTEM_OVERLAY`，不用申请悬浮窗授权、也不打扰用户。
+ *    能直接叠 `TYPE_SYSTEM_OVERLAY`，不用申请悬浮窗授权、也不打扰使用者。
  *
  *  ★ 为什么不做成「状态栏小圆点」（小米原版形态）：
  *    8.1 的状态栏是 SystemUI 自己的布局，改它要么动 Layout，要么改图标；
- *    用户这次明确要求「屏幕中间直接弹出来」，那就做成居中的卡片，
+ *    使用者这次明确要求「屏幕中间直接弹出来」，那就做成居中的卡片，
  *    反过来还不用碰 SystemUI 的布局（碰了出错的代价是状态栏消失）。
  *
  *  ★ 风险控制：

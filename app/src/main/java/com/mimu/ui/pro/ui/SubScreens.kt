@@ -359,7 +359,7 @@ fun LoadAnimScreen(a: MainActivity) {
 
 @Composable
 fun AboutScreen(a: MainActivity, onDev: () -> Unit = {}) {
-    // 关于页现在**三套界面各写一份版式**（2026-11-28 按用户要求拆分）：
+    // 关于页现在**三套界面各写一份版式**（2026-11-28 按需求拆分）：
     //   MIMUX → 本文件这套（ui/AboutContent.kt，miuix 官方卡片）
     //   手表版 → ui/wear/WearAbout.kt
     //   AI 版 → ui/wear/AiAbout.kt
@@ -613,8 +613,8 @@ fun SidebarScreen(a: MainActivity) {
     }
 
     PageShell {
-        // ★ 2026-11-22 最终版（用户拍板）：灵动岛**对所有机型开放**，没有机型限制；
-        //   M53 只是用户自己曾经的伪装选择，与灵动岛的可用性无关。
+        // ★ 2026-11-22 最终版（使用者拍板）：灵动岛**对所有机型开放**，没有机型限制；
+        //   M53 只是使用者自己曾经的伪装选择，与灵动岛的可用性无关。
         //   之前两次写错（"半成品需要伪装""仅 M53 开放"）都是我的臆测，全部作废。
         InfoCard("灵动通知是 MIMU 的独立实现（root 轮询，不依赖机型）。")
         SectionTitle("开关")
@@ -631,11 +631,11 @@ fun SidebarScreen(a: MainActivity) {
             )
         }
 
-        // ★ 2026-11-28 用户要求：**去掉应用内"申请悬浮窗权限"的提示**。
+        // ★ 2026-11-28 需求：**去掉应用内"申请悬浮窗权限"的提示**。
         //   凡是能 root 解决的一律用 root：开启侧边栏时 Sidebar.set() 里已经
         //   `appops set ... SYSTEM_ALERT_WINDOW allow` 静默授予了，
-        //   再让用户点一次"授予权限"纯属多余（而且看着像 App 没做完）。
-        //   真失败时服务自己不会起来，用户关掉再开一次即可，不需要额外的引导页。
+        //   再让使用者点一次"授予权限"纯属多余（而且看着像 App 没做完）。
+        //   真失败时服务自己不会起来，使用者关掉再开一次即可，不需要额外的引导页。
 
         SectionTitle("面板应用（两列 · 最多 ${Sidebar.MAX_APPS} · 已选 ${chosen.size}）")
         Card(Modifier.fillMaxWidth()) {
@@ -1337,7 +1337,7 @@ fun IslandScreen(a: MainActivity) {
         }
 
         SectionTitle("尺寸与外观")
-        // ★ 2026-11-28 用户要求：灵动通知要能调长宽、更透明、并且支持自定义背景。
+        // ★ 2026-11-28 需求：灵动通知要能调长宽、更透明、并且支持自定义背景。
         IslandSlider(
             "卡片宽度", "dp", width, 0..IslandCfg.MAX_WIDTH,
             { width = it }, { persist() }
@@ -1780,7 +1780,7 @@ fun DiagScreen(a: MainActivity) {
 /**
  * DiagContent —— 诊断工具**本体**，不带外层骨架（PageShell）。
  *
- * ★ 2026-11-20 用户要求：「关于」和「诊断」合成一页，诊断不能再单独成一页。
+ * ★ 2026-11-20 需求：「关于」和「诊断」合成一页，诊断不能再单独成一页。
  *   把内容和骨架拆开，它就能原样嵌进「关于与诊断」的折叠分类里；
  *   需要独立页面时，上面的 DiagScreen 包一层 PageShell 即可。
  */
@@ -1955,9 +1955,9 @@ fun MarketScreen(a: MainActivity) {
         }
     }
 
-    // ★ 2026-11-28 修复（用户反馈「后台传了 APK 市场里看不到」）：
+    // ★ 2026-11-28 修复（反馈「后台传了 APK 市场里看不到」）：
     //   原来进页面只读「缓存 → 内置清单」，必须手动点刷新才会去拉 GitHub。
-    //   结果就是后台改了清单，用户打开市场还是那几条内置的，以为没接入。
+    //   结果就是后台改了清单，使用者打开市场还是那几条内置的，以为没接入。
     //   现在进页面自动拉一次；拉不到也没关系，仍显示缓存/内置，不会白屏。
     LaunchedEffect(Unit) {
         if (!busy) refresh()

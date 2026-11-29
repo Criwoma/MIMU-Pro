@@ -200,7 +200,7 @@ private fun AAiHero(a: MainActivity, onDev: () -> Unit) {
                     color = WC.purple
                 )
             )
-            // ★ 2026-11-28 用户要求：去掉"长按进开发者选项"这句提示。
+            // ★ 2026-11-28 需求：去掉"长按进开发者选项"这句提示。
             //   长按入口保留（仍在版本条上），只是不再写在界面上。
             BasicText(
                 text = "code ${AboutData.versionCode}",

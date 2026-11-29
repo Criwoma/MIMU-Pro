@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicLong
  * UpdateDownloader —— 应用内下载更新包。
  *
  * ══════════════════════════════════════════════════════════════════════
- *  2026-11-28 第三版（用户要求：国内加速源默认 + 多线程 + Root 安装）
+ *  2026-11-28 第三版（需求：国内加速源默认 + 多线程 + Root 安装）
  * ══════════════════════════════════════════════════════════════════════
  *  ① **默认走国内加速源**：GitHub 的 release 资产域名（objects.githubusercontent.com）
  *     在国内经常几 KB/s 甚至直接超时。候选线路改成镜像在前、直连兜底：
@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong
  *  ② **多线程分段下载**：整个包切成 [THREADS] 段，每条线程用
  *     `Range: bytes=start-end` 各下一段、各自 seek 写入同一个文件。
  *     服务器不支持 Range（返回 200 而不是 206）时自动退回单流，不会下坏文件。
- *     ★ 无论走哪条线路都启用多线程 —— 用户明确要求。
+ *     ★ 无论走哪条线路都启用多线程 —— 使用者明确要求。
  *  ③ **Root 安装**：优先 `su -c pm install -r -d`，装完直接生效、不用点系统弹窗；
  *     没有 root 才回落到 Intent 拉起安装器（老行为）。
  *
@@ -98,7 +98,7 @@ object UpdateDownloader {
         val app = ctx.applicationContext
         pool.execute {
             var lastErr: String? = null
-            // ★ 镜像在前、直连兜底（用户要求默认走国内加速源）
+            // ★ 镜像在前、直连兜底（需求默认走国内加速源）
             val candidates = if (isGitHubAsset(url)) {
                 MIRRORS.map { it + url } + url
             } else {
@@ -337,10 +337,10 @@ object UpdateDownloader {
     /**
      * 安装。
      *
-     * ★ 2026-11-28 用户要求「用 Root 权限安装」：
+     * ★ 2026-11-28 需求「用 Root 权限安装」：
      *   先 `su -c pm install -r -d <path>`，成功就结束（不弹系统安装器、不用点确认）。
      *   失败（没 root / SELinux 拒绝）再回落到 Intent 拉起安装器，
-     *   这样"没 root 的用户"也不会因此无法更新。
+     *   这样"没 root 的使用者"也不会因此无法更新。
      *
      * @return null 表示已成功（root 装完 或 已拉起安装器）；否则是错误原因
      */
@@ -350,7 +350,7 @@ object UpdateDownloader {
             if (Root.available()) {
                 val path = apk.absolutePath
                 val out = Root.execAndWait(
-                    // -d 允许降级安装；--user 0 明确装到主用户
+                    // -d 允许降级安装；--user 0 明确装到主使用者
                     "pm install -r -d --user 0 \"$path\" 2>&1"
                 )
                 Log.i(TAG, "root install → ${out.take(200)}")
