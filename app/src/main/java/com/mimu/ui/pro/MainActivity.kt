@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.MutableState
 import com.mimu.ui.pro.ui.UiTransitions
 import androidx.compose.runtime.State
@@ -18,6 +19,8 @@ import com.mimu.ui.pro.ui.AppRoot
 import com.mimu.ui.pro.ui.DEV_UNLOCKED
 import com.mimu.ui.pro.ui.DevHost
 import com.mimu.ui.pro.ui.LaunchGate
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
 import com.mimu.ui.pro.ui.watch.ProvideWatchStyle
 import com.mimu.ui.pro.ui.watch.mimuxColors
 import com.mimu.ui.pro.ui.watch.watchColors
@@ -140,12 +143,30 @@ class MainActivity : ComponentActivity() {
                 // ★ 统一启动闸门：三套界面共用，不再是 MIMUX 私有的一层、
                 //   也不会再出现"手表版直接白屏出现在你脸上"。
                 //   内容树在闸门下面正常组合，圆环消失时首页已经是热的。
+                // ★ 2026-11-29：毛玻璃的"模糊源"。
+                //   内容树标记成 source，玻璃组件（glassSurface / GlassSurface）在
+                //   API 31+ 上就能真的对内容取景模糊；API 27 自动退回半透明合成。
+                val hazeState = remember { HazeState() }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.mimu.ui.pro.ui.design.LocalHazeState provides hazeState
+                ) {
+                // 内容侧标记：31+ 才需要（低版本 hazeSource 不做任何事，但省掉一次无谓调用）
+                val treeModifier =
+                    if (com.mimu.ui.pro.ui.design.hazeSupported) {
+                        androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .hazeSource(hazeState)
+                    } else {
+                        androidx.compose.ui.Modifier.fillMaxSize()
+                    }
                 LaunchGate(this@MainActivity) {
                 // 换风格走同一套动效语言：居中材质式淡入 + 0.98 缩放，280ms 进 / 200ms 出
                 AnimatedContent(
                     targetState = style,
                     transitionSpec = { UiTransitions.style(reduced) },
-                    label = "styleSwitch"
+                    label = "styleSwitch",
+                    // 把三棵界面树登记成"被模糊源"（Haze 的内容侧）
+                    modifier = treeModifier
                 ) { s ->
                     when (s) {
                         // 手表版：官方 Wear Compose（ScalingLazyColumn 弧形滚动 + Chip）
@@ -173,6 +194,7 @@ class MainActivity : ComponentActivity() {
                     MiuixTheme(colors = remember { mimuxColors() }) {
                         DevHost(this@MainActivity)
                     }
+                }
                 }
                 }
             }

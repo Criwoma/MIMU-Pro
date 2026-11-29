@@ -538,16 +538,25 @@ object IslandWindow {
         }
     }
 
-    /** 内容层入场：0.92 → 1，跑在 RenderThread，主线程不参与。 */
+    /**
+     * 内容层入场（2026-11-28 第二版）。
+     *
+     * ★ 上一版用的是 **整体缩放 0.92 → 1**，用户反馈"展开还是卡卡的"。
+     *   原因很直接：缩放要给**整棵视图树**每帧重新栅格化 ——
+     *   展开态有 5~10 张卡片、每张里还有封面图/进度条/按钮，
+     *   在 8541E 上这一下必然掉帧。动效看着"高级"，代价是手感。
+     *
+     *   现在只用 **alpha 0.4 → 1**：alpha 走的是图层合成，主线程和 GPU 都便宜得多，
+     *   而且 150ms 的淡入在圆屏上已经足够表达"浮出来"，不会显得拖。
+     *   宁可少一点花活，也不要卡。
+     */
     private fun animContentIn(view: View) {
         try {
             view.animate().cancel()
-            view.scaleX = 0.92f
-            view.scaleY = 0.92f
+            view.alpha = 0.4f
             view.animate()
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(240L)
+                .alpha(1f)
+                .setDuration(150L)
                 .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
                 .start()
         } catch (_: Throwable) {

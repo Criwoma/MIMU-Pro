@@ -200,7 +200,10 @@ object UpdateChecker {
 
     /** 单端点拉取，失败时抛异常由上层换下一个端点。 */
     private fun fetchLatest(base: String, path: String): Release {
-        val conn = (URL(base + "/repos/" + path + "/releases?per_page=5")
+        // ★ 2026-11-28 用户要求「读所有版本，然后找出最新的」：
+        //   一页 100 条基本等于"全部"（GitHub 单页上限就是 100）。拿回来之后
+        //   用版本比较器挑最大的那个，而不是信任接口顺序。
+        val conn = (URL(base + "/repos/" + path + "/releases?per_page=100")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 5_000
@@ -218,14 +221,32 @@ object UpdateChecker {
             }
 
             val text = conn.inputStream.bufferedReader().use { it.readText() }
-            // 接口返回数组：取第一个非 draft 的条目（含 prerelease，Beta 版就是预发行）
+            // ★★ 2026-11-28 关键修复：**不能只取第一条**。
+            //
+            //   用户反馈「应用更新里找到的永远是 1.0 Beta1」。原因：
+            //   仓库里现在有两个发行版（v1.0-beta1 与 Beta2.1），而
+            //   `/releases` 返回的顺序**不保证是版本从新到旧**（实测 v1.0-beta1 排在前面），
+            //   老代码 `break` 在第一条，于是永远只看到旧的那个。
+            //
+            //   现在把整页都读出来，用我们自己的版本比较器挑**最大**的那个：
+            //   谁大选谁，跟接口顺序彻底解耦。draft 仍然跳过。
             val arr = org.json.JSONArray(text)
             var o: JSONObject? = null
+            var bestTag = ""
             for (i in 0 until arr.length()) {
                 val it = arr.optJSONObject(i) ?: continue
                 if (it.optBoolean("draft", false)) continue
-                o = it
-                break
+                val tag = it.optString("tag_name", "").ifBlank { it.optString("name", "") }
+                if (o == null) {
+                    o = it
+                    bestTag = tag
+                    continue
+                }
+                // 用 isNewer(旧, 新) 判断：能比出更大的就换掉
+                if (isNewer(bestTag, tag)) {
+                    o = it
+                    bestTag = tag
+                }
             }
             if (o == null) throw IllegalStateException("仓库里还没有发行版")
 
@@ -286,11 +307,32 @@ object UpdateChecker {
 
     private data class Ver(val nums: List<Int>, val suffix: String)
 
+    /**
+     * 解析版本号，兼容三种写法：
+     *   · "3.14.0"            → [3,14,0]
+     *   · "v1.0-beta1"        → [1,0] + 预发布后缀 "beta1"
+     *   · "Beta2.1" / "Beta2" → [2,1] / [2] + 预发布后缀 "beta"
+     *
+     * ★ 2026-11-28：加了第三种。本项目的发行版是 "Beta2.1" 这种**字母开头**的写法，
+     *   老解析器只会把 "1" 当数字（"Beta2" 这一段 toIntOrNull 失败被丢掉），
+     *   于是 "Beta2.1" 被当成 [1]，和 "v1.0-beta1" 的 [1,0] 一比就判成"旧版本"。
+     *   现在先把字母前缀剥掉、把它记为预发布后缀，数字按点分段。
+     */
     private fun parse(v: String): Ver {
         val s = v.trim().removePrefix("v").removePrefix("V")
         val cut = s.indexOfFirst { it == '-' || it == '+' }
         val core = if (cut >= 0) s.substring(0, cut) else s
         val suffix = if (cut >= 0) s.substring(cut + 1) else ""
+
+        // 字母前缀（Beta / beta / alpha …）：剥掉并记录成 suffix
+        val letterIdx = core.indexOfFirst { it.isDigit() }
+        if (letterIdx > 0) {
+            val prefix = core.substring(0, letterIdx).lowercase()
+            val rest = core.substring(letterIdx)
+            val nums = rest.split('.').mapNotNull { it.toIntOrNull() }
+            val sfx = if (suffix.isNotEmpty()) "$prefix$suffix" else prefix
+            return Ver(nums, sfx)
+        }
         val nums = core.split('.').mapNotNull { it.toIntOrNull() }
         return Ver(nums, suffix)
     }

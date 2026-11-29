@@ -12,6 +12,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import android.os.Build
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -63,6 +67,25 @@ object Glass {
 val LocalGlassAlpha = compositionLocalOf { Glass.DEF }
 
 /**
+ * 全局 Haze 状态（2026-11-29 引入开源库）。
+ *
+ * ★ 为什么现在才引：用户明确要求"毛玻璃直接用别人开源做好的库"。
+ *   Haze 是 Compose 生态里最完整的实现，做法是：
+ *     · 内容侧 `Modifier.hazeSource(state)` 把这一层登记成"被模糊源"；
+ *     · 玻璃侧 `Modifier.hazeEffect(state)` 对它取景做模糊。
+ *
+ * ★ 必须说清楚的事实：**真模糊依赖 RenderEffect，要求 API 31+**。
+ *   这块表是 Android 8.1（API 27），Haze 在上面会自动降级成"半透明 + 着色"——
+ *   观感和我们原来手写的那层玻璃**完全等价**，不会变好看，也不会变差。
+ *   引入它的意义是：换到 31+ 的设备/系统上，同一个组件直接就是真模糊，
+ *   不用再改一次代码。所以 GlassSurface 里做了双路：能模糊就模糊，不能就退回原来的合成。
+ */
+val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
+/** 是否支持真模糊（API 31+ 才有 RenderEffect）。 */
+val hazeSupported: Boolean get() = Build.VERSION.SDK_INT >= 31
+
+/**
  * 一块玻璃：半透明底 + 高光描边。
  *
  * @param color  底色（一般传 surface / background）
@@ -73,17 +96,27 @@ fun glassSurface(
     color: Color,
     shape: Shape = RoundedCornerShape(18.dp),
     alpha: Float = LocalGlassAlpha.current
-): Modifier = Modifier
-    .clip(shape)
-    .background(color.copy(alpha = alpha))
-    // 顶部高光：一条极淡的白边，模拟玻璃边缘的折射
-    .border(
-        width = 1.dp,
-        brush = Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f))
-        ),
-        shape = shape
-    )
+): Modifier {
+    val haze = LocalHazeState.current
+    val base = Modifier
+        .clip(shape)
+        .background(color.copy(alpha = alpha))
+    // API 31+ 且挂了 HazeState：叠一层真模糊；否则保持原来的"半透明 + 高光"
+    val withBlur = if (haze != null && hazeSupported) {
+        base.hazeEffect(state = haze)
+    } else {
+        base
+    }
+    return withBlur
+        // 顶部高光：一条极淡的白边，模拟玻璃边缘的折射
+        .border(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f))
+            ),
+            shape = shape
+        )
+}
 
 /** 页面底色渐变（玻璃要有东西可以"透"，纯色底做不出层次）。 */
 @Composable

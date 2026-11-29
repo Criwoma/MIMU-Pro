@@ -82,6 +82,12 @@ kotlin {
 
 dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-android:0.8.8")
+    // ★ 2026-11-29 用户要求「毛玻璃直接用别人开源做好的库」：
+    //   Haze 是 Compose 圈里做得最完整的毛玻璃库（Chris Banes 维护）。
+    //   ★ 注意：真模糊走 RenderEffect，**要求 API 31+**；这块表是 API 27，
+    //     Haze 会自动降级成"半透明 + 着色"（和我们现在手写的一层玻璃等价）。
+    //     所以引入它是为了"新设备/新系统上直接就是真模糊"，老设备观感不变。
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation("androidx.activity:activity-ktx:1.9.3")
     // 情绪测量页要在 Compose 里请求 BODY_SENSORS（rememberLauncherForActivityResult）
     implementation("androidx.activity:activity-compose:1.9.3")

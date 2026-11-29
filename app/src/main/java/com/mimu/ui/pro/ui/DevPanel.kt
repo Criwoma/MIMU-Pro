@@ -532,8 +532,10 @@ fun DevHost(a: MainActivity) {
     AnimatedVisibility(
         visible = stage != 0,
         // 浮层进出要快：它不是"读新内容"，是"开门/关门"，超过 200ms 就钝了
-        enter = fadeIn(tween(160)),
-        exit = fadeOut(tween(120))
+        // ★ 2026-11-29 动画统一：时长改为全局常量（进 HINT_MS / 出 PRESS_MS），
+        //   和 App 里其它面板用同一套节奏，不再各处写 160/120 这种"随手数"。
+        enter = fadeIn(tween(com.mimu.ui.pro.core.MotionSpec.HINT_MS.toInt())),
+        exit = fadeOut(tween(com.mimu.ui.pro.core.MotionSpec.PRESS_MS.toInt()))
     ) {
         if (shown == 1) {
             DevShell(title = "需要密码", onBack = { a.closeDev() }) {
