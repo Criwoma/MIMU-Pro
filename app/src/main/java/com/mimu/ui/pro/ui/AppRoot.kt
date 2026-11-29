@@ -1075,62 +1075,12 @@ private fun SettingsScreen(
     // ★ 2026-11-22 重构：页面骨架收到 HxPage 里。
     //   滚动、底部留白（避开悬浮导航栏）、左右边距三件事原来每个页面各写一遍，
     //   现在只在 design/Hx.kt 里维护一处。以后调页面边距不用再翻十几个文件。
-    // ★ 2026-11-28 用户要求：设置页补一个**搜索栏**。
-    //   设置项已经排到 30 多条，滚三屏才能找到「护眼」——搜索比堆更多分组有用。
-    var q by remember { mutableStateOf("") }
-    val hits = remember(q) {
-        val key = q.trim()
-        if (key.isEmpty()) emptyList()
-        else Catalog.all.filter {
-            it.title.contains(key, ignoreCase = true) || it.summary.contains(key, ignoreCase = true)
-        }.take(8)
-    }
+    // ★ 2026-11-29 更正：搜索框**只属于系统设置**（通过模块注入），
+    //   MIMU Pro 自己的设置页不再放一个重复的搜索框。
+    //   上一版误把它做进了 App 内，等于做了两个入口、却只有一个能用 ——
+    //   用户要的是"系统设置里能搜到设置项"，不是"App 里能搜自己的设置"。
 
     HxPage {
-        // ── 搜索栏 ──
-        Card(Modifier.fillMaxWidth()) {
-            BasicText(
-                text = "搜索设置项",
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
-                style = TextStyle(
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-            TextField(
-                value = q,
-                onValueChange = { q = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                label = if (q.isEmpty()) "例如：护眼 / 性能 / 灵动" else "搜索中…",
-                singleLine = true
-            )
-        }
-        if (hits.isNotEmpty()) {
-            ItemCard {
-                hits.forEachIndexed { i, f ->
-                    if (i > 0) HxDivider()
-                    BasicComponent(
-                        title = f.title,
-                        summary = f.summary,
-                        onClick = { q = ""; go(f.route) }
-                    )
-                }
-            }
-        } else if (q.trim().isNotEmpty()) {
-            Card(Modifier.fillMaxWidth()) {
-                BasicText(
-                    text = "没有匹配的设置项",
-                    modifier = Modifier.padding(14.dp),
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                )
-            }
-        }
-
         // ★ 2026-11-20 用户要求：「关于」和「诊断」合并成一页，并且**住在设置里**。
         //   放在最上面而不是最下面 —— 用户找版本号/致谢时第一眼就能看到，
         //   藏在设置页最底部要滚半天，等于没有。

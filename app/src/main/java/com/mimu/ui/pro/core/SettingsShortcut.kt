@@ -118,8 +118,23 @@ object SettingsShortcut {
         }
         props.append("setprop persist.mimupro.sc.count ${entries.size.coerceAtMost(MAX_ENTRIES)};")
 
-        val cmd = "cat > $FILE <<'MIMUEOF'\n$body\nMIMUEOF\n" +
-                "chmod 644 $FILE\n" +
+        // ★★ 2026-11-29 修「设置捷径加不上、也删不掉」：
+        //
+        //   原来是 `cat > FILE <<'MIMUEOF' … MIMUEOF` 这种 heredoc 写法。
+        //   它单独在 shell 里跑没问题，但整条命令要经过 `su -c` 再传一层 ——
+        //   多行文本 + 单引号 + 结束标记在那一层会被重新拼装，
+        //   部分实现会把换行吞掉或把引号配错，导致 chmod / setprop 根本没执行到。
+        //   结果就是 write() 拿不到 "done"、返回 false，界面只能显示「需要 Root」。
+        //
+        //   现在改成 base64：内容先编码成一行纯 ASCII（只含 A-Z a-z 0-9 + / =），
+        //   参数里不再有换行、引号、竖线这些会被 shell 重新解释的字符，
+        //   解码交给设备上的 base64。多行内容也能安全穿过 su。
+        val b64 = android.util.Base64.encodeToString(
+            body.toByteArray(Charsets.UTF_8),
+            android.util.Base64.NO_WRAP
+        )
+        val cmd = "echo '$b64' | base64 -d > $FILE; " +
+                "chmod 644 $FILE; " +
                 props +
                 "echo done"
         return try {

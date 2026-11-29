@@ -37,6 +37,12 @@ object Credits {
                 "top.yukonga.miuix.kmp:miuix-android 0.8.8\nMIMUX 那套界面的视觉语言来源：配色、圆角、组件",
                 "Apache-2.0"
             ),
+            // ★ 2026-11-29：这一版引入了毛玻璃库，按 Apache-2.0 必须列出来。
+            Credit(
+                "Haze",
+                "dev.chrisbanes.haze:haze 1.6.10\n玻璃材质的模糊层实现；系统不支持实时模糊时自动降级为半透明合成",
+                "Apache-2.0"
+            ),
             Credit(
                 "Jetpack Compose",
                 "androidx.compose.*（foundation / runtime / animation / ui）\n声明式 UI 运行时与动画框架，两套界面共同底座",

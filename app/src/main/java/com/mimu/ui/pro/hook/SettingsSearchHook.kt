@@ -3,6 +3,7 @@ package com.mimu.ui.pro.hook
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -108,15 +109,31 @@ object SettingsSearchHook {
             act.javaClass.name
         }
         if (cn.contains("SubSettings")) return false
+
         try {
-            val i = act.intent ?: return cn.endsWith(".Settings")
-            val frag = i.getStringExtra(":settings:show_fragment")
-            if (!frag.isNullOrEmpty()) return false
+            val i = act.intent ?: return false
+            // 系统用这个参数直接打开某个子页 → 不是首页
+            if (!i.getStringExtra(":settings:show_fragment").isNullOrEmpty()) return false
             val data = i.dataString.orEmpty()
-            if (data.contains("android.settings.") && !data.endsWith("SETTINGS")) return false
+            if (data.contains("android.settings.")) return false
         } catch (_: Throwable) {
         }
-        return cn.endsWith(".Settings") || cn.endsWith(".SettingsActivity")
+
+        // ① 最可靠：系统里「设置」这个 Intent 实际解析到的组件就是首页
+        try {
+            val probe = Intent(android.provider.Settings.ACTION_SETTINGS)
+            probe.addCategory(Intent.CATEGORY_DEFAULT)
+            val home = act.packageManager.resolveActivity(probe, 0)?.activityInfo?.name
+            if (!home.isNullOrEmpty() && cn == home) return true
+        } catch (_: Throwable) {
+        }
+
+        // ② 兜底：类名形态匹配。不同 ROM 的首页类名五花八门
+        //   （Settings / SettingsActivity / MiuiSettings / Settings$Main…），
+        //   只看"以 Settings 结尾"会漏，所以用 contains + 排除子页。
+        val simple = cn.substringAfterLast('.')
+        return simple == "Settings" || simple == "SettingsActivity" ||
+                simple == "MiuiSettings" || simple.startsWith("Settings$")
     }
 
     /* ────────────────────────────────────────────────────────────── */
