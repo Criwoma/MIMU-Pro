@@ -31,9 +31,9 @@ android {
         //   按用户定的规则「没有大功能就在 Beta2.2 后面再加一位」——
         //   这次只是把版本比较抽成独立组件（core/Version.kt）并修 2.10 vs 2.1 的判定，
         //   属于修正，不进位到 Beta2.3，更不能跳到 Beta3。
-        // Beta2.25.4：侧边栏/分组/背景壁纸/捷径等一批修复
-        versionCode = 12
-        versionName = "Beta2.25.4"
+        // Beta2.25.5：新增应用图标（与启动页 Logo 同款）
+        versionCode = 13
+        versionName = "Beta2.25.5"
     }
 
     buildFeatures {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标（API 26+）：蓝底 + 白色 MM 与加号（前景是透明 PNG，来自 .tmp/make_icon.py）。
+  前景单独一张 108dp 画布的 PNG，内容缩在中间安全区，圆形/方形遮罩都不会切到字母。
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_bg" />
+    <foreground android:drawable="@drawable/ic_launcher_fg" />
+</adaptive-icon>
