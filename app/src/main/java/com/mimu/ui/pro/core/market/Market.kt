@@ -261,7 +261,10 @@ object Market {
     /** 把页面里的相对链接补成绝对地址；页面本身是目录（以 / 结尾）时按目录拼。 */
     private fun absoluteUrl(base: String, href: String): String = try {
         when {
-            href.startsWith("http://", true) || href.startsWith("https://", true) -> href
+            // ★ 2026-11-29 安全：清单里如果给的是 http，一律升级成 https 再下载，
+            //   不给明文链路留口子（中间人换包 = 装进一个假应用）。
+            href.startsWith("http://", true) || href.startsWith("https://", true) ->
+                href.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
             href.startsWith("//") -> "https:" + href
             href.startsWith("/") -> {
                 val root = Regex("""^(https?://[^/]+)""").find(base)?.groupValues?.get(1).orEmpty()
@@ -359,7 +362,9 @@ object Market {
     private fun resolveDownloadUrl(raw: String): String {
         val u = raw.trim()
         return when {
-            u.startsWith("http://") || u.startsWith("https://") -> u
+            // 同上：明文一律升级为 https
+            u.startsWith("http://") || u.startsWith("https://") ->
+                u.replaceFirst(Regex("^http://"), "https://")
             u.startsWith("/") -> RAW_BASE + u.drop(1)
             else -> RAW_BASE + u
         }
