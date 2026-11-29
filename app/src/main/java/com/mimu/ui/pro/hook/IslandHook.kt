@@ -1155,7 +1155,11 @@ object IslandHook {
         }
 
         val dm = a.resources.displayMetrics
-        val itemPx = (s.itemDp * dm.density).toInt()
+        // ★ 2026-11-29：**展开态用独立高度**。
+        //   收起态 92dp 是"扫一眼"的尺寸；展开后要塞下歌名/歌手/进度条/三个播放键，
+        //   两者共用一个值时，展开后的卡片高度不变 → 内容被压扁、控件几乎看不见。
+        //   这里一处切换，下游 ensure()/renderExpanded()/关闭按钮全部自动跟着变。
+        val itemPx = ((if (expanded) s.itemExpDp else s.itemDp) * dm.density).toInt()
         // 背景开关/模式先落到字段上，卡片取色时要用（见 cardColorNow）
         bgOn = s.bgOn
         bgMode = s.bgMode

@@ -31,9 +31,9 @@ android {
         //   按用户定的规则「没有大功能就在 Beta2.2 后面再加一位」——
         //   这次只是把版本比较抽成独立组件（core/Version.kt）并修 2.10 vs 2.1 的判定，
         //   属于修正，不进位到 Beta2.3，更不能跳到 Beta3。
-        // Beta2.2.5：卡片容器色（miuix 实际取色的那一组）也降透
-        versionCode = 8
-        versionName = "Beta2.2.5"
+        // Beta2.25.1：展开态卡片高度独立（按指定版本号命名）
+        versionCode = 9
+        versionName = "Beta2.25.1"
     }
 
     buildFeatures {
