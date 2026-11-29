@@ -110,7 +110,6 @@ bash tools/build.sh              # 构建 + 签名
 | `Weather.kt` | 天气读取（灵动通知的场景信息） |
 | `TestNotiReceiver.kt` | 测试通知：用于验证通知链路是否通 |
 | `Credits.kt` | 关于页的致谢数据源（组件与许可） |
-| `IosMotionModule.kt` | iOS 动效模块的安装状态与开关 |
 | `UpdateChecker.kt` | 检查更新：多线路拉取 releases 与推送渠道配置 |
 | `UpdateDownloader.kt` | 应用内下载：双线路下载 APK、进度回调、拉起安装器 |
 | `market/Market.kt` | 市场：三源清单拉取、解析、缓存、下载、静默安装 |
@@ -144,7 +143,6 @@ bash tools/build.sh              # 构建 + 签名
 | `SubScreens.kt` | 功能子页集合：市场、护眼、投屏、侧边栏、诊断等 |
 | `UpdateScreen.kt` | 应用更新页：检查后弹窗、应用内下载 |
 | `AboutContent.kt` | 关于页：版本、环境、致谢 |
-| `IosMotionContent.kt` | iOS 动效模块的设置页 |
 | `SettingsShortcutScreen.kt` | 快捷入口设置页 |
 | `MoodScreen.kt` | 主题与氛围设置页 |
 | `LaunchGate.kt` | 启动门：冷启动时的加载态与就绪判断 |
@@ -166,7 +164,6 @@ bash tools/build.sh              # 构建 + 签名
 | --- | --- |
 | `docs/` | 官网与控制台页面（GitHub Pages 从这里发布） |
 | `market/` | 市场清单与 APK 存放目录 |
-| `modules/ios-motion/` | iOS 动效的 RRO 覆盖层（独立打包成模块） |
 | `tools/` | 构建与打包脚本 |
 
 

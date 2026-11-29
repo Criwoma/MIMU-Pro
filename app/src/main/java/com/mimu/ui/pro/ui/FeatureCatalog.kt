@@ -78,6 +78,7 @@ object Catalog {
             // ★ 2026-11-28 用户要求：灵动通知已经稳定，从开发者选项**移出来**当正式功能。
             //   它本来就是这套 App 的招牌（「有通知就浮出来」），藏在开发者选项里没道理。
             Feature("island", "灵动通知", "通知浮出胶囊 · 尺寸/透明/背景可调", Icons.Rounded.Notifications),
+            Feature("console", "root 控制台", "白名单命令直连 su", Icons.Rounded.Build),
             Feature("sidebar", "侧边栏", "右缘白色把手 · 一组两列", Icons.Rounded.Menu)
         )
     )
@@ -115,23 +116,10 @@ object Catalog {
         )
     )
 
-    // ── 日常工具 ──
-    private val TOOLS = FeatureGroup(
-        key = "tools",
-        title = "日常工具",
-        short = "工具",
-        summary = "情绪 · 天气 · 计时 · 终端",
-        icon = Icons.Rounded.Timer,
-        items = listOf(
-            // 2026-11-21 新增：用本机真实心率推 RRI 算 HRV（见 MoodScreen.kt 的硬件说明）
-            Feature("mood", "情绪测量", "心率变异性 · 压力参考", Icons.Rounded.Favorite),
-            Feature("weather", "天气", "定位 + 实时温度", Icons.Rounded.Cloud),
-            Feature("timer", "计时", "秒表 / 倒计时", Icons.Rounded.Timer),
-            Feature("torch", "手电筒", "屏幕常亮当灯用", Icons.Rounded.FlashlightOn),
-            Feature("console", "root 控制台", "白名单命令直连 su", Icons.Rounded.Build)
-        )
-    )
-
+    // ── 日常工具：已按用户要求整组移除（2026-11-29），只留 root 控制台（在系统增强里）──
+    // ★ 2026-11-29 按用户要求：整组「日常工具」删除（情绪/天气/计时/手电筒），
+    //   只保留 root 控制台，并把它并进「系统增强」—— 它本来就是系统级工具，
+    //   单独占一个底栏分类不划算（底栏从 5 格回到 4 格，每格更宽更好点）。
     // ── 设置：底栏的最后一格 ──
     // ★ 2026-11-20 用户要求的三件事：
     //   ① 「设置」从顶栏齿轮回归成底栏 tab（不再是藏在右上角的入口）；
@@ -155,7 +143,7 @@ object Catalog {
         )
     )
 
-    val groups: List<FeatureGroup> = listOf(SYSTEM, APPS, LOOK, TOOLS, SETTINGS)
+    val groups: List<FeatureGroup> = listOf(SYSTEM, APPS, LOOK, SETTINGS)
 
     /** 扁平的全部功能项（AI 版网格 / 搜索用）。 */
     val all: List<Feature> = groups.flatMap { it.items }

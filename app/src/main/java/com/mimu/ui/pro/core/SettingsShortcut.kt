@@ -61,89 +61,96 @@ object SettingsShortcut {
         val component: String
     )
 
-    /** 读取当前配置。App 自己读也走这个文件，保证「看到的」和「注入的」是同一份。 */
-    fun read(): List<Entry> = try {
-        val f = File(FILE)
-        if (!f.exists()) emptyList()
-        else f.readLines()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .mapNotNull { line ->
-                val p = line.split('|')
-                if (p.size < 3) return@mapNotNull null
-                val pkg = p[0].trim()
-                if (pkg.isEmpty()) return@mapNotNull null
-                Entry(
-                    pkg = pkg,
-                    label = p.getOrElse(1) { "" }.trim().ifEmpty { pkg },
-                    kind = p.getOrElse(2) { "launcher" }.trim().ifEmpty { "launcher" },
-                    component = p.getOrElse(3) { "" }.trim()
+    /**
+     * 读取当前配置（2026-11-29 重写：**只读系统属性**）。
+     *
+     * ★ 为什么不再读文件：文件要 root 写、还要 SELinux 上下文对，
+     *   一个环境不对就整条链路断掉（表现就是"加不上、删不掉"）。
+     *   而注入端本来就读 `persist.mimupro.sc.*` 这组属性 —— App 和注入端
+     *   读同一份数据，才不会再出现"界面里有一条、系统设置里没有"的错位。
+     *
+     * label 不存属性（中文在属性值里不可靠），这里用 PackageManager 现取。
+     */
+    fun read(): List<Entry> {
+        val out = ArrayList<Entry>()
+        try {
+            val count = prop("persist.mimupro.sc.count")?.toIntOrNull() ?: 0
+            for (i in 0 until count.coerceIn(0, MAX_ENTRIES)) {
+                val v = prop("persist.mimupro.sc.$i").orEmpty()
+                if (v.isBlank()) continue
+                val p = v.split('|')
+                val pkg = p.getOrNull(0)?.trim().orEmpty()
+                if (pkg.isEmpty()) continue
+                out.add(
+                    Entry(
+                        pkg = pkg,
+                        label = p.getOrNull(1).orEmpty().ifBlank { appLabel(pkg) },
+                        kind = p.getOrNull(2).orEmpty().ifBlank { "launcher" },
+                        component = p.getOrNull(3).orEmpty()
+                    )
                 )
             }
-    } catch (t: Throwable) {
-        Log.w(TAG, "read fail: ${t.message}")
-        emptyList()
+        } catch (t: Throwable) {
+            Log.w(TAG, "read props fail: ${t.message}")
+        }
+        return out
     }
+
+    /** 反射读系统属性（App 进程读 persist.* 不需要 root）。 */
+    private fun prop(key: String): String? = try {
+        val c = Class.forName("android.os.SystemProperties")
+        val m = c.getMethod("get", String::class.java, String::class.java)
+        (m.invoke(null, key, "") as? String)?.takeIf { it.isNotEmpty() }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** 用 PackageManager 取应用名；取不到就退回包名。 */
+    private fun appLabel(pkg: String): String = try {
+        val pm = appCtx?.packageManager
+        val ai = pm?.getApplicationInfo(pkg, 0)
+        ai?.let { pm.getApplicationLabel(it).toString() } ?: pkg
+    } catch (_: Throwable) {
+        pkg
+    }
+
+    /** 写入时需要 Context 取应用名（由 MainActivity 在启动时注入）。 */
+    @Volatile
+    var appCtx: Context? = null
 
     /** 整体覆写。走 root（普通权限写不进 /data/local/tmp，也 setprop 不了 persist.*）。 */
     fun write(entries: List<Entry>): Boolean {
-        val body = entries.joinToString("\n") { e ->
-            // 竖线是分隔符，label 里出现就把它们换成空格，避免整行解析歪掉
-            "${e.pkg}|${e.label.replace('|', ' ')}|${e.kind}|${e.component}"
-        }
-
-        // ★ 同时写两处：
-        //   ① 文件 —— App 自己读（快、无需 root、人也能直接看）；
-        //   ② 系统属性 —— **注入端读这份**。
-        //
-        //   为什么注入端不能读文件（实测撞墙）：
-        //     写入的文件 SELinux 上下文是 `u:object_r:shell_data_file:s0`，
-        //     而 com.android.settings 跑在 system uid 上，跨域读 shell_data_file
-        //     会被 SELinux 拒绝（avc denied），文件存在也读不到。
-        //     改上下文到 app_data_file 又会让 shell 侧写不进去，两头都不落好。
-        //     系统属性和文件系统无关，谁都能读，是最省事的通道。
-        //
-        //   属性里**只存 pkg|kind|component，不存 label**：
-        //     属性值对中文不友好（长度与编码都可能出问题），
-        //     而注入端本来就有 PackageManager，自己取应用名更准。
+        val list = entries.take(MAX_ENTRIES)
         val props = StringBuilder()
-        // ★ 不做"预清空"：`setprop key ""` 会直接报
-        //     "property names must not start or end with '.'"
-        //   （空值被当成非法参数），而且完全没有必要 ——
-        //   读端是**按 count 遍历**的，count 之后那些残留槽位根本不会被读到。
-        //   从 3 条减到 1 条时，旧 sc.1/sc.2 还留着，但 count=1 就只读 sc.0。
-        entries.take(MAX_ENTRIES).forEachIndexed { i, e ->
-            val v = "${e.pkg}|${e.kind}|${e.component}"
-            props.append("setprop persist.mimupro.sc.$i '$v';")
+        list.forEachIndexed { i, e ->
+            props.append("setprop persist.mimupro.sc.$i '${e.pkg}|${e.kind}|${e.component}';")
         }
-        props.append("setprop persist.mimupro.sc.count ${entries.size.coerceAtMost(MAX_ENTRIES)};")
+        props.append("setprop persist.mimupro.sc.count ${list.size};")
 
-        // ★★ 2026-11-29 修「设置捷径加不上、也删不掉」：
-        //
-        //   原来是 `cat > FILE <<'MIMUEOF' … MIMUEOF` 这种 heredoc 写法。
-        //   它单独在 shell 里跑没问题，但整条命令要经过 `su -c` 再传一层 ——
-        //   多行文本 + 单引号 + 结束标记在那一层会被重新拼装，
-        //   部分实现会把换行吞掉或把引号配错，导致 chmod / setprop 根本没执行到。
-        //   结果就是 write() 拿不到 "done"、返回 false，界面只能显示「需要 Root」。
-        //
-        //   现在改成 base64：内容先编码成一行纯 ASCII（只含 A-Z a-z 0-9 + / =），
-        //   参数里不再有换行、引号、竖线这些会被 shell 重新解释的字符，
-        //   解码交给设备上的 base64。多行内容也能安全穿过 su。
-        val b64 = android.util.Base64.encodeToString(
-            body.toByteArray(Charsets.UTF_8),
-            android.util.Base64.NO_WRAP
-        )
-        val cmd = "echo '$b64' | base64 -d > $FILE; " +
-                "chmod 644 $FILE; " +
-                props +
-                "echo done"
-        return try {
-            val out = Root.execAndWait(cmd)
-            out.contains("done")
+        // ★ 2026-11-29：**属性是唯一权威**，文件只是人肉排障时的副本。
+        //   写成两步：先写属性（决定成败），再尽力写文件（失败不影响结果）。
+        val ok = try {
+            Root.execAndWait(props.toString() + " echo done").contains("done")
         } catch (t: Throwable) {
-            Log.w(TAG, "write fail: ${t.message}")
+            Log.w(TAG, "write props fail: ${t.message}")
             false
         }
+        if (ok) {
+            try {
+                val nl = System.lineSeparator()
+                val body = list.joinToString(nl) {
+                    "${it.pkg}|${it.label.replace('|', ' ')}|${it.kind}|${it.component}"
+                }
+                val b64 = android.util.Base64.encodeToString(
+                    body.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
+                )
+                Root.execAndWait(
+                    "echo '$b64' | base64 -d > $FILE; chmod 644 $FILE; echo done"
+                )
+            } catch (_: Throwable) {
+            }
+        }
+        return ok
     }
 
     /** 属性通道最多支持多少条（够用就行，属性槽位是有限资源）。 */

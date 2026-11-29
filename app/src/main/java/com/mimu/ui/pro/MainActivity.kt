@@ -125,6 +125,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
+        com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
 
 

@@ -259,6 +259,11 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
             //   纯色渐变透出来还是一片白，卡片就会显得实心。
             .glassBlobs()
     ) {
+    // ★ 2026-11-29：**壁纸层**（外观 → 背景）。铺在最底下，
+    //   玻璃卡片透过去看到的就是它 —— 没有这一层，通透只是"发灰"。
+    com.mimu.ui.pro.ui.design.WallpaperLayer(
+        ctx = androidx.compose.ui.platform.LocalContext.current
+    )
     Column(Modifier.fillMaxSize()) {
         // ★ 标题栏：分类页显示分类名，子页显示功能名 + 返回箭头。
         // ★ 2026-11-20 用户要求：设置**回归底栏 tab**，
@@ -946,11 +951,11 @@ private fun CategoryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 7.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 0.88f + 0.12f * ((scale - 0.96f) / 0.04f).coerceIn(0f, 1f)
-                    }
+                    // ★ 2026-11-29 按用户要求：**取消按距离缩放**。
+                    //   之前模仿苹果手表，卡片滑到边缘会缩到 96%、淡化到 88%，
+                    //   在小圆屏上显得"卡片都偏小"，而且看着像没对齐。
+                    //   现在一律原始尺寸、完全不透明 —— 列表更整齐，也更好点。
+                    .graphicsLayer { }
                     .onGloballyPositioned { centerY = it.boundsInRoot().center.y }
             ) {
                 // ★ 2026-11-28：不再用 miuix 的 BasicComponent 排这一行 ——
@@ -1160,6 +1165,81 @@ private fun SettingsScreen(
                 )
             }
         }
+        // ★ 2026-11-29 新增：背景壁纸（内置 12 套 + 自定义图片 + 动态）。
+        //   做这个的直接原因：玻璃要透出"有结构的东西"才像玻璃，
+        //   光调透明度、背后是一片淡渐变，看起来只会发灰。
+        var bgVer by remember { mutableStateOf(0) }
+        val bgCtx = androidx.compose.ui.platform.LocalContext.current
+        var bgIdx by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.index(bgCtx)) }
+        var bgMotion by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motion(bgCtx)) }
+        val pickWall = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        ) { uri ->
+            if (uri != null && com.mimu.ui.pro.ui.design.Wallpaper.setCustom(bgCtx, uri)) {
+                bgVer++
+            }
+        }
+
+        SectionTitle("背景")
+        Card(Modifier.fillMaxWidth()) {
+            BasicText(
+                text = "内置壁纸",
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                style = TextStyle(fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface)
+            )
+            androidx.compose.foundation.lazy.LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(com.mimu.ui.pro.ui.design.Wallpaper.presets.size) { i ->
+                    val p = com.mimu.ui.pro.ui.design.Wallpaper.presets[i]
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.verticalGradient(listOf(p.top, p.bottom)))
+                            .border(
+                                width = if (i == bgIdx) 2.dp else 1.dp,
+                                color = if (i == bgIdx) MiuixTheme.colorScheme.primary
+                                else Color.White.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                bgIdx = i
+                                com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, i, bgMotion)
+                                bgVer++
+                            }
+                    )
+                }
+            }
+            HxDivider()
+            HxSwitch(
+                title = "动态背景",
+                summary = if (bgMotion) "缓慢流动（开销很小）" else "静止渐变",
+                checked = bgMotion,
+                onCheckedChange = { v ->
+                    bgMotion = v
+                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, bgIdx, v)
+                    bgVer++
+                }
+            )
+            HxDivider()
+            BasicComponent(
+                title = "自定义图片",
+                summary = if (com.mimu.ui.pro.ui.design.Wallpaper.hasCustom(bgCtx)) "已选择 · 点此更换" else "从相册选一张",
+                onClick = { pickWall.launch("image/*") }
+            )
+            HxDivider()
+            BasicComponent(
+                title = "恢复默认",
+                summary = "回到雾蓝渐变",
+                onClick = {
+                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, 0, false)
+                    bgIdx = 0; bgMotion = false; bgVer++
+                }
+            )
+        }
+
         // ★ 2026-11-28 用户要求：毛玻璃透明度可手动调节。
         //   0–100 映射到 GlassSurface 的实际 alpha（35%–99%），默认 82。
         var glass by remember { mutableStateOf(a.prefs().getInt("glass_alpha", 82)) }

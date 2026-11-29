@@ -143,6 +143,7 @@ class SidebarService : Service() {
         panelWidthPx = if (screenWidth > 0) screenWidth / 2 else dp(160)
 
         startAsForeground()
+        ensureOverlay()
         addStrip()
     }
 
@@ -157,6 +158,7 @@ class SidebarService : Service() {
                 // 系统重启服务时没有 action，按偏好决定
                 if (Sidebar.isOn(this)) {
                     startAsForeground()
+                    ensureOverlay()
                     addStrip()
                 }
             }
@@ -180,7 +182,8 @@ class SidebarService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (nm.getNotificationChannel(CH_ID) == null) {
                     nm.createNotificationChannel(
-                        NotificationChannel(CH_ID, "侧边栏", NotificationManager.IMPORTANCE_LOW)
+                        // ★ 2026-11-29：降到 MIN —— 常驻通知只是为了不被杀，不该弹横幅/发声
+                        NotificationChannel(CH_ID, "侧边栏", NotificationManager.IMPORTANCE_MIN)
                             .apply { setShowBadge(false) }
                     )
                 }
@@ -227,11 +230,38 @@ class SidebarService : Service() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
+    /**
+     * 确保拿到「悬浮窗」权限（2026-11-29）。
+     *
+     * ★ 症状：开关打开后"跟没开一样"，屏右缘既没有把手、也唤不出面板。
+     *   原因：addStrip() 用 runCatching 包着，wm.addView 抛 SecurityException
+     *   被静默吞掉 —— 没权限时表现就是"什么都没发生"。
+     *   现在在加窗口之前先补授权（root 的 appops），并把失败原因打到日志里。
+     */
+    private fun ensureOverlay() {
+        try {
+            if (android.provider.Settings.canDrawOverlays(this)) return
+            // 两种写法在不同 ROM 上生效情况不同，都试一遍（失败不影响）
+            Root.execAndWait("appops set $packageName SYSTEM_ALERT_WINDOW allow")
+            Root.execAndWait("appops set $packageName android:system_alert_window allow")
+            android.util.Log.i(
+                "MIMUPro/Sidebar",
+                "overlay granted? " + android.provider.Settings.canDrawOverlays(this)
+            )
+        } catch (t: Throwable) {
+            android.util.Log.w("MIMUPro/Sidebar", "ensureOverlay: ${t.message}")
+        }
+    }
+
     private fun addStrip() {
         // 幂等：已经在屏上就不重复加（之前 onCreate/onStartCommand 各调一次，窗口加了两个）
         if (strip != null) return
 
         runCatching {
+            if (!android.provider.Settings.canDrawOverlays(this)) {
+                android.util.Log.w("MIMUPro/Sidebar", "addStrip: 没有悬浮窗权限，跳过")
+                return
+            }
             // ★ v3.9：把手改成**白色**（用户要求），并且加粗 3dp → 6dp、拉长 48dp → 64dp。
             //   原来用主色 + alpha 150，在深色应用上几乎看不见，用户根本不知道右边能滑。
             //   四个角都做成半圆 → 胶囊形，贴屏幕右缘时观感更完整。

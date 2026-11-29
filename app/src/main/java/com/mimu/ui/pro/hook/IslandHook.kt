@@ -900,6 +900,11 @@ object IslandHook {
                 if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
                 val key = sbn.key ?: continue
                 val pkg = sbn.packageName ?: continue
+                // ★ 2026-11-29 修复：**自己的通知不进岛**。
+                //   侧边栏是前台服务，必须常驻一条通知；它以前会被当成普通通知
+                //   浮到灵动通知里（用户看到"侧边栏常驻中"那条），既打扰又莫名其妙。
+                //   岛是给"别的应用"的通知用的，自己的状态不该占这个位置。
+                if (pkg == a.packageName) continue
                 // 前台应用过滤：正在用的应用不占岛
                 if (fgPkg != null && pkg == fgPkg) continue
                 alive.add(key)
