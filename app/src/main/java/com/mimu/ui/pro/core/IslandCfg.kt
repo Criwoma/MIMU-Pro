@@ -38,6 +38,8 @@ object IslandCfg {
     const val P_HIDE_FG = "persist.mimupro.island_hide_fg"
     // ── 2026-11-29：展开态的卡片高度**单独一个值**，不再和收起态共用 ──
     const val P_ITEM_X = "persist.mimupro.island_item_x"
+    /** 无操作自动隐藏：秒，0 = 不自动隐藏。默认 30。 */
+    const val P_AUTO_HIDE = "persist.mimupro.island_auto_hide"
 
     const val DEF_ON = 1
     const val DEF_MAX = 3
@@ -53,6 +55,9 @@ object IslandCfg {
     // ★ 实测：132dp 仍然装不下媒体卡（封面 46 + 标题 + 歌手 + 进度 + 三个播放键），
     //   卡片底部把控件整行裁掉了。164dp 才够；上限放宽到 240 给大字号留余量。
     const val DEF_ITEM_X = 164
+    const val DEF_AUTO_HIDE = 30
+    const val MIN_AUTO_HIDE = 5
+    const val MAX_AUTO_HIDE = 120
     const val MIN_ITEM_X = 110
     const val MAX_ITEM_X = 240
     /** 堆叠时下面每张卡片露出来的高度，越大越像扇形牌堆。 */
@@ -130,7 +135,8 @@ object IslandCfg {
         val bgMode: Int = 1,
         val bgPath: String = BG_FILE,
         val hideFg: Boolean = false,
-        val itemExpDp: Int = DEF_ITEM_X
+        val itemExpDp: Int = DEF_ITEM_X,
+        val autoHideSec: Int = DEF_AUTO_HIDE
     )
 
     /** 反射拿隐藏 API，任何失败都回落到默认值，绝不抛给宿主进程。 */
@@ -163,6 +169,8 @@ object IslandCfg {
         bgMode = intProp(P_BG_MODE, DEF_BG_MODE, MIN_BG_MODE, MAX_BG_MODE),
         bgPath = getProp(P_BG_PATH, BG_FILE),
         hideFg = intProp(P_HIDE_FG, DEF_HIDE_FG, 0, 1) == 1,
-        itemExpDp = intProp(P_ITEM_X, DEF_ITEM_X, MIN_ITEM_X, MAX_ITEM_X)
+        itemExpDp = intProp(P_ITEM_X, DEF_ITEM_X, MIN_ITEM_X, MAX_ITEM_X),
+        // 0 是合法值（永不自动隐藏），所以下限单独处理
+        autoHideSec = intProp(P_AUTO_HIDE, DEF_AUTO_HIDE, 0, MAX_AUTO_HIDE)
     )
 }

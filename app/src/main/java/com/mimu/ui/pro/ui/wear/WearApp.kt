@@ -676,6 +676,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
     var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
     var hideFg by remember { mutableStateOf(p.getBoolean("island_hide_fg", false)) }
+    var autoHide by remember { mutableStateOf(p.getInt("island_auto_hide", IslandCfg.DEF_AUTO_HIDE)) }
     var bgMsg by remember { mutableStateOf("") }
     val pickBg = com.mimu.ui.pro.ui.rememberIslandBgPicker(a) { ok, msg ->
         bgMsg = msg
@@ -699,6 +700,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             .putBoolean("island_bg_on", bgOn)
             .putInt("island_bg_mode", bgMode)
             .putBoolean("island_hide_fg", hideFg)
+            .putInt("island_auto_hide", autoHide)
             .apply()
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
         Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
@@ -711,6 +713,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
         Root.setProp(IslandCfg.P_BG_MODE, bgMode)
         Root.setProp(IslandCfg.P_HIDE_FG, if (hideFg) 1 else 0)
+        Root.setProp(IslandCfg.P_AUTO_HIDE, autoHide)
     }
 
     WearPage("灵动通知", if (on) "已启用" else "已关闭", back) {
@@ -739,6 +742,9 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             max = it; persist()
         }
         // ★ 2026-11-28：尺寸 / 透明度（用户要求岛能调长短、更透）
+        WSliderItem(15, "自动隐藏", autoHide, 0..IslandCfg.MAX_AUTO_HIDE, " 秒") {
+            autoHide = it; persist()
+        }
         WSliderItem(8, "卡片宽度", width, 0..IslandCfg.MAX_WIDTH, " dp") {
             width = it; persist()
         }

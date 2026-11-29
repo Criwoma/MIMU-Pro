@@ -181,6 +181,38 @@ object IslandWindow {
      * ★ static field / instance field 各取一次：8.x 上 `mViews` 在实例里，
      *   个别 ROM 挪到了静态；两种都试，取不到就当没有，回落独立窗口。
      */
+    /**
+     * 通知栏是否被拉下（2026-11-29）。
+     *
+     * ★ 为什么不用 IStatusBar 的事务码：这台设备是 Android 8.1，
+     *   `IStatusBar$Stub` 上没有 TRANSACTION_* 字段（实测
+     *   "shade watcher: no transaction codes found"），那条路走不通。
+     *
+     * ★ 改用**状态栏窗口高度**判断：通知栏拉下时，SystemUI 的状态栏窗口
+     *   会从几十像素撑到接近整屏 —— AOSP 系 ROM 都是这个行为；
+     *   反正我们本来就要遍历窗口列表（为了绑宿主），拿高度是顺手的事。
+     */
+    fun shadeExpanded(a: Application): Boolean = try {
+        val g = Class.forName("android.view.WindowManagerGlobal")
+        val inst = g.getMethod("getInstance").invoke(null)
+        val fViews = g.getDeclaredField("mViews").apply { isAccessible = true }
+        val fParams = g.getDeclaredField("mParams").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val views = fViews.get(inst) as? ArrayList<View> ?: return false
+        @Suppress("UNCHECKED_CAST")
+        val params = fParams.get(inst) as? ArrayList<WindowManager.LayoutParams> ?: return false
+        val screenH = a.resources.displayMetrics.heightPixels
+        for (i in 0 until minOf(views.size, params.size)) {
+            val lp = params.getOrNull(i) ?: continue
+            if (lp.type != TYPE_STATUS_BAR) continue
+            val v = views.getOrNull(i) ?: continue
+            if (v.height > screenH * 0.55f) return true
+        }
+        false
+    } catch (_: Throwable) {
+        false
+    }
+
     private fun statusBarRoot(): ViewGroup? {
         return try {
             val clz = Class.forName("android.view.WindowManagerGlobal")

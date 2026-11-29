@@ -1251,6 +1251,8 @@ fun IslandScreen(a: MainActivity) {
     var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
     // ★ 2026-11-29 新增：应用在前台时不显示它的通知（默认关闭）
     var hideFg by remember { mutableStateOf(p.getBoolean("island_hide_fg", false)) }
+    // ★ 2026-11-29：无操作自动隐藏（秒），0 = 不隐藏
+    var autoHide by remember { mutableStateOf(p.getInt("island_auto_hide", IslandCfg.DEF_AUTO_HIDE)) }
     var bgMsg by remember { mutableStateOf("") }
     val pickBg = rememberIslandBgPicker(a) { ok, msg ->
         bgMsg = msg
@@ -1279,6 +1281,7 @@ fun IslandScreen(a: MainActivity) {
             .putBoolean("island_bg_on", bgOn)
             .putInt("island_bg_mode", bgMode)
             .putBoolean("island_hide_fg", hideFg)
+            .putInt("island_auto_hide", autoHide)
             .apply()
         // SystemUI 侧每次心跳重读这些属性 —— 松手即生效，不用重启
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
@@ -1297,6 +1300,7 @@ fun IslandScreen(a: MainActivity) {
         Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
         Root.setProp(IslandCfg.P_BG_MODE, bgMode)
         Root.setProp(IslandCfg.P_HIDE_FG, if (hideFg) 1 else 0)
+        Root.setProp(IslandCfg.P_AUTO_HIDE, autoHide)
     }
 
     fun fire(n: Int) {
@@ -1432,6 +1436,10 @@ fun IslandScreen(a: MainActivity) {
                 onCheckedChange = { v -> ignoreSys = v; persist() }
             )
         }
+        IslandSlider(
+            "无操作自动隐藏", "秒", autoHide, 0..IslandCfg.MAX_AUTO_HIDE,
+            { autoHide = it }, { persist() }
+        )
         IslandSlider(
             "普通通知停留", "秒", timeout,
             IslandCfg.MIN_TIMEOUT..IslandCfg.MAX_TIMEOUT,

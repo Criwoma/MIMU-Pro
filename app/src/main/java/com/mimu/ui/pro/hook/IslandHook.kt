@@ -121,6 +121,12 @@ object IslandHook {
     @Volatile private var refreshQueued = false
     @Volatile private var topKey: String? = null
     @Volatile private var expanded = false       // 按一下展开全部（可下滑选择）
+
+    /** 通知栏是否被拉下（由 IStatusBar 事务码维护）。拉下时岛整体隐藏。 */
+    @Volatile private var shadeOpen = false
+
+    /** 最后一次交互时间：点击 / 长按都会刷新它，自动隐藏以此计时。 */
+    @Volatile private var lastActiveAt = SystemClock.uptimeMillis()
     @Volatile private var wasExpanded = false
     @Volatile private var expandedSig = ""       // 展开态内容签名，避免每秒重建打断滚动
     @Volatile private var expandedScroll = 0     // 重建后恢复滚动位置
@@ -651,6 +657,12 @@ object IslandHook {
             }
         }, 4000L)
 
+        try {
+            installShadeWatcher()
+        } catch (t: Throwable) {
+            log("shade watcher install failed: ${t.message}")
+        }
+
         log("bootstrap ok (stacked island + media session)")
     }
 
@@ -733,6 +745,27 @@ object IslandHook {
         if (!style.on) {
             releaseAll()
             return
+        }
+
+        // ★ 2026-11-29 新增（用户要求）：**下拉通知栏时岛自动隐藏**。
+        //   岛的意义是"不打扰地看一眼"，用户主动拉开通知栏时，
+        //   真正的通知列表已经铺满屏幕，岛再压在上面就是重复信息。
+        //   shadeOpen 由 IStatusBar$Stub.onTransact 的事务码维护（见 installShadeWatcher）。
+        if (shadeOpen || IslandWindow.shadeExpanded(a)) {
+            releaseAll()
+            return
+        }
+
+        // ★ 2026-11-29 新增：无操作 N 秒自动隐藏（默认 30，可关）。
+        //   计时基准是 lastActiveAt —— 任何一次点击/长按都会把它顶到当下，
+        //   所以"正在看岛"的时候不会突然消失。
+        if (style.autoHideSec > 0) {
+            val idle = SystemClock.uptimeMillis() - lastActiveAt
+            if (holding && idle > style.autoHideSec * 1000L) {
+                log("auto hide after ${style.autoHideSec}s idle")
+                releaseAll()
+                return
+            }
         }
         // ★ 2026-11-21 关键修复：这里原来有一行 `val sb = statusBar ?: return`。
         //
@@ -1474,7 +1507,10 @@ object IslandHook {
         val dm = ctx.resources.displayMetrics
         val density = dm.density
         val pad = (10 * density).toInt()
-        val iconPx = (itemPx * 0.46f).toInt().coerceAtLeast(24)
+        // ★ 2026-11-29：封面不再跟着卡片高度线性放大。
+        //   展开态卡片从 92 → 164dp 后，0.46 的系数把封面撑到 75dp，
+        //   一张图占了卡片一半，歌名反倒被挤。改成封顶 52dp（约 0.32 比例）。
+        val iconPx = (itemPx * 0.32f).toInt().coerceIn(28, (52 * density).toInt())
         val interactive = expandedMode || level == 0
 
         val card = LinearLayout(ctx).apply {
@@ -1619,7 +1655,14 @@ object IslandHook {
     ): View {
         val density = ctx.resources.displayMetrics.density
         val pad = (9 * density).toInt()
-        val cover = (itemPx - (14 * density).toInt()).coerceAtLeast(30)
+        // ★ 2026-11-29：展开态封面不再占满卡片高度。
+        //   164dp 的卡片里封面会是 150dp 见方 —— 一张图吃掉半个岛。
+        //   收起态保持原样（胶囊高度就是图的高度），展开态封顶 56dp。
+        val cover = if (expandedMode) {
+            minOf(itemPx - (14 * density).toInt(), (56 * density).toInt()).coerceAtLeast(30)
+        } else {
+            (itemPx - (14 * density).toInt()).coerceAtLeast(30)
+        }
         val interactive = expandedMode || level == 0
 
         val card = LinearLayout(ctx).apply {
@@ -1731,7 +1774,9 @@ object IslandHook {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val btnPx = (itemPx * 0.26f).toInt().coerceAtLeast(20)
+        // ★ 2026-11-29：按钮从 0.26 缩到 0.20，右边距 12 → 8dp。
+        //   164dp 的卡片里三个按钮原来排到右边缘外，第三个（下一首）会被裁掉。
+        val btnPx = (itemPx * 0.20f).toInt().coerceIn(22, (34 * density).toInt())
         val playing = m?.playing == true
         val specs = arrayOf(
             android.R.drawable.ic_media_previous,
@@ -1751,7 +1796,7 @@ object IslandHook {
                 }
             }
             row.addView(b, LinearLayout.LayoutParams(btnPx, btnPx).apply {
-                setMargins(0, (3 * density).toInt(), (12 * density).toInt(), 0)
+                setMargins(0, (2 * density).toInt(), (8 * density).toInt(), 0)
             })
         }
         col.addView(row, LinearLayout.LayoutParams(
@@ -1765,6 +1810,7 @@ object IslandHook {
     /** 堆叠态：点任意卡片 = 展开全部；展开态：点 = 打开对应通知。 */
     private fun bindCardClicks(card: View, n: Noti, expandedMode: Boolean) {
         card.setOnClickListener {
+            lastActiveAt = SystemClock.uptimeMillis()
             log("card click (expandedMode=$expandedMode, key=${n.key})")
             // ★ 2026-11-29 按新的交互定义改回：**点击 = 展开**。
             //   岛的第一职责是"看一眼、再决定"，不是"一点就跳走"——
@@ -1779,6 +1825,7 @@ object IslandHook {
             }
         }
         card.setOnLongClickListener {
+            lastActiveAt = SystemClock.uptimeMillis()
             log("card long press (expandedMode=$expandedMode, key=${n.key})")
             if (expandedMode) {
                 hideCard(n.key)
@@ -1968,6 +2015,53 @@ object IslandHook {
     // ------------------------------------------------------------------
     //  小工具
     // ------------------------------------------------------------------
+    /**
+     * 监听「通知栏被拉下 / 收起」（2026-11-29 新增）。
+     *
+     * ★ 为什么不 hook StatusBar 的展开方法：类名与方法是 ROM 混淆的，
+     *   换一版系统就失效。这里走 **AIDL 事务码**：
+     *   系统把「展开通知栏」下发给 SystemUI 时，最终会走
+     *   `com.android.internal.statusbar.IStatusBar$Stub.onTransact(code, ...)`，
+     *   而 TRANSACTION_* 这些常量定义在 framework 的接口里 —— 名字不会被混淆，
+     *   SystemUI 只混淆自己的实现类。所以拿事务码做判断是最稳的一条路。
+     */
+    private fun installShadeWatcher() {
+        try {
+            val cls = Class.forName("com.android.internal.statusbar.IStatusBar\$Stub")
+            fun code(name: String): Int? = try {
+                cls.getField(name).getInt(null)
+            } catch (_: Throwable) {
+                null
+            }
+            val open1 = code("TRANSACTION_animateExpandNotificationsPanel")
+            val open2 = code("TRANSACTION_animateExpandSettingsPanel")
+            val close1 = code("TRANSACTION_animateCollapsePanels")
+            if (open1 == null && close1 == null) {
+                log("shade watcher: no transaction codes found")
+                return
+            }
+            Hook.hookAllMethods(cls, "onTransact", object : MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val c = param.args.getOrNull(0) as? Int ?: return
+                    when (c) {
+                        open1, open2 -> if (!shadeOpen) {
+                            shadeOpen = true
+                            log("shade opened → hide island")
+                            queueRefresh()
+                        }
+                        close1 -> if (shadeOpen) {
+                            shadeOpen = false
+                            log("shade closed → island may show")
+                            queueRefresh()
+                        }
+                    }
+                }
+            })
+        } catch (t: Throwable) {
+            log("shade watcher failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
     /**
      * 打开一条通知对应的应用。
      *
