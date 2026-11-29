@@ -73,18 +73,26 @@ object Wallpaper {
     fun motion(c: Context): Boolean =
         c.getSharedPreferences(PREF, 0).getInt(K_MOTION, 0) == 1
 
+    /** 激进模式：变化更快、幅度更大（能明显看出在动）。 */
+    fun motionFast(c: Context): Boolean =
+        c.getSharedPreferences(PREF, 0).getInt(K_MOTION, 0) == 2
+
     fun customFile(c: Context): File = File(c.filesDir, "wallpaper.png")
 
     fun hasCustom(c: Context): Boolean = customFile(c).exists()
 
-    fun useCustom(c: Context): Boolean =
-        c.getSharedPreferences(PREF, 0).getInt(K_KIND, 0) == 1 && hasCustom(c)
+    /** 是否真的选了壁纸（-1 = 跟随主题，不额外铺一层）。 */
+    fun kind(c: Context): Int = c.getSharedPreferences(PREF, 0).getInt(K_KIND, -1)
 
-    fun setPreset(c: Context, index: Int, motion: Boolean) {
+    fun useCustom(c: Context): Boolean = kind(c) == 1 && hasCustom(c)
+
+    fun usePreset(c: Context): Boolean = kind(c) == 0
+
+    fun setPreset(c: Context, index: Int, motion: Boolean, fast: Boolean = false) {
         c.getSharedPreferences(PREF, 0).edit()
             .putInt(K_KIND, 0)
             .putInt(K_INDEX, index.coerceIn(0, presets.size - 1))
-            .putInt(K_MOTION, if (motion) 1 else 0)
+            .putInt(K_MOTION, if (!motion) 0 else if (fast) 2 else 1)
             .apply()
     }
 
@@ -110,7 +118,8 @@ object Wallpaper {
     fun brush(c: Context): Brush {
         val idx = remember { index(c) }
         val p = presets[idx]
-        val moving = remember { motion(c) }
+        val moving = remember { motion(c) || motionFast(c) }
+        val fast = remember { motionFast(c) }
         if (!moving) return Brush.verticalGradient(listOf(p.top, p.bottom))
 
         val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
@@ -119,15 +128,16 @@ object Wallpaper {
                 targetValue = 1f,
                 animationSpec = androidx.compose.animation.core.infiniteRepeatable(
                     animation = androidx.compose.animation.core.tween(
-                        durationMillis = 6000,
+                        durationMillis = if (fast) 1400 else 6000,
                         easing = androidx.compose.animation.core.LinearEasing
                     ),
                     repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
                 ),
                 label = "bgT"
             )
-        val top = androidx.compose.ui.graphics.lerp(p.top, p.bottom, t * 0.35f)
-        val bottom = androidx.compose.ui.graphics.lerp(p.bottom, p.top, t * 0.25f)
+        val k = if (fast) 0.75f else 0.35f
+        val top = androidx.compose.ui.graphics.lerp(p.top, p.bottom, t * k)
+        val bottom = androidx.compose.ui.graphics.lerp(p.bottom, p.top, t * (k * 0.8f))
         return Brush.verticalGradient(listOf(top, bottom))
     }
 }
@@ -154,6 +164,8 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
             return
         }
     }
+    // 默认「跟随主题」时不铺壁纸，让主题自己的底色透出来
+    if (!Wallpaper.usePreset(ctx)) return
     androidx.compose.foundation.layout.Box(
         modifier.fillMaxSize().background(Wallpaper.brush(ctx))
     )

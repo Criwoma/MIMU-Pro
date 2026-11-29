@@ -135,6 +135,8 @@ private const val R_ISLAND = "island"
 private const val R_A11Y = "a11y"
 private const val R_DIAG = "diag"
 private const val R_MARKET = "market"
+const val R_THEME = "theme-center"
+const val R_PLUGIN = "plugin-center"
 
 /*
  * ★ 2026-11-28：开发者选项（含密码门）**已经不在这棵树里了**。
@@ -178,7 +180,9 @@ private fun routeTitle(r: String): String = when (r) {
     R_ISLAND -> "灵动通知"
     R_A11Y -> "无障碍守护"
     R_DIAG -> "诊断与测试"
-    R_MARKET -> "市场与后台"
+    R_MARKET -> "市场"
+    R_THEME -> "主题中心"
+    R_PLUGIN -> "插件中心"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -354,6 +358,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_A11Y -> A11yScreen(a)
                         R_DIAG -> DiagScreen(a)
                         R_MARKET -> MarketScreen(a)
+                        // ★ Beta2.4：主题中心 / 插件中心
+                        R_THEME -> ThemeCenterScreen(a)
+                        R_PLUGIN -> MarketScreen(a)   // 插件中心先复用市场页（后续按 type 过滤）
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)
@@ -1165,6 +1172,15 @@ private fun SettingsScreen(
                 )
             }
         }
+        // ★ Beta2.4：主题中心放进「外观」里（它属于外观，不该单占一个入口）
+        // SETTINGS_THEME_ROW
+        BasicComponent(
+            title = "主题中心",
+            summary = "选一套皮 · 全局换色与背景",
+            onClick = { go(R_THEME) }
+        )
+        HxDivider()
+
         // ★ 2026-11-29 新增：背景壁纸（内置 12 套 + 自定义图片 + 动态）。
         //   做这个的直接原因：玻璃要透出"有结构的东西"才像玻璃，
         //   光调透明度、背后是一片淡渐变，看起来只会发灰。
@@ -1172,6 +1188,7 @@ private fun SettingsScreen(
         val bgCtx = androidx.compose.ui.platform.LocalContext.current
         var bgIdx by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.index(bgCtx)) }
         var bgMotion by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motion(bgCtx)) }
+        var bgFast by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motionFast(bgCtx)) }
         val pickWall = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.GetContent()
         ) { uri ->
@@ -1220,6 +1237,20 @@ private fun SettingsScreen(
                 onCheckedChange = { v ->
                     bgMotion = v
                     com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, bgIdx, v)
+                    bgVer++
+                }
+            )
+            HxDivider()
+            // ★ Beta2.4：激进模式 —— 变化更快、幅度更大，能明显看出壁纸在动
+            HxSwitch(
+                title = "激进动态",
+                summary = if (bgFast) "1.4 秒一次往复 · 幅度更大" else "关闭（保持温和）",
+                checked = bgFast,
+                onCheckedChange = { v ->
+                    bgFast = v
+                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(
+                        bgCtx, bgIdx, bgMotion, fast = v
+                    )
                     bgVer++
                 }
             )

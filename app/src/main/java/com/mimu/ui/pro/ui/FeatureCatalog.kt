@@ -137,7 +137,7 @@ object Catalog {
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
             Feature("about", "关于与诊断", "版本 · 运行状态 · 致谢 · 诊断", Icons.Rounded.Info),
             // 2026-11-20 新增：把任意应用挂进系统设置首页
-            Feature("shortcut", "设置捷径", "把应用挂进系统设置 · 像 MIMU Pro 一样", Icons.Rounded.Link),
+            Feature("shortcut", "设置捷径", "把应用挂进系统设置 · 像 MIMU Pro 一样", Icons.Rounded.Settings),
             // 2026-11-20 新增：GitHub Releases 更新检查
             Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh)
         )

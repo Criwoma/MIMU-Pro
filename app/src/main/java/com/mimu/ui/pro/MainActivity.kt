@@ -178,7 +178,20 @@ class MainActivity : ComponentActivity() {
                         // MIMUX：原有 miuix 界面
                         UiStyle.MIUIX -> {
                             ProvideWatchStyle(false) {
-                                MiuixTheme(colors = remember { mimuxColors() }) {
+                                MiuixTheme(
+                        colors = remember(com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity)) {
+                            val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
+                            if (t.id == "default") mimuxColors()
+                            else mimuxColors().copy(
+                                background = t.background,
+                                surface = t.surface,
+                                surfaceContainer = t.surface,
+                                surfaceContainerHigh = t.surface,
+                                primary = t.primary,
+                                onSurface = t.onSurface
+                            )
+                        }
+                    ) {
                                     AppRoot(
                                         a = this@MainActivity,
                                         initialRoute = route
@@ -193,7 +206,20 @@ class MainActivity : ComponentActivity() {
                 //   所以这里自己套一层 ProvideWatchStyle + MiuixTheme ——
                 //   否则在手表版里打开会没有 MiuixTheme，直接崩。
                 ProvideWatchStyle(false) {
-                    MiuixTheme(colors = remember { mimuxColors() }) {
+                    MiuixTheme(
+                        colors = remember(com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity)) {
+                            val t = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
+                            if (t.id == "default") mimuxColors()
+                            else mimuxColors().copy(
+                                background = t.background,
+                                surface = t.surface,
+                                surfaceContainer = t.surface,
+                                surfaceContainerHigh = t.surface,
+                                primary = t.primary,
+                                onSurface = t.onSurface
+                            )
+                        }
+                    ) {
                         DevHost(this@MainActivity)
                     }
                 }
