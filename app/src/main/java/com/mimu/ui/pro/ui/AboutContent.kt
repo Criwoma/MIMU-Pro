@@ -196,11 +196,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         )
     )
 
-    // ── ④ 诊断工具：保持内嵌（DiagContent 原样）──
-    Spacer(Modifier.height(14.dp))
-    SmallTitle(text = "诊断工具")
-    Spacer(Modifier.height(6.dp))
-    DiagContent(a)
+    // ★ 2026-12-04：诊断工具已从关于页移除（见 SubScreens 里的说明）。
 
     // ── ⑤ 致谢：官方 SmallTitle 分组 + Card 平铺（不再折叠）──
     Spacer(Modifier.height(14.dp))

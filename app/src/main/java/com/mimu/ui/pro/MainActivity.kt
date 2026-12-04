@@ -212,7 +212,11 @@ class MainActivity : ComponentActivity() {
                             surfaceContainer = t.surface,
                             surfaceContainerHigh = t.surface,
                             primary = t.primary,
-                            onSurface = t.onSurface
+                            onSurface = t.onSurface,
+                            // 2026-12-04：次要文字也跟着主题走。
+                            // miuix 的 onSurfaceVariantSummary 默认是 60% 黑，
+                            // 深色主题下不改它，副标题和说明文字会糊在深底上看不见。
+                            onSurfaceVariantSummary = t.onSurface.copy(alpha = 0.62f)
                         )
                     }
                 ) {
@@ -245,7 +249,11 @@ class MainActivity : ComponentActivity() {
                             surfaceContainer = t.surface,
                             surfaceContainerHigh = t.surface,
                             primary = t.primary,
-                            onSurface = t.onSurface
+                            onSurface = t.onSurface,
+                            // 2026-12-04：次要文字也跟着主题走。
+                            // miuix 的 onSurfaceVariantSummary 默认是 60% 黑，
+                            // 深色主题下不改它，副标题和说明文字会糊在深底上看不见。
+                            onSurfaceVariantSummary = t.onSurface.copy(alpha = 0.62f)
                         )
                     }
                 ) {

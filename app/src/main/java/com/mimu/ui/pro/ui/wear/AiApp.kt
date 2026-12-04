@@ -167,8 +167,6 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   于是点进去落到 WTool 的"这个页面还没做"占位页 ——
                     //   功能在、路不通，是比功能缺失更难发现的一种残缺。
                     "chargeboost" -> AChargeBoost(a, back)
-                    "webview" -> AWebView(a, back)
-                    "spoof" -> ASpoof(a, back)
                     "console" -> AConsole(a, back)
                     "cast" -> ACast(a, back)
                     "torch" -> ATorch(a, back)
@@ -824,10 +822,8 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
 @Composable
 private fun WTool(route: String, back: () -> Unit) {
     val title = when (route) {
-        "spoof" -> "系统伪装"
         "console" -> "root 控制台"
         "cast" -> "无线投屏"
-        "webview" -> "WebView"
         "timer" -> "秒表 / 倒计时"
         else -> "功能"
     }

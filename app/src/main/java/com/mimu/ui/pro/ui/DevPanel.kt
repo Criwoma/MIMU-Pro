@@ -314,37 +314,32 @@ private fun DevPanelContent(
         )
         Spacer(Modifier.height(10.dp))
 
-        // ── 界面风格（本次新增） ──
-        // ★ 需求「开发者选项里三风格也得能进去」：
-        //   这里放的就是三套界面的**直达入口** —— 不用先回到某个界面、
-        //   再从它的设置页绕一圈。选完立刻关面板，直接看到新界面。
-        DevSection("界面风格")
-        DevCard {
-            UiStyle.values().forEachIndexed { i, style ->
-                if (i > 0) HxDivider()
-                BasicComponent(
-                    title = style.label,
-                    summary = styleBlurb(style),
-                    endActions = {
-                        Switch(
-                            checked = a.uiStyleState.value == style,
-                            onCheckedChange = { v ->
-                                if (v) {
-                                    a.setUiStyle(style)
-                                    a.closeDev()
-                                }
-                            }
-                        )
-                    },
-                    // ★ onClick 必须显式写：MIMUX 的 BasicComponent 尾随 lambda
-                    //   会绑到 endActions 上，不写 onClick 就永远不触发（踩过）。
-                    onClick = {
-                        a.setUiStyle(style)
-                        a.closeDev()
-                    }
-                )
-            }
+        // ★ 2026-12-04 需求：常驻。
+        //   原来的规则是"长按关于页的版本条才进得来"，每次都要先摸到那个隐藏手势。
+        //   打开常驻之后，设置页顶部会直接出现「开发者选项」入口 ——
+        //   和安卓系统设置里"开发者选项"是一个道理：一旦开启，它就是设置里的常驻一级项。
+        //   状态落盘，关掉即恢复隐藏。
+        var devPersist by remember {
+            mutableStateOf(a.prefs().getBoolean("dev_persist", false))
         }
+        HxSwitch(
+            title = "常驻开发者选项",
+            summary = if (devPersist) {
+                "已常驻 · 设置页会出现「开发者选项」入口，不必再长按版本号"
+            } else {
+                "关闭时只能靠长按关于页的版本号进入"
+            },
+            checked = devPersist,
+            onCheckedChange = { v ->
+                devPersist = v
+                a.prefs().edit().putBoolean("dev_persist", v).apply()
+            }
+        )
+
+        // ★ 2026-12-04 需求：删除「界面风格」整块。
+        //   它原来是三套界面的直达入口，但设置 → 外观里已经有同样的一组，
+        //   两处并存只会让人不确定哪个才是"真正生效的那个"。
+        //   保留外观页那份（那才是使用者日常会去的地方）。
 
         // ★ 2026-11-28 需求：
         //   ① 灵动通知已经稳定 → 移到「系统增强」分类里当正式功能（见 FeatureCatalog）；
@@ -363,36 +358,9 @@ private fun DevPanelContent(
             onClick = { go("shortcut") }
         )
 
-        DevSection("注入")
-        // 只读展示：引擎与入口是启动时定死的，这里给个地方能一眼看到，
-        // 不用每次都去日志里翻。
-        // ★ 为什么不是直接问注入层要：引擎信息只活在**被注入的进程**里
-        //   （system_server / systemui），App 自己的进程根本不知道。
-        //   这里读的是注入层顺手落下的系统属性；没落下就如实写「见日志」，
-        //   不编一个看起来很像的值。
-        var hookText by remember { mutableStateOf("检测中…") }
-        LaunchedEffect(Unit) {
-            hookText = withContext(Dispatchers.IO) {
-                val engine = Root.prop("persist.mimupro.engine")
-                val entry = Root.prop("persist.mimupro.entry")
-                buildString {
-                    append("引擎　").append(engine.ifBlank { "见日志 MIMUPro" }).append('\n')
-                    append("入口　").append(entry.ifBlank { "见日志 MIMUPro" }).append('\n')
-                    append("作用域　systemui / settings / phone / system")
-                }
-            }
-        }
-        Card(Modifier.fillMaxWidth()) {
-            BasicText(
-                text = hookText,
-                modifier = Modifier.padding(16.dp),
-                style = TextStyle(
-                    fontSize = 11.5.sp,
-                    lineHeight = 18.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-        }
+        // ★ 2026-12-04 需求：删除「注入」整块（只读展示引擎/入口/作用域）。
+        //   这些信息属于排障用的内部状态，日常看它没有意义；
+        //   真出问题时翻日志（persist.mimupro.engine / entry）更准。
 
         // ─────────────────────────────────────────────────────────────
         //  调试

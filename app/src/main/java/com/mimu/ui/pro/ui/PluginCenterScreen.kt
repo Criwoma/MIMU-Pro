@@ -70,8 +70,63 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
         else "已安装：$n"
     }
 
+    // ★ 2026-12-04 需求：支持上传 APP。
+    //   这里的"上传"= 从本机选一个 APK 交给系统安装器（不是传到云端仓库）——
+    //   插件与应用的安装在这个 App 里都是本机行为，不需要账号也不需要网络。
+    //   Android 7+ 禁止 file:// 直传，所以先落一份到 cacheDir，再用 FileProvider 出 URI。
+    val pickApk = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching {
+            val tmp = java.io.File(ctx.cacheDir, "upload_app.apk")
+            ctx.contentResolver.openInputStream(uri)?.use { ins ->
+                tmp.outputStream().use { outs -> ins.copyTo(outs) }
+            } ?: return@runCatching false
+            val share = androidx.core.content.FileProvider.getUriForFile(
+                ctx, "${ctx.packageName}.fileprovider", tmp
+            )
+            ctx.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                    setDataAndType(share, "application/vnd.android.package-archive")
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+            true
+        }.getOrDefault(false)
+        msg = if (ok) "已交给系统安装器" else "这个文件装不了，换一个 APK 试试"
+    }
+
     Scaffold { pad ->
-        LazyColumn(Modifier.padding(pad)) {
+        // ★ 2026-12-04 需求：下滑加载环，用 miuix 官方 PullToRefresh。
+        //   它自带下拉手势、环形指示器与"下拉刷新/松开刷新"文案，
+        //   比自己拿 SwipeRefresh 拼一套更贴合 MIMUX 的观感。
+        //   刷新动作复用已有的 pull()（拉在线清单），不会重复请求。
+        androidx.compose.foundation.layout.Box(Modifier.padding(pad)) {
+        top.yukonga.miuix.kmp.basic.PullToRefresh(
+            isRefreshing = loading,
+            onRefresh = { pull() }
+        ) {
+        LazyColumn {
+            // ★ 2026-12-04 需求：上传插件与 APP 的入口，放在最上面 ——
+            //   这是"往里加东西"的动作，应该比"看已装了什么"更早看到。
+            item { SmallTitle("上传") }
+            item {
+                Card(Modifier.padding(horizontal = 12.dp)) {
+                    BasicComponent(
+                        title = "上传插件",
+                        summary = "选一个插件包（manifest.json 或 zip）",
+                        onClick = { pickPlugin.launch("*/*") }
+                    )
+                    HorizontalDivider()
+                    BasicComponent(
+                        title = "上传应用",
+                        summary = "选一个 APK，交给系统安装器",
+                        onClick = { pickApk.launch("*/*") }
+                    )
+                }
+            }
             item { SmallTitle("已安装") }
             item {
                 Card(Modifier.padding(horizontal = 12.dp)) {
@@ -230,5 +285,7 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
                 }
             }
         }
+        }   // PullToRefresh
+        }   // Box(padding)
     }
 }

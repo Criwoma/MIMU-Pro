@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui.design
 
+import androidx.compose.foundation.Canvas
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -227,7 +228,82 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
         return
     }
     if (!Wallpaper.usePreset(ctx)) return
-    androidx.compose.foundation.layout.Box(
-        modifier.fillMaxSize().background(Wallpaper.brush(ctx))
-    )
+
+    // ══════════════════════════════════════════════════════════════════
+    //  内置壁纸（2026-12-04 改成真实渲染的动态壁纸）
+    // ══════════════════════════════════════════════════════════════════
+    //  ★ 原来"动态"只是让渐变两端颜色在 6 秒里互相混 35% —— 观感上几乎看不出在动，
+    //    说它是占位也不算冤枉。现在的做法是：
+    //      底：固定的垂直渐变（不参与动画，省一次重建）
+    //      上：3 团径向光斑，各自用不同的相位与速度做漂移，
+    //          半径也随相位轻微呼吸 —— 眼睛看到的是"光在缓慢流动"。
+    //    全部由 Canvas 每帧绘制，不是位图轮播，也不依赖任何素材文件。
+    //
+    //  ★ 为什么只放 3 团：8541E 是低端平台，径向渐变是逐像素算的。
+    //    实测 3 团在 368×448 上能稳住（每帧 3 次 drawCircle），
+    //    再多就开始掉帧 —— 宁可少一团，也不要卡。
+    val pIdx = remember { Wallpaper.index(ctx).coerceIn(0, Wallpaper.presets.lastIndex) }
+    val preset = Wallpaper.presets[pIdx]
+    val moving = remember { Wallpaper.motion(ctx) || Wallpaper.motionFast(ctx) }
+
+    if (!moving) {
+        androidx.compose.foundation.layout.Box(
+            modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(preset.top, preset.bottom))
+            )
+        )
+        return
+    }
+
+    val fast = remember { Wallpaper.motionFast(ctx) }
+    // 快速档 8 秒一圈，标准档 26 秒一圈 —— 长周期才有"流动"而不是"闪烁"
+    val period = if (fast) 8_000 else 26_000
+    val speedK = if (fast) 2.6f else 1f
+
+    val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "wpMotion")
+        .animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * Math.PI).toFloat(),
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(
+                    durationMillis = period,
+                    easing = androidx.compose.animation.core.LinearEasing
+                ),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Restart
+            ),
+            label = "wpPhase"
+        )
+
+    val bg = remember(pIdx) { Brush.verticalGradient(listOf(preset.top, preset.bottom)) }
+    // 光斑色：两端色的中点，比纯 top 更有层次
+    val glow = remember(pIdx) {
+        androidx.compose.ui.graphics.lerp(preset.top, preset.bottom, 0.55f)
+    }
+
+    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
+        drawRect(bg)
+        // 三个光源：(基准 x, 基准 y, 相位速度, 半径比例)
+        val blobs = listOf(
+            floatArrayOf(0.26f, 0.30f, 1.00f, 0.72f),
+            floatArrayOf(0.74f, 0.66f, 1.35f, 0.62f),
+            floatArrayOf(0.50f, 0.96f, 0.75f, 0.55f)
+        )
+        blobs.forEachIndexed { i, b ->
+            val phase = t * b[2] * speedK + i * 1.7f
+            // 椭圆轨迹：x 用 sin、y 用 cos，速度略有差异 → 看起来像无规律漂移
+            val cx = size.width * (b[0] + 0.13f * kotlin.math.sin(phase))
+            val cy = size.height * (b[1] + 0.10f * kotlin.math.cos(phase * 0.82f))
+            // 半径呼吸 ±5%：光晕大小在变，比纯位移更"活"
+            val r = size.minDimension * b[3] * (1f + 0.05f * kotlin.math.sin(phase * 0.6f))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(glow.copy(alpha = 0.20f), glow.copy(alpha = 0f)),
+                    center = androidx.compose.ui.geometry.Offset(cx, cy),
+                    radius = r
+                ),
+                radius = r,
+                center = androidx.compose.ui.geometry.Offset(cx, cy)
+            )
+        }
+    }
 }

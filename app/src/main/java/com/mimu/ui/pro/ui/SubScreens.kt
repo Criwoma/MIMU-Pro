@@ -124,120 +124,11 @@ internal fun InfoCard(text: String) {
 //  WebView 锁定
 // =====================================================================
 
-@Composable
-fun WebViewScreen(a: MainActivity) {
-    var info by remember { mutableStateOf("--") }
-
-    LaunchedEffect(Unit) {
-        info = withContext(Dispatchers.IO) {
-            val pkg = Root.execAndWait(
-                "dumpsys webviewupdate | grep -m1 'Current WebView package'"
-            ).trim().ifEmpty { "未知" }
-            val ver = Root.execAndWait(
-                "dumpsys package com.google.android.webview | grep -m1 versionName"
-            ).trim()
-            pkg + "\n" + ver
-        }
-    }
-
-    PageShell {
-        SectionTitle("当前实现")
-        InfoCard(info)
-
-        SectionTitle("操作")
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "锁定为系统默认",
-                summary = "把 WebView 实现切回系统自带版本",
-                onClick = {
-                    Root.exec(
-                        "cmd webviewupdate set-webview-implementation com.google.android.webview",
-                        onDone = { out -> a.toast(out.ifBlank { "已执行" }) }
-                    )
-                }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "查看已安装实现",
-                summary = "列出可切换的 WebView 包",
-                onClick = {
-                    Root.exec(
-                        "cmd webviewupdate get-allowed-packages",
-                        onDone = { out -> a.toast(out.take(120).ifBlank { "无输出" }) }
-                    )
-                }
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        InfoCard("切换 WebView 实现可能让正在运行的应用重启，属正常现象。")
-    }
-}
-
-// =====================================================================
-//  系统伪装
-// =====================================================================
-
-@Composable
-fun SpoofScreen(a: MainActivity) {
-    var model by remember { mutableStateOf("--") }
-    var display by remember { mutableStateOf("--") }
-    var fota by remember { mutableStateOf("--") }
-
-    fun reload() {
-        Thread {
-            val m = Root.prop("ro.product.model", "?")
-            val d = Root.prop("ro.build.display.id", "?")
-            val f = Root.prop("ro.fota.version", "?")
-            a.runOnUiThread { model = m; display = d; fota = f }
-        }.start()
-    }
-    LaunchedEffect(Unit) { reload() }
-
-    PageShell {
-        SectionTitle("当前机型")
-        InfoCard("型号　$model\n显示 ID　$display\n固件版本　$fota")
-
-        SectionTitle("伪装")
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "伪装为 MIMU 3.2",
-                summary = "改型号与显示 ID，重启后仍需重新设置",
-                onClick = {
-                    Root.exec(
-                        "resetprop ro.product.model 'M60t'\n" +
-                                "resetprop ro.build.display.id 'MIMU 3.2'\n" +
-                                "resetprop ro.fota.version 'MIMU 3.2'",
-                        onDone = { a.toast("已伪装，部分位置需重启生效") }
-                    )
-                    reload()
-                }
-            )
-            HxDivider()
-            HxDivider()
-            BasicComponent(
-                title = "还原真实值",
-                summary = "把三项属性改回原始值",
-                onClick = {
-                    Root.exec(
-                        "resetprop ro.product.model '$model'\n" +
-                                "resetprop ro.build.display.id '$display'\n" +
-                                "resetprop ro.fota.version '$fota'",
-                        onDone = { a.toast("已还原") }
-                    )
-                    reload()
-                }
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        InfoCard("resetprop 是临时覆盖，重启后回到原始值；如需持久，需要写 resetprop -n 或开机脚本。")
-    }
-}
-
-// =====================================================================
-//  root 控制台
-// =====================================================================
+// ★ 2026-12-04 需求：删除「WebView 锁定」与「系统伪装」两个功能页。
+//   两页的实现（WebViewScreen / SpoofScreen）已整体移除，
+//   对应的 Catalog 条目与路由也一并清掉 —— 不留"点了没反应"的死入口。
+//   历史：SpofScreen 曾负责改写 ro.product.model / display.id 等属性，
+//   用途有限且容易被系统 OTA 覆盖，按需求下线。
 
 @Composable
 fun ConsoleScreen(a: MainActivity) {
@@ -450,7 +341,19 @@ fun CastScreen(a: MainActivity) {
         HxRow(
             title = statusTitle,
             summary = statusSummary,
-            onClick = { openSystemCast() }
+            onClick = {
+                // 已连接 → 断开；未连接 → 触发系统重新扫描并留在本页
+                if (state?.activeName != null) {
+                    if (WifiDisplay.disconnect(a)) {
+                        Toast.makeText(a, "已断开", Toast.LENGTH_SHORT).show()
+                    } else {
+                        openSystemCast()
+                    }
+                } else {
+                    WifiDisplay.rescan(a, true)
+                    Toast.makeText(a, "正在扫描接收端", Toast.LENGTH_SHORT).show()
+                }
+            }
         )
 
         SectionTitle("已发现设备")
@@ -479,8 +382,14 @@ fun CastScreen(a: MainActivity) {
                         )
                     )
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = { openSystemCast() }) {
-                        BasicText("打开系统投屏页")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            WifiDisplay.rescan(a, true)
+                            Toast.makeText(a, "正在扫描接收端", Toast.LENGTH_SHORT).show()
+                        }) { BasicText("重新扫描") }
+                        Button(onClick = { openSystemCast() }) {
+                            BasicText("系统投屏页")
+                        }
                     }
                 }
             } else {
@@ -489,7 +398,17 @@ fun CastScreen(a: MainActivity) {
                     BasicComponent(
                         title = d.name,
                         summary = if (d.available) "可用 · ${d.address}" else "不可用 · ${d.address}",
-                        onClick = { openSystemCast() }
+                        // ★ 2026-12-04 接管：点设备直接在应用内发起连接（root 提权 + 反射）。
+                        //   失败才退到系统投屏页 —— 保证功能在任何机型上都不会"点了没反应"。
+                        onClick = {
+                            val ok = WifiDisplay.connect(a, d.address)
+                            if (ok) {
+                                Toast.makeText(a, "正在连接「${d.name}」", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(a, "接管失败，转到系统投屏页", Toast.LENGTH_SHORT).show()
+                                openSystemCast()
+                            }
+                        }
                     )
                 }
             }
@@ -497,11 +416,12 @@ fun CastScreen(a: MainActivity) {
 
         SectionTitle("说明")
         InfoCard(
-            "Miracast 的传输链路由系统 WFD 服务承担，发起连接的 connectWifiDisplay() " +
-                    "需要 CONFIGURE_WIFI_DISPLAY 权限（system|signature），" +
-                    "这是签名级权限，root 也拿不到。\n\n" +
-                    "所以这里只读系统扫到的设备与连接状态，真正连由系统投屏页完成 —— " +
-                    "市面上的第三方投屏 App 走的也都是这条路。"
+            "点设备即可在本页直接连接，不必再进系统设置。\n\n" +
+                    "连接走的是系统 WFD 服务的 connectWifiDisplay()，它要求 " +
+                    "CONFIGURE_WIFI_DISPLAY 这个签名级权限。本应用会先用 root 把自己提权，" +
+                    "再反射调用 —— 所以\u300c本页直连\u300d需要 root 生效。\n\n" +
+                    "没有 root、或本机 WFD 服务被厂商移除时，会自动退回系统投屏页，" +
+                    "功能不会因此消失。"
         )
     }
 }
@@ -1685,179 +1605,12 @@ fun A11yScreen(a: MainActivity) {
     }
 }
 
-// =====================================================================
-//  诊断与测试（原来散在 /d/temp 里的脚本与临时验证，全部收进这里）
-// =====================================================================
+// ★ 2026-12-04 需求：诊断工具整块移除。
+//   里面有报告导出、环境说明、通知测试、灵动通知测试 —— 属于排障用的内部面板，
+//   留在「关于」页只会把使用者最想看的版本/致谢挤到屏幕外。
+//   真需要看注入状态时用 LSPosed 日志（persist.mimupro.engine / entry），比这里准。
+//   对应路由 R_DIAG 与 Catalog 条目也已一并清掉。
 
-/**
- * DiagScreen —— 一站式自检。
- *
- * 这个页面替代了开发期散落在项目外的那些东西：
- *   · `logcat | grep MIMUPro`        → 注入自检
- *   · `dumpsys accessibility`        → 无障碍状态
- *   · `cat /data/system/mimu_a11y_*` → 谁关了无障碍
- *   · 临时广播发测试通知              → 通知 / 灵动通知测试
- *   · 手工 adb 拉状态                 → 一键报告
- *
- * 采集全部走 Root.exec（后台线程 + 单队列 + 去重），不会卡 UI。
- */
-@Composable
-fun DiagScreen(a: MainActivity) {
-    PageShell { DiagContent(a) }
-}
-
-/**
- * DiagContent —— 诊断工具**本体**，不带外层骨架（PageShell）。
- *
- * ★ 2026-11-20 需求：「关于」和「诊断」合成一页，诊断不能再单独成一页。
- *   把内容和骨架拆开，它就能原样嵌进「关于与诊断」的折叠分类里；
- *   需要独立页面时，上面的 DiagScreen 包一层 PageShell 即可。
- */
-@Composable
-fun DiagContent(a: MainActivity) {
-    var report by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }
-
-    val scope = rememberCoroutineScope()
-
-    fun collect() {
-    msg = "正在采集…"
-    // 用 ; 串成一行：su -c 只接一个字符串，多行虽然也能跑，但单行最不容易被引号搞坏
-    val cmd = listOf(
-        "echo '=== root ==='" + ";" + "id",
-        "echo '=== 模块路径 ==='" + ";" + "pm path com.mimu.ui.pro",
-        "echo '=== 框架 ==='" + ";" + "ls -d /data/adb/lspd /data/adb/modules/zygisksu /data/adb/modules/zygisk_vector 2>/dev/null",
-        "echo '=== 注入日志 ==='" + ";" +
-                "logcat -d -t 8000 2>/dev/null | grep -aE 'MIMUPro|Failed to instantiate class com.mimu' | tail -30",
-        "echo '=== 无障碍服务 ==='" + ";" + "settings get secure enabled_accessibility_services",
-        "echo '=== 无障碍总开关 ==='" + ";" + "settings get secure accessibility_enabled",
-        "echo '=== 守护属性 ==='" + ";" + "getprop persist.mimupro.a11y_guard; getprop persist.mimupro.a11y_interval",
-        "echo '=== 已记住快照 ==='" + ";" + "cat ${A11yCfg.F_SNAPSHOT} 2>/dev/null",
-        "echo '=== 被谁关掉（抓栈）==='" + ";" + "cat ${A11yCfg.F_TRACE} 2>/dev/null",
-        "echo '=== 灵动通知配置 ==='" + ";" +
-                "getprop persist.mimupro.island_on; getprop persist.mimupro.island_item",
-        "echo '=== 性能档 ==='" + ";" + "getprop persist.mimupro.perf_mode"
-    ).joinToString(";")
-
-    Root.exec(cmd, dedupKey = "diag:collect") { out ->
-        report = out.ifBlank { "(没有输出：确认 root 可用)" }
-        msg = ""
-    }
-    }
-
-    fun export() {
-    if (report.isBlank()) {
-        msg = "先点一次「采集」，有内容才能导出"
-        return
-    }
-    msg = "正在导出…"
-    val path = "/sdcard/mimu_diag.txt"
-    // 用 heredoc 避免把内容里的引号/换行搞坏
-    val cmd = "cat > $path <<'MIMUEOF'\n" + report + "\nMIMUEOF"
-    Root.exec(cmd, dedupKey = "diag:export") {
-        msg = "已导出到 $path"
-    }
-    }
-
-    fun testNoti(n: Int) {
-    repeat(n) { i ->
-        a.sendBroadcast(
-            Intent(TestNotiReceiver.ACTION)
-                .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-                .putExtra("t", "诊断测试 ${i + 1}")
-                .putExtra("c", "第 ${i + 1} 条 · 堆叠检查")
-        )
-    }
-    msg = "已发 $n 条测试通知"
-    }
-
-    fun clearNoti() {
-    a.sendBroadcast(
-        Intent(TestNotiReceiver.ACTION_CLEAR)
-            .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-    )
-    msg = "已清除测试通知"
-    }
-
-    SectionTitle("采集")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { collect() }) { BasicText("采集状态") }
-        Button(onClick = { export() }) { BasicText("导出报告") }
-    }
-    if (msg.isNotBlank()) {
-        Spacer(Modifier.height(6.dp))
-        BasicText(
-            text = msg,
-            style = TextStyle(fontSize = 11.sp, color = MiuixTheme.colorScheme.primary)
-        )
-    }
-    InfoCard(
-        "「采集状态」一次抓完：root、模块路径、框架、注入日志、\n" +
-                "无障碍服务与总开关、守护属性、快照、被关掉的调用栈、\n" +
-                "灵动通知与性能档的当前值。\n" +
-                "「导出报告」写到 /sdcard/mimu_diag.txt，方便直接发给别人看。"
-    )
-
-    SectionTitle("注入自检")
-    InfoCard(
-        "看下面报告里的「注入日志」，正常应该出现：\n" +
-                "· MIMUPro: engine=libxposed-101, entry=libxposed-entry[...]  → 101 生效\n" +
-                "· MIMUPro: engine=xposed-bridge-100 …                          → 回落到兼容层\n" +
-                "· Failed to instantiate class com.mimu.ui.pro.hook...           → 入口又坏了\n" +
-                "没有第一行也没有第三行，说明当前进程根本没被注入 —— 先查作用域。"
-    )
-
-    SectionTitle("通知 / 灵动通知测试")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { testNoti(3) }) { BasicText("连发 3 条") }
-        Button(onClick = { testNoti(6) }) { BasicText("连发 6 条") }
-    }
-    Spacer(Modifier.height(6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { clearNoti() }) { BasicText("清除测试通知") }
-        Button(onClick = { a.sendBroadcast(Intent("com.mimu.ui.pro.ISLAND_RESET")) }) {
-            BasicText("恢复灵动通知")
-        }
-    }
-
-    SectionTitle("报告")
-    if (report.isBlank()) {
-        InfoCard("还没有采集。点上面「采集状态」。")
-    } else {
-        Card(Modifier.fillMaxWidth()) {
-            BasicText(
-                text = report,
-                modifier = Modifier.padding(12.dp),
-                style = TextStyle(
-                    fontSize = 10.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-        }
-    }
-
-    SectionTitle("说明")
-    InfoCard(
-        "开发期的构建脚本、作用域同步、状态抓取已经全部收进项目：\n" +
-                "· tools/build.sh　　构建 + 签名\n" +
-                "· tools/deploy.sh　 安装 + 同步 Vector 作用域 + 重启目标进程\n" +
-                "· tools/diag.sh　　 命令行版的一键诊断（和本页采的是同一批数据）\n" +
-                "项目根目录与 /d/temp 里的临时截图、构建日志、JVM 崩溃日志已经清掉。"
-    )
-}
-
-// =====================================================================
-//  市场
-// =====================================================================
-
-/**
- * MarketScreen —— 市场（MIMUX 版，功能最全：能配数据源）。
- *
- * 三件事：
- *   ① 数据源：GitHub 官方 / 镜像加速 / 自定义 JSON
- *   ② 条目：点 apk 类型 → 下载 + root 静默安装；link 类型 → 浏览器
- *   ③ 蓝奏云：分享页链接会在下载前现场解析成直链（直链有时效，不能提前存）
- */
 @Composable
 fun MarketScreen(a: MainActivity) {
     var source by remember { mutableStateOf(Market.source(a)) }

@@ -172,8 +172,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "mood" -> WMood(a, back)
                             r == "update" -> WUpdate(a, back)
                             // 这次补齐的六个：之前手表版没有，MIMUX 有 → 功能残缺
-                            r == "webview" -> WWebView(a, back)
-                            r == "spoof" -> WSpoof(a, back)
                             r == "console" -> WConsole(a, back)
                             r == "cast" -> WCast(a, back)
                             r == "torch" -> WTorch(a, back)
@@ -1120,10 +1118,8 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
 @Composable
 private fun WTool(route: String, back: () -> Unit) {
     val title = when (route) {
-        "spoof" -> "系统伪装"
         "console" -> "root 控制台"
         "cast" -> "无线投屏"
-        "webview" -> "WebView"
         "timer" -> "秒表 / 倒计时"
         else -> "功能"
     }

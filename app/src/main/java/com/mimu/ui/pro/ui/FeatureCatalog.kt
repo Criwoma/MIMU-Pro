@@ -66,7 +66,7 @@ object Catalog {
         key = "sys",
         title = "系统增强",
         short = "系统",
-        summary = "无障碍 · 性能 · 快充 · 侧边栏",
+        summary = "无障碍 · 性能 · 快充 · 侧边栏 · 投屏",
         icon = Icons.Rounded.Bolt,
         items = listOf(
             // ★ 2026-11-27 需求：灵动通知功能尚不成熟，从日常入口撤下，
@@ -80,26 +80,25 @@ object Catalog {
             // ★ 2026-11-28 需求：灵动通知已经稳定，从开发者选项**移出来**当正式功能。
             //   它本来就是这套 App 的招牌（「有通知就浮出来」），藏在开发者选项里没道理。
             Feature("island", "灵动通知", "通知浮出胶囊 · 尺寸/透明/背景可调", Icons.Rounded.Notifications),
-            Feature("console", "root 控制台", "白名单命令直连 su", Icons.Rounded.Build),
-            Feature("sidebar", "侧边栏", "右缘白色把手 · 一组两列", Icons.Rounded.Menu)
+            // ★ 2026-12-04 修复：这里原来还有一条 Feature("console", "root 控制台"),
+            //   和上面的 root-console 是同一个东西 —— 列表里出现两行一模一样的入口，
+            //   点进去也是同一页。已删掉重复项，只保留 root-console。
+            Feature("sidebar", "侧边栏", "右缘白色把手 · 一组两列", Icons.Rounded.Menu),
+            // ★ 2026-12-04 需求：无线投屏从「应用与投屏」搬进「系统增强」。
+            //   那个分类删掉了 WebView 锁定与系统伪装之后只剩投屏一项，
+            //   单独占一个底栏格子不划算；投屏本身就是"跟系统较劲"，归这里更顺。
+            Feature("cast", "无线投屏", "应用内直接搜索并连接设备", Icons.Rounded.Cast)
         )
     )
 
-    // ── 应用与投屏：装东西、换身份、投屏 ──
-    // ★ 2026-11-20 需求：**「市场」从这里撤下** —— 它只属于开发者选项，
-    //    正常路径（本分类）里点不到、也打不开。见 ui/AppRoot.kt 的 DevOptionsScreen。
-    private val APPS = FeatureGroup(
-        key = "apps",
-        title = "应用与投屏",
-        short = "应用",
-        summary = "WebView · 伪装 · 投屏",
-        icon = Icons.Rounded.Web,
-        items = listOf(
-            Feature("webview", "WebView 锁定", "固定系统 WebView 版本", Icons.Rounded.Web),
-            Feature("spoof", "系统伪装", "伪装机型与版本 · 一键还原", Icons.Rounded.Security),
-            Feature("cast", "无线投屏", "投到电视 / 车机", Icons.Rounded.Cast)
-        )
-    )
+    // ── 应用与投屏：整组已移除（2026-12-04）──
+    // ★ 需求：删掉「WebView 锁定」与「系统伪装」，剩下的「无线投屏」搬进系统增强。
+    //   于是这个分类空了 —— 与其留一个空格子，不如把底栏还给其余四类。
+    //   删掉的三个功能对应的路由与页面也一并清理了（见 AppRoot / SubScreens），
+    //   不留"点了没反应"的死条目。
+    //
+    // ★ 2026-11-20 历史备注（已随本组删除而失效）：「市场」曾从这里撤下，
+    //   只保留在开发者选项里；现在市场有自己的底栏入口。
 
     // ── 外观与动效 ──
     private val LOOK = FeatureGroup(
@@ -152,11 +151,11 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于与诊断 · 设置捷径 · 应用更新 · 外观",
+        summary = "关于 · 设置捷径 · 应用更新",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
-            Feature("about", "关于与诊断", "版本 · 运行状态 · 致谢 · 诊断", Icons.Rounded.Info),
+            Feature("about", "关于", "版本 · 运行状态 · 致谢", Icons.Rounded.Info),
             // 2026-11-20 新增：把任意应用挂进系统设置首页
             Feature("shortcut", "设置捷径", "把应用挂进系统设置 · 像 MIMU Pro 一样", Icons.Rounded.Settings),
             // 2026-11-20 新增：GitHub Releases 更新检查
@@ -164,7 +163,9 @@ object Catalog {
         )
     )
 
-    val groups: List<FeatureGroup> = listOf(SYSTEM, APPS, LOOK, MARKET, SETTINGS)
+    // ★ 2026-12-04：APPS 组已删（WebView 锁定 / 系统伪装移除，投屏并入系统增强）。
+    //   底栏回到四格：系统 / 外观 / 市场 / 设置。
+    val groups: List<FeatureGroup> = listOf(SYSTEM, LOOK, MARKET, SETTINGS)
 
     /** 扁平的全部功能项（AI 版网格 / 搜索用）。 */
     val all: List<Feature> = groups.flatMap { it.items }

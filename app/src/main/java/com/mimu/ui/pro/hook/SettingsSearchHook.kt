@@ -189,6 +189,19 @@ object SettingsSearchHook {
         val root = act.window?.decorView as? ViewGroup ?: return
         if (!touched.add(root)) return
 
+        // ★ 2026-12-04：新增总开关（MIMU Pro → 设置 → 系统设置搜索）。
+        //   为什么用属性而不是 SharedPreferences：
+        //     这段代码跑在 **com.android.settings 进程**里，
+        //     读 MIMU Pro 自己的 shared_prefs 是跨应用的，SELinux 大概率拒绝；
+        //     而 SystemProperties 是全局可读的，写一次两个进程都能看到。
+        //   默认开启：老用户升级上来行为不变，想去掉的人在 App 里关。
+        val enabled = runCatching {
+            val cl = Class.forName("android.os.SystemProperties")
+            val get = cl.getMethod("get", String::class.java)
+            (get.invoke(null, "persist.mimupro.settings_search") as? String) != "0"
+        }.getOrDefault(true)
+        if (!enabled) return
+
         val ctx = act
         val dens = ctx.resources.displayMetrics.density
         val barH = (BAR_HEIGHT_DP * dens + 0.5f).toInt()

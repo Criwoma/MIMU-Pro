@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.json.JSONObject
 import java.io.File
 import java.util.zip.ZipFile
@@ -140,8 +141,34 @@ object ThemeCenter {
     fun currentId(c: Context): String =
         c.getSharedPreferences(PREF, 0).getString(K_ID, "default") ?: "default"
 
-    fun current(c: Context): Theme =
-        all(c).firstOrNull { it.id == currentId(c) } ?: builtIns[0]
+    fun current(c: Context): Theme {
+        val t = all(c).firstOrNull { it.id == currentId(c) } ?: builtIns[0]
+        return t.withReadableText()
+    }
+
+    /**
+     * 深色主题自动反色（2026-12-04）。
+     *
+     * ★ 为什么要在这里做，而不是改每一处：
+     *   界面里读 onSurface 的地方有 70 多处（状态卡、行标题、说明文字…），
+     *   逐个加判断既改不完、也一定会漏。放在 [current] 这个唯一出口上，
+     *   所有调用点自动拿到"已经保证可读"的版本。
+     *
+     * 判据（实测阈值）：
+     *   · 背景亮度 < 0.45 → 视为深色底（夜航 / 深海 / 酒红 都在这个区间）
+     *   · 文字亮度 < 0.55 → 说明字体本身是深色，在深底上会糊成一片
+     *   两条同时成立才替换成白色，浅色主题和"已经配好浅字"的深色主题都不受影响。
+     *
+     * ★ 用 luminance() 而不是自己算 RGB 平均：
+     *   luminance 是按 sRGB 的相对亮度加权的（绿权重最高），和"人眼看着有多亮"一致；
+     *   简单平均会把纯蓝算成和纯黄一样亮，判断就错了。
+     */
+    private fun Theme.withReadableText(): Theme {
+        val bgLum = background.luminance()
+        if (bgLum >= 0.45f) return this                    // 浅底，不动
+        if (onSurface.luminance() >= 0.55f) return this    // 已经是浅字，不动
+        return copy(onSurface = Color(0xFFF2F2F7))          // iOS 的 systemGray6，比纯白柔和
+    }
 
     /** 内置 + 已安装的第三方主题。 */
     fun all(c: Context): List<Theme> = builtIns + installed(c)

@@ -110,4 +110,47 @@ object WifiDisplay {
     /** 已连接（含正在连接）判断。 */
     fun isConnected(state: State?): Boolean =
         state != null && (state.activeName != null || state.connecting)
+
+    // ══════════════════════════════════════════════════════════════════
+    //  应用内接管（2026-12-04）
+    // ══════════════════════════════════════════════════════════════════
+    //  需求：「投屏直接在应用内操作，不要再跳系统设置」。
+    //
+    //  ★ 为什么需要 root：
+    //    发起连接要 DisplayManager.connectWifiDisplay()，它是 @hide，
+    //    而且调用方必须持有 CONFIGURE_WIFI_DISPLAY —— 这是 signature 级权限，
+    //    普通应用申请了也拿不到（安装时被忽略）。
+    //    所以流程是：先用 root `pm grant` 把自己提权（幂等，重复执行无害），
+    //    再反射调用。8.1 上没有 hidden API 限制，反射可以直接命中。
+    //
+    //  ★ 失败就退回系统页：
+    //    厂商改写、WFD 服务缺失、权限被拒都可能导致这一步失败。
+    //    这里一律返回 false，由界面决定要不要退到系统投屏页 ——
+    //    不能因为"一次性接管"做不成，就让整个投屏功能不可用。
+
+    /** 连接一台接收端。成功返回 true。 */
+    fun connect(c: Context, address: String): Boolean = runCatching {
+        Root.execAndWait(
+            "pm grant ${c.packageName} android.permission.CONFIGURE_WIFI_DISPLAY 2>/dev/null"
+        )
+        val dm = c.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        dm.javaClass.getMethod("connectWifiDisplay", String::class.java)
+            .invoke(dm, address)
+        true
+    }.getOrDefault(false)
+
+    /** 断开当前连接。 */
+    fun disconnect(c: Context): Boolean = runCatching {
+        val dm = c.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        dm.javaClass.getMethod("disconnectWifiDisplay").invoke(dm)
+        true
+    }.getOrDefault(false)
+
+    /** 让系统重新扫描接收端（应用内点「刷新」时用）。 */
+    fun rescan(c: Context, enable: Boolean = true): Boolean = runCatching {
+        val dm = c.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        dm.javaClass.getMethod("requestWifiDisplayScan", Boolean::class.java)
+            .invoke(dm, enable)
+        true
+    }.getOrDefault(false)
 }

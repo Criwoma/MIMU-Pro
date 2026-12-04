@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import top.yukonga.miuix.kmp.extra.SuperSwitch
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -122,9 +123,10 @@ private val DOCK_HEIGHT = 52.dp
 private val DOCK_RESERVE = 100.dp
 
 private const val KEY_FLOAT_DOCK = "floating_dock"
+/** 底栏是否用 MIMUX 官方导航组件（2026-12-04）。 */
+private const val KEY_DOCK_OFFICIAL = "dock_official"
 
-private const val R_WEBVIEW = "webview"
-private const val R_SPOOF = "spoof"
+// 2026-12-04：R_WEBVIEW / R_SPOOF 已随功能下线删除
 private const val R_CONSOLE = "console"
 private const val R_EYECARE = "eyecare"
 private const val R_CAST = "cast"
@@ -132,7 +134,7 @@ private const val R_SIDEBAR = "sidebar"
 private const val R_ABOUT = "about"
 private const val R_ISLAND = "island"
 private const val R_A11Y = "a11y"
-private const val R_DIAG = "diag"
+// 2026-12-04：R_DIAG 已随诊断工具下线删除
 
 /** Root 控制台：任意命令 + 授权状态（2026-11-29）。 */
 private const val R_ROOT = "root-console"
@@ -191,8 +193,6 @@ private fun routeTitle(r: String): String = when (r) {
     R_PERF -> "性能选择"
     R_CHARGE -> "快充加速"
     R_SETTINGS -> "软件设置"
-    R_WEBVIEW -> "WebView 锁定"
-    R_SPOOF -> "系统伪装"
     R_CONSOLE -> "root 控制台"
     R_EYECARE -> "护眼模式"
     R_CAST -> "无线投屏"
@@ -200,7 +200,6 @@ private fun routeTitle(r: String): String = when (r) {
     R_ABOUT -> "关于与诊断"
     R_ISLAND -> "灵动通知"
     R_A11Y -> "无障碍守护"
-    R_DIAG -> "诊断与测试"
     R_ROOT -> "Root 控制台"
     R_MARKET -> "市场"
     R_THEME -> "主题中心"
@@ -238,6 +237,12 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     var tab by remember { mutableStateOf(0) }
     var route by remember { mutableStateOf(initialRoute) }
     var floating by remember { mutableStateOf(a.prefs().getBoolean(KEY_FLOAT_DOCK, false)) }
+    // ★ 2026-12-04 需求：底栏是否使用 MIMUX 官方控件。
+    //   官方那套是 miuix 的 NavigationBar / FloatingNavigationBar ——
+    //   带自己的选中指示器、图标+文字联动、"浮起"时的 DisplayMode 动画。
+    //   默认关：现有手绘胶囊是调过的，不想让所有人被迫换掉；
+    //   想用官方的在自己打开（且只在悬浮模式下提供这个选项，见外观页）。
+    var dockOfficial by remember { mutableStateOf(a.prefs().getBoolean(KEY_DOCK_OFFICIAL, false)) }
 
     // ★ 2026-11-20：加了返回栈。
     //   以前只有一个 `route` 变量，返回一律 `route = ""` —— 深两层就丢路：
@@ -373,8 +378,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                             },
                             go = { navTo(it) }
                         )
-                        R_WEBVIEW -> WebViewScreen(a)
-                        R_SPOOF -> SpoofScreen(a)
                         R_CONSOLE -> ConsoleScreen(a)
                         R_EYECARE -> EyeCareScreen(a)
                         R_CAST -> CastScreen(a)
@@ -391,7 +394,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_TIMER -> TimerScreen(a)
                         R_ISLAND -> IslandScreen(a)
                         R_A11Y -> A11yScreen(a)
-                        R_DIAG -> DiagScreen(a)
                         R_ROOT -> RootConsoleScreen(a)
                         R_MARKET -> MarketScreen(a)
                         // ★ Beta2.4：主题中心 / 插件中心
@@ -424,6 +426,11 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                                 onFloatingChange = { v ->
                                     floating = v
                                     a.prefs().edit().putBoolean(KEY_FLOAT_DOCK, v).apply()
+                                },
+                                officialDock = dockOfficial,
+                                onOfficialDockChange = { v ->
+                                    dockOfficial = v
+                                    a.prefs().edit().putBoolean(KEY_DOCK_OFFICIAL, v).apply()
                                 },
                                 go = { navTo(it) }
                             )
@@ -518,8 +525,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 BottomBar(
                     floating = floating,
                     tab = tab,
-                    onTab = { tab = it }
-                )
+                    onTab = { tab = it },
+            official = dockOfficial
+        )
             }
         }
     }
@@ -548,10 +556,50 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
 private fun BottomBar(
     floating: Boolean,
     tab: Int,
-    onTab: (Int) -> Unit
+    onTab: (Int) -> Unit,
+    official: Boolean = false
 ) {
     // 标签取自 Catalog 的 short 短名：加分类只改 FeatureCatalog 一处，底栏自动跟着变
     val labels = Catalog.groups.map { it.short }
+
+    // ★ 2026-12-04 需求：可选用 MIMUX 官方导航控件。
+    //   官方那套在悬浮形态下就是 FloatingNavigationBar —— 它自带
+    //   "浮起/贴合"的 DisplayMode 过渡、选中指示器、图标文字联动，
+    //   比手绘胶囊更像一个"系统组件"。默认仍走手绘（那是调过的），
+    //   想换的人在外观页打开。
+    if (official) {
+        val icons = Catalog.groups.map { it.icon }
+        if (floating) {
+            top.yukonga.miuix.kmp.basic.FloatingNavigationBar(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                labels.forEachIndexed { i, label ->
+                    FloatingNavigationBarItem(
+                        selected = i == tab,
+                        onClick = { onTab(i) },
+                        icon = icons[i],
+                        label = label
+                    )
+                }
+            }
+        } else {
+            top.yukonga.miuix.kmp.basic.NavigationBar(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                labels.forEachIndexed { i, label ->
+                    NavigationBarItem(
+                        selected = i == tab,
+                        onClick = { onTab(i) },
+                        icon = icons[i],
+                        label = label
+                    )
+                }
+            }
+        }
+        return
+    }
 
     // 胶囊选项卡本体（两种形态共用同一份，只有外面那层壳不同）
     val row: @Composable () -> Unit = {
@@ -613,10 +661,22 @@ private fun BottomBar(
             }
         }
     } else {
+        // ★ 2026-12-04 修复「悬浮模式只改了高度、效果不足」：
+        //   原来贴底和悬浮的差别只有 padding 12→14、圆角 22→28、alpha 0.72→0.80，
+        //   实际观感几乎一样。现在悬浮形态补三件事，让它真的"浮"起来：
+        //     ① 一层柔和外阴影（贴底形态没有，因为贴底本来就不该有影子）
+        //     ② 左右内缩更大（20dp），四周留白把底栏和内容切开
+        //     ③ 底部再多留 6dp，手势条区域不打架
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.10f),
+                    spotColor = Color.Black.copy(alpha = 0.18f)
+                )
         ) {
             GlassSurface(
                 modifier = Modifier.fillMaxWidth(),
@@ -1161,6 +1221,17 @@ private fun SettingsScreen(
         //   第一版是硬编码的「关于与诊断」一行，结果新加的「设置捷径」「应用更新」
         //   只进了 Catalog、没进界面 —— 关于页统计显示 19 项，设置页却只有 1 行。
         //   现在 Catalog 里加什么，这里就自动多一行，不会再漏。
+        // ★ 2026-12-04 需求：开发者选项常驻后，设置页顶部出现直达入口。
+        //   只在常驻开关打开时出现 —— 关掉就恢复"长按版本号"的隐藏入口。
+        if (a.prefs().getBoolean("dev_persist", false)) {
+            SectionTitleMx("开发者选项")
+            HxRow(
+                title = "开发者选项",
+                summary = "已常驻 · 点此打开",
+                onClick = { a.openDev() }
+            )
+        }
+
         SectionTitleMx("关于")
         ItemCard {
             Catalog.group("settings")?.items?.forEachIndexed { i, f ->
@@ -1247,7 +1318,29 @@ private fun SettingsScreen(
         }
 
         SectionTitleMx("功能开关")
-                HxSwitch(
+        // ★ 2026-12-04 新增：系统设置搜索的总开关。
+        //   这条搜索是注入到「系统设置」里的（见 hook/SettingsSearchHook），
+        //   所以开关状态走系统属性而不是 SharedPreferences —— 那个进程读不到我们的偏好。
+        //   改完要重进一次系统设置才生效（Hook 只在 Activity 创建时挂一次）。
+        var searchOn by remember {
+            mutableStateOf(
+                runCatching {
+                    val cl = Class.forName("android.os.SystemProperties")
+                    val get = cl.getMethod("get", String::class.java)
+                    (get.invoke(null, "persist.mimupro.settings_search") as? String) != "0"
+                }.getOrDefault(true)
+            )
+        }
+        HxSwitch(
+            title = "系统设置搜索",
+            summary = "在系统设置里叠一条悬浮搜索条，可直达具体设置页（改完重进系统设置生效）",
+            checked = searchOn,
+            onCheckedChange = { v ->
+                searchOn = v
+                Root.setProp("persist.mimupro.settings_search", if (v) 1 else 0)
+            }
+        )
+        HxSwitch(
             title = "调试日志",
             summary = "把内部状态写入 LSPosed 日志，排障用",
             checked = debug,
@@ -1283,6 +1376,8 @@ private fun AppearanceScreen(
     a: MainActivity,
     floating: Boolean,
     onFloatingChange: (Boolean) -> Unit,
+    officialDock: Boolean,
+    onOfficialDockChange: (Boolean) -> Unit,
     go: (String) -> Unit
 ) {
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
@@ -1300,17 +1395,18 @@ private fun AppearanceScreen(
             //   于是"切到某套界面后就回不去"）。
             UiStyle.values().forEach { style ->
                 if (style != UiStyle.values().first()) HxDivider()
-                BasicComponent(
+                // ★ 2026-12-04 需求：开关改用官方控件。
+                //   原来这里是 BasicComponent + endActions{ Switch } 手拼的，
+                //   裸 Switch 在 endActions 里的尺寸与配色跟官方行不一致
+                //   （轨道偏小、选中色不跟随主题），看起来就是"外观异常"。
+                //   SuperSwitch 是官方整行组件：状态色取自 MiuixTheme 的 primary、
+                //   点击整行都能切、summary 的排版也是官方那套。
+                SuperSwitch(
                     title = style.label,
                     // 描述只有一份：core/StylePref.kt 里的 UiStyle.blurb（三套界面共用）
                     summary = style.blurb,
-                    endActions = {
-                        Switch(
-                            checked = a.uiStyleState.value == style,
-                            onCheckedChange = { v -> if (v) a.setUiStyle(style) }
-                        )
-                    },
-                    onClick = { a.setUiStyle(style) }
+                    checked = a.uiStyleState.value == style,
+                    onCheckedChange = { v -> if (v) a.setUiStyle(style) }
                 )
             }
         }
@@ -1516,24 +1612,20 @@ private fun AppearanceScreen(
         ItemCard {
             WatchThemeMode.values().forEach { m ->
                 if (m != WatchThemeMode.values().first()) HxDivider()
-                BasicComponent(
+                // ★ 2026-12-04：同「界面风格」，换官方 SuperSwitch（裸 Switch 样式不一致）
+                SuperSwitch(
                     title = m.label,
                     summary = when (m) {
                         WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"
                         WatchThemeMode.LIGHT -> "冷白底 · 白天/户外更清楚"
                         WatchThemeMode.DARK -> "OLED 真黑 · 手表默认，最省电"
                     },
-                    endActions = {
-                        Switch(watchTheme == m, { v ->
-                            if (v) {
-                                watchTheme = m
-                                WatchThemePref.write(a, m)
-                            }
-                        })
-                    },
-                    onClick = {
-                        watchTheme = m
-                        WatchThemePref.write(a, m)
+                    checked = watchTheme == m,
+                    onCheckedChange = { v ->
+                        if (v) {
+                            watchTheme = m
+                            WatchThemePref.write(a, m)
+                        }
                     }
                 )
             }
@@ -1557,12 +1649,33 @@ private fun AppearanceScreen(
         //     ② 通知权限单独检测 —— 被系统屏蔽时保活通知发不出去，进程更容易被回收；
         //     ③ 为什么必须常驻：后台普通进程会被 LMK 优先回收，侧边栏就"唤不出来"了。
         SectionTitleMx("底栏")
-                HxSwitch(
+        HxSwitch(
             title = "悬浮底栏",
-            summary = "底栏浮起为圆角玻璃容器（官方 TabRow 胶囊选项卡）",
+            summary = if (floating) {
+                "已开启 · 底栏浮成一枚玻璃胶囊，四周留白"
+            } else {
+                "关闭时底栏贴着屏幕底部，只做内缩与圆角"
+            },
             checked = floating,
             onCheckedChange = { onFloatingChange(it) }
         )
+
+        // ★ 2026-12-04 需求：悬浮开启时，下方提供「使用 MIMUX 官方控件」。
+        //   官方那套是 FloatingNavigationBar / NavigationBar —— 带图标、选中指示器、
+        //   以及浮起/贴合之间的形态过渡，比自己画的文字胶囊更"像系统组件"。
+        //   只在悬浮模式提供：贴底形态下手绘版更贴合小屏密度，不必多一个选择去纠结。
+        if (floating) {
+            HxSwitch(
+                title = "使用 MIMUX 官方控件",
+                summary = if (officialDock) {
+                    "已启用 · 底栏由官方导航组件渲染（图标 + 文字 + 指示器）"
+                } else {
+                    "关闭时用自绘胶囊（只有文字，更省空间）"
+                },
+                checked = officialDock,
+                onCheckedChange = { onOfficialDockChange(it) }
+            )
+        }
 
         // 护眼模式：它是一条"套一层琥珀遮罩"的独立页，这里只放入口
         SectionTitleMx("护眼")
