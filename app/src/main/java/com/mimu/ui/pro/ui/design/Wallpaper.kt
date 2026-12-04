@@ -180,12 +180,26 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
                 runCatching { BitmapFactory.decodeFile(themeBg.absolutePath) }.getOrNull()
             }
             if (bmp != null) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = modifier.fillMaxSize()
-                )
+                // ★ 2026-11-29 用户反馈「背景打开以后根本没法用」：
+                //   主题背景图往往是一张照片/亮色插画，而卡片是半透的（surface 0xB3），
+                //   图直接顶到文字上，字就糊了。这里在图上面盖一层**主题底色遮罩**，
+                //   强度由主题的 scrim 决定（作者没写但给了图 → 默认 0.22）。
+                //   这一层是全局的：三套界面、所有子页都走这个 WallpaperBg，
+                //   所以「透明时全局显示什么」= 这张图 + 这层遮罩，不会有的页有、有的页没有。
+                val veil = if (th.scrim > 0f) th.scrim else 0.22f
+                androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(th.background.copy(alpha = veil))
+                    )
+                }
                 return
             }
         }

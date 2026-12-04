@@ -144,7 +144,9 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                     AnimatedContent(
                         targetState = route,
-                        transitionSpec = { UiTransitions.page(targetState.isNotEmpty(), reduced) },
+                        // 2026-12-04：手表版改为纵向推入（pageVertical）——
+                            // watchOS 的页面栈是上下堆叠，左右滑是手机的隐喻
+                            transitionSpec = { UiTransitions.pageVertical(targetState.isNotEmpty(), reduced) },
                         label = "wearNav",
                         modifier = Modifier.fillMaxSize()
                     ) { r ->
@@ -160,7 +162,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "perf" -> WPerf(a, back)
                             r == "sidebar" -> WSidebar(a, back)
                             r == "eyecare" -> WEyeCare(a, back)
-                            r == "loadanim" -> WLoadAnim(a, back)
                             r == "weather" -> WWeather(a, back)
                             r == "about" -> WAbout(a, back)
                             r == "diag" -> WDiag(a, back)
@@ -337,7 +338,6 @@ internal fun titleOf(route: String): String = when (route) {
     "perf" -> "性能选择"
     "sidebar" -> "侧边栏"
     "eyecare" -> "护眼"
-    "loadanim" -> "启动动画"
     "weather" -> "天气"
     "about" -> "关于"
     "diag" -> "诊断"
@@ -1011,41 +1011,6 @@ private fun WEyeCare(a: MainActivity, back: () -> Unit) {
         WSliderItem(1, "浓度", alpha, 8..32, "%") { v ->
             alpha = v
             if (on) EyeCare.set(a, true, v)
-        }
-    }
-}
-
-@Composable
-private fun WLoadAnim(a: MainActivity, back: () -> Unit) {
-    val p = a.prefs()
-    var on by remember { mutableStateOf(p.getBoolean("anim_on", true)) }
-    // 默认 900：三环一次填满 620ms + 收尾，正好走完一个完整动作
-    var ms by remember { mutableStateOf(p.getInt("anim_ms", MotionSpec.LOADER_CAP_MS.toInt())) }
-
-    WearPage("启动加载态", if (on) "上限 ${ms}ms" else "已关闭", back) {
-        enter(0) {
-            WToggle("显示加载态", "三环一次填满，不循环", Icons.Rounded.PlayArrow, on) { v ->
-                on = v
-                // 只写偏好：闸门（LaunchGate）读的是 prefs，原生层只负责窗口背景
-                p.edit().putBoolean("anim_on", v).apply()
-            }
-        }
-        // 上限而不是"停留时长"：准备完就放行，只有卡住时才会用到这个上限
-        WSliderItem(
-            1, "最长等待", ms,
-            MotionSpec.LOADER_MIN_MS.toInt()..MotionSpec.LOADER_MAX_MS.toInt(), "ms"
-        ) { v ->
-            ms = v
-            p.edit().putInt("anim_ms", v).apply()
-        }
-        item {
-            Text(
-                "最短 ${MotionSpec.LOADER_MIN_MS}ms（保证能看到一次填满），" +
-                        "到上限无条件放行。",
-                style = MaterialTheme.typography.caption3,
-                color = WearSubText,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
         }
     }
 }

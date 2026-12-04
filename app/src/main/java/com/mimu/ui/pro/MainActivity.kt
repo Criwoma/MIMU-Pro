@@ -1,5 +1,8 @@
 package com.mimu.ui.pro
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -181,6 +184,20 @@ class MainActivity : ComponentActivity() {
                     // MIMUX：原有 miuix 界面
                     UiStyle.MIUIX -> {
                         ProvideWatchStyle(false) {
+                            // 2026-12-04 完整换皮：字号倍率 + 尺寸（间距）倍率。
+                            //   走 LocalDensity 一次性影响全局所有 fontSize 与 dp ——
+                            //   不必逐处改 TextStyle，也不会漏掉哪个页面。
+                            //   范围在 ThemeCenter 里收窄到 0.92-1.08：手表屏太小，放大会溢出。
+                            //   （字体族 font 字段暂不全局应用：界面用 BasicText，
+                            //    它不读 LocalTextStyle，要换字体得逐处改样式，留作后续。）
+                            val skinTheme = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
+                            val skinDensity = LocalDensity.current
+                            CompositionLocalProvider(
+                                LocalDensity provides Density(
+                                    density = skinDensity.density * skinTheme.densityScale,
+                                    fontScale = skinDensity.fontScale * skinTheme.fontScale
+                                )
+                            ) {
                             MiuixTheme(
                     colors = remember(
                         com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
@@ -204,6 +221,7 @@ class MainActivity : ComponentActivity() {
                                     initialRoute = route
                                 )
                             }
+                            }   // <- CompositionLocalProvider（换皮：字号/尺寸倍率）
                         }
                     }
                 }

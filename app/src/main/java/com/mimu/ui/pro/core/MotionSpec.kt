@@ -104,4 +104,15 @@ object MotionSpec {
     const val SPRING_DAMPING_DRAWER = 0.80f
     const val SPRING_DAMPING_STILL = 1.00f
     const val SPRING_STIFFNESS = 420f
+
+    /**
+     * 列表卡片「走近时浮起」的弹簧（2026-12-04 收口）。
+     *
+     * ★ 原来这组参数直接硬编码在 AppRoot 的 animateFloatAsState 里，
+     *   属于绕过 token 的散装动效。搬到这里之后，AI 版与 MIMUX 用同一组手感。
+     *   damping 0.86 = 略欠阻尼，收尾会微微一顿（"像真的浮起来"）；
+     *   stiffness 用 VeryLow（50）—— 刚度低才慢，快了就变成"啪"地一下。
+     */
+    const val SPRING_CARD_DAMPING = 0.86f
+    const val SPRING_CARD_STIFFNESS = 50f
 }

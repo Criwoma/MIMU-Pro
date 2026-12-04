@@ -24,6 +24,29 @@ object FileBrowser {
     /** 默认落在「下载」——主题包/插件基本都从这里来。 */
     const val START = "/sdcard/Download"
 
+    /**
+     * 起始目录（2026-12-04 加固）。
+     *
+     * ★ 为什么不再直接用 [START]：
+     *   原来写死 `/sdcard/Download`，可这台机器上那个目录可能**根本不存在**
+     *   （没有下载过东西、或者用户清过），于是进页面就是一片空白，
+     *   看起来像"文件选择坏了"。现在按顺序挑第一个真实存在的目录，
+     *   最后总能落到存储根，至少能看到东西。
+     */
+    fun startDir(): String {
+        val candidates = listOf(
+            "/sdcard/Download",
+            "/storage/emulated/0/Download",
+            "/sdcard",
+            "/storage/emulated/0"
+        )
+        for (p in candidates) {
+            val ok = runCatching { File(p).isDirectory }.getOrDefault(false)
+            if (ok) return p
+        }
+        return START
+    }
+
     data class Entry(
         val name: String,
         val path: String,

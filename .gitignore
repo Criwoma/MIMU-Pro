@@ -4,6 +4,8 @@ modules/ios-motion/build/
 local.properties
 *.apk
 *.zip
+# 在线插件仓库的包要入库（App 从 raw 拉取，不进库等于插件中心永远是空的）
+!plugins/pkgs/*.zip
 /D:/DevTools
 
 # JVM 崩溃日志

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "updated": "2026-11-29",
+  "note": "MIMU Pro 在线插件清单。加插件：在 assets/plugins/<id>/ 放 manifest.json，然后跑 tools/make_plugin_repo.py 并提交 plugins/ 目录。",
+  "plugins": [
+    {
+      "id": "low_power",
+      "name": "省电模式",
+      "summary": "一键打开系统的省电策略（降频、限制后台）",
+      "version": "1.0",
+      "author": "Criwoma",
+      "pkg": "plugins/pkgs/low_power.zip",
+      "size_kb": 1,
+      "tags": [
+        "工具",
+        "省电"
+      ],
+      "official": true
+    },
+    {
+      "id": "screen_on",
+      "name": "屏幕常亮",
+      "summary": "看表时不再自动熄屏，退出插件目录即恢复",
+      "version": "1.0",
+      "author": "Criwoma",
+      "pkg": "plugins/pkgs/screen_on.zip",
+      "size_kb": 1,
+      "tags": [
+        "工具"
+      ],
+      "official": true
+    },
+    {
+      "id": "theme_maker",
+      "name": "主题制作器",
+      "summary": "可视化挑色 + 实时预览，保存即生效；也能在网页里编辑",
+      "version": "1.0",
+      "author": "Criwoma",
+      "pkg": "plugins/pkgs/theme_maker.zip",
+      "size_kb": 4,
+      "screen": "theme-maker",
+      "web": "theme_editor.html",
+      "tags": [
+        "外观",
+        "主题"
+      ],
+      "official": true
+    }
+  ]
+}

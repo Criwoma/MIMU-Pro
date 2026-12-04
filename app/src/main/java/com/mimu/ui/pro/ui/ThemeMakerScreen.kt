@@ -1,7 +1,6 @@
 package com.mimu.ui.pro.ui
 
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,6 +79,40 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
     var baseIdx by remember { mutableIntStateOf(0) }
     var accentIdx by remember { mutableIntStateOf(0) }
     var radius by remember { mutableIntStateOf(18) }
+    // ★ 2026-11-29：「透明的时候全局显示什么」这件事的两个旋钮。
+    //   卡片不透明度 = surface 的 alpha；背景遮罩 = 给主题背景图盖一层底色的强度。
+    //   两者合起来决定"背景能不能透出来、字还看不看得清"。
+    var cardAlpha by remember { mutableIntStateOf(70) }   // 30–100
+    var scrim by remember { mutableIntStateOf(0) }        // 0–60（百分比）
+    // 2026-12-04 完整换皮：字号与尺寸（间距）倍率，百分比存放便于滑块用整数
+    var fontPct by remember { mutableIntStateOf(100) }    // 85–130
+    var densityPct by remember { mutableIntStateOf(100) } // 92–108
+    // 上一次保存出来的主题 id：上传返回键图要往这个主题目录里写
+    var lastSaved by remember { mutableStateOf<String?>(null) }
+
+    // 选图 → 拷进缓存 → 写进主题目录（主题目录在 filesDir，content:// 的流不能久留）
+    val pickBack = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val id = lastSaved ?: ThemeCenter.installed(ctx).lastOrNull()?.id
+        if (id == null) {
+            Toast.makeText(ctx, "先「保存并启用」，再换按钮图片", Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        val ok = runCatching {
+            val tmp = File(ctx.cacheDir, "btn_back_src.png")
+            ctx.contentResolver.openInputStream(uri)?.use { ins ->
+                tmp.outputStream().use { outs -> ins.copyTo(outs) }
+            } ?: return@runCatching false
+            ThemeCenter.setAsset(ctx, id, "back", tmp)
+        }.getOrDefault(false)
+        Toast.makeText(
+            ctx,
+            if (ok) "返回键图片已更新" else "这张图用不了，换一张（png/jpg）",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
     val base = bases[baseIdx]
     val primary = accents[accentIdx]
@@ -226,6 +259,111 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                 }
             }
 
+            // ── 字号与尺寸（2026-12-04 完整换皮）─────────────────────────
+            // ★ 这两个滑块改的是全局 LocalDensity：所有 fontSize 和 dp 一起缩放，
+            //   不需要逐页调样式。手表屏只有 368x448，所以上限压得比较保守，
+            //   放太大按钮会互相挤在一起。
+            item { SmallTitle("字号与尺寸") }
+            item {
+                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text(
+                            text = "字号 $fontPct%",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
+                        )
+                        Slider(
+                            value = fontPct.toFloat(),
+                            onValueChange = { fontPct = it.toInt().coerceIn(85, 130) },
+                            valueRange = 85f..130f,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = if (fontPct < 95) "偏小 · 一屏能多看几行"
+                            else if (fontPct <= 105) "标准"
+                            else "偏大 · 字更清楚，行数变少",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
+                        )
+                        HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                        Text(
+                            text = "尺寸与间距 $densityPct%",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
+                        )
+                        Slider(
+                            value = densityPct.toFloat(),
+                            onValueChange = { densityPct = it.toInt().coerceIn(92, 108) },
+                            valueRange = 92f..108f,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "整体缩放：卡片高度、图标、留白一起变。太大会挤，太小会空",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
+                        )
+                    }
+                }
+            }
+
+            // ── 通透感 ───────────────────────────────────────────────
+            // ★ 这一段是为「背景打开以后没法用」准备的：卡太透 + 图太亮 = 字看不清。
+            //   两个滑杆让人自己找平衡点，而不是我们替他定死一个值。
+            item { SmallTitle("通透感") }
+            item {
+                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text(
+                            text = "卡片不透明度 $cardAlpha%",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
+                        )
+                        Slider(
+                            value = cardAlpha.toFloat(),
+                            onValueChange = { cardAlpha = it.toInt().coerceIn(30, 100) },
+                            valueRange = 30f..100f,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = if (cardAlpha >= 90) "实心卡片 · 不透出背景"
+                            else if (cardAlpha >= 70) "均衡 · 能看出背后有东西"
+                            else "很透 · 背景是主角，注意调遮罩",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
+                        )
+                        HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                        Text(
+                            text = "背景遮罩 $scrim%",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
+                        )
+                        Slider(
+                            value = scrim.toFloat(),
+                            onValueChange = { scrim = it.toInt().coerceIn(0, 60) },
+                            valueRange = 0f..60f,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "装了背景图时，在图上面盖一层底色 —— 图越花越要调高，字才看得清",
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
+                        )
+                    }
+                }
+            }
+
+            // ── 按钮图片 ─────────────────────────────────────────────
+            item { SmallTitle("按钮图片") }
+            item {
+                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                    MakerRow("返回键图片", "选一张 png/jpg 替换界面里的返回箭头") {
+                        pickBack.launch("image/*")
+                    }
+                    HorizontalDivider()
+                    Text(
+                        text = "只影响本 App 的界面。系统导航栏/侧滑返回不在主题能力范围内（那要改系统层，主题包不该有这种权限）。",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = c.onSurfaceVariantSummary
+                        )
+                    )
+                }
+            }
+
             // ── 操作 ─────────────────────────────────────────────────
             item { SmallTitle("保存与分享") }
             item {
@@ -235,11 +373,15 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                             ctx,
                             name = "我的主题 " + (ThemeCenter.installed(ctx).count { it.author == "本地制作" } + 1),
                             background = base.bg,
-                            surface = base.surface,
+                            // 卡片不透明度：滑到 100 就是实心，滑到 30 背景透得更明显
+                            surface = base.surface.copy(alpha = cardAlpha / 100f),
                             primary = primary,
                             onSurface = base.on,
-                            radius = radius
-                        )
+                            radius = radius,
+                fontScale = fontPct / 100f,
+                densityScale = densityPct / 100f)
+                        lastSaved = t.id
+                        if (scrim > 0) ThemeCenter.setScrim(ctx, t.id, scrim / 100f)
                         ThemeCenter.select(ctx, t.id)
                         Toast.makeText(ctx, "已保存并启用「${t.name}」", Toast.LENGTH_SHORT).show()
                     }
@@ -249,11 +391,12 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                             ctx,
                             name = "我的主题 " + (ThemeCenter.installed(ctx).count { it.author == "本地制作" } + 1),
                             background = base.bg,
-                            surface = base.surface,
+                            surface = base.surface.copy(alpha = cardAlpha / 100f),
                             primary = primary,
                             onSurface = base.on,
                             radius = radius
                         )
+                        if (scrim > 0) ThemeCenter.setScrim(ctx, theme.id, scrim / 100f)
                         val cache = File(ctx.cacheDir, "${theme.id}.mimu-theme")
                         val ok = ThemeCenter.export(ctx, theme, cache)
                         if (!ok) {
@@ -269,26 +412,10 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                         }
                     }
                     HorizontalDivider()
-                    MakerRow("网页编辑", "在浏览器里慢慢挑色，保存后自动回到 App") {
-                        try {
-                            ctx.startActivity(
-                                Intent(ctx, WebViewActivity::class.java).apply {
-                                    // 走本地页面：不联网也能用，也不依赖任何外部站点
-                                    putExtra(
-                                        WebViewActivity.EXTRA_URL,
-                                        "file:///android_asset/web/theme_editor.html" +
-                                                "?bg=${ThemeCenter.toHex(base.bg).removePrefix("#")}" +
-                                                "&surface=${ThemeCenter.toHex(base.surface).removePrefix("#")}" +
-                                                "&primary=${ThemeCenter.toHex(primary).removePrefix("#")}" +
-                                                "&on=${ThemeCenter.toHex(base.on).removePrefix("#")}" +
-                                                "&radius=$radius"
-                                    )
-                                }
-                            )
-                        } catch (t: Throwable) {
-                            Toast.makeText(ctx, "打不开网页编辑器：${t.message}", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    // ★ 2026-12-04 移除「网页编辑」入口。
+                    //   使用者要求主题全部在应用内完成，不再走浏览器：
+                    //   手表上唤起 WebView 既慢又会盖住 App，参数还得靠 URL 传递，
+                    //   体验反而不如这一页原生滑块。assets/web/theme_editor.html 已一并删除。
                 }
             }
 

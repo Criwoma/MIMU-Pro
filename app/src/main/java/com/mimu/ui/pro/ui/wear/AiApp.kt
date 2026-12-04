@@ -1,5 +1,11 @@
 package com.mimu.ui.pro.ui.wear
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -130,7 +136,8 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                 when {
                     !fromSub && toSub -> UiTransitions.page(true, reduced)
                     fromSub && !toSub -> UiTransitions.page(false, reduced)
-                    else -> UiTransitions.tab(reduced)
+                    // 2026-12-04：AI 版自己的 tab 转场（带轻微推拉），与其他两套区分开
+                    else -> UiTransitions.tabBouncy(reduced)
                 }
             },
             label = "aiNav",
@@ -146,7 +153,6 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     "perf" -> WPerf(a, back)
                     "sidebar" -> WSidebar(a, back)
                     "eyecare" -> WEyeCare(a, back)
-                    "loadanim" -> WLoadAnim(a, back)
                     "weather" -> WWeather(a, back)
                     "about" -> WAbout(a, back)
                     "diag" -> WDiag(a, back)
@@ -193,55 +199,77 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
 private fun AiDock(tab: Int, onTab: (Int) -> Unit) {
     val groups = Catalog.groups
     val shape = RoundedCornerShape(20.dp)
-    // ★ 2026-11-28 两处修：
-    //   ① 底色原来是写死的 `Color.White.copy(alpha=0.06f)` + 白色描边 ——
-    //      浅色主题下等于"白底上画白框"，底栏直接消失。改成跟随明暗的 WC 色板。
-    //   ② 底栏原来是通栏贴到屏幕最底（y=448），圆角被屏幕弧边裁掉一截。
-    //      加 6dp 底部内缩，和 MIMUX 的胶囊底栏对齐。
+    // 底栏底色跟随明暗（浅色主题下写死白会"白底画白框"，底栏直接消失）
     val dockBg = if (AiTheme.light) Color(0xFFF1F4FA) else Color.White.copy(alpha = 0.06f)
     val dockBorder = if (AiTheme.light) Color(0x14202838) else Color.White.copy(alpha = 0.10f)
+
     Box(
         Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
     ) {
-        Row(
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .background(dockBg)
                 .border(1.dp, dockBorder, shape)
-                .padding(horizontal = 4.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 4.dp, vertical = 5.dp)
         ) {
-            groups.forEachIndexed { i, g ->
-                val on = tab == i
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (on) WC.accent.copy(alpha = 0.18f) else Color.Transparent
+            val n = groups.size.coerceAtLeast(1)
+            val segW = maxWidth / n
+
+            // ★ 2026-12-04 Apple 风格重做：分段控件式指示器。
+            //   原来是「每项自己一块淡底」，切换时各自淡入淡出 —— 读起来像 5 个独立开关，
+            //   眼睛抓不住"现在在第几个"。iOS 的分段控件是**一块**指示器滑过去，
+            //   位移本身承载了"从哪到哪"的信息，所以这里改成单块 + 弹簧位移。
+            //   damping 用 0.80：落位时有一点点回弹，正是分段控件的手感；
+            //   用 SPRING_DAMPING_STILL(1.0) 会显得死板。
+            val targetX = segW * tab
+            val x by animateDpAsState(
+                targetValue = targetX,
+                animationSpec = spring(
+                    dampingRatio = MotionSpec.SPRING_DAMPING_DRAWER,
+                    stiffness = MotionSpec.SPRING_STIFFNESS
+                ),
+                label = "aiDockIndicator"
+            )
+            Box(
+                Modifier
+                    .offset(x = x)
+                    .width(segW)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(WC.accent.copy(alpha = 0.18f))
+            )
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                groups.forEachIndexed { i, g ->
+                    val on = tab == i
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onTab(i) }
+                            .padding(vertical = 3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Image(
+                            painter = rememberVectorPainter(g.icon),
+                            contentDescription = g.short,
+                            colorFilter = ColorFilter.tint(if (on) WC.accent else WC.sub),
+                            modifier = Modifier.size(20.dp)
                         )
-                        .clickable { onTab(i) }
-                        .padding(vertical = 3.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Image(
-                        painter = rememberVectorPainter(g.icon),
-                        contentDescription = g.short,
-                        colorFilter = ColorFilter.tint(if (on) WC.accent else WC.sub),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    BasicText(
-                        text = g.short,
-                        style = TextStyle(
-                            fontSize = 9.sp,
-                            color = if (on) WC.accent else WC.sub
-                        ),
-                        maxLines = 1
-                    )
+                        Spacer(Modifier.height(2.dp))
+                        BasicText(
+                            text = g.short,
+                            style = TextStyle(
+                                fontSize = 9.sp,
+                                color = if (on) WC.accent else WC.sub
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -726,37 +754,6 @@ private fun WEyeCare(a: MainActivity, back: () -> Unit) {
             }
         }
         WHint("常用 8 / 12 / 16 / 20 / 26 / 32%。遮罩叠加在屏幕上，不改变系统色彩设置。")
-    }
-}
-
-@Composable
-private fun WLoadAnim(a: MainActivity, back: () -> Unit) {
-    val p = a.prefs()
-    var on by remember { mutableStateOf(p.getBoolean("anim_on", true)) }
-    var ms by remember { mutableStateOf(p.getInt("anim_ms", MotionSpec.LOADER_CAP_MS.toInt())) }
-
-    WPage(title = "启动加载态", onBack = back, subtitle = if (on) "上限 ${ms}ms" else "已关闭") {
-        WCard {
-            WSwitchRow(
-                "显示加载态", Icons.Rounded.PlayArrow, WC.pink,
-                sub = "三环一次填满，不循环", checked = on
-            ) { v ->
-                on = v
-                p.edit().putBoolean("anim_on", v).apply()
-            }
-            WDivider()
-            WSliderRow(
-                "最长等待", ms,
-                MotionSpec.LOADER_MIN_MS.toInt()..MotionSpec.LOADER_MAX_MS.toInt(), "ms"
-            ) { v ->
-                ms = v
-                p.edit().putInt("anim_ms", v).apply()
-            }
-        }
-        WHint(
-            "最短 ${MotionSpec.LOADER_MIN_MS}ms，到上限无条件放行。" +
-                    "首页要读的东西已经在后台预热，不是干等。"
-        )
     }
 }
 

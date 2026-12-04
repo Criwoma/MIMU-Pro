@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui.wear
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -263,9 +265,13 @@ fun AiHeader(title: String, onBack: (() -> Unit)?) {
             Spacer(Modifier.width(8.dp))
         }
         Crossfade(targetState = title, label = "aiTitle") { t ->
+            // ★ 2026-12-04 Apple 风格：分类页（没有返回键）用"大标题"，
+            //   功能页保持 16sp 的 inline 标题。iOS 的大标题是版式的骨架，
+            //   一眼能看出"我在第几层"；大小一样的话层次全平了。
+            //   22sp 是 368 宽屏上的上限 —— 再大字就要换行了。
             BasicText(
                 text = t,
-                style = T_HEAD,
+                style = if (onBack == null) T_TITLE.copy(fontSize = 22.sp) else T_HEAD,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -282,11 +288,26 @@ fun WCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // ★ 2026-12-04 Apple 风格：卡片要有"材质"，不能贴在底上。
+    //   苹果的卡片永远浮在背景之上 —— 体现在三件事：
+    //     ① 一层很淡的投影（不是重阴影，重了像脏）
+    //     ② 边缘一道 0.5dp 高光（浅色主题是白边，深色是极淡的白）
+    //     ③ 圆角 20dp 保持一致（连续圆角的近似）
+    //   投影用 ambient + spot 两个色，浅色主题下压到 8%，
+    //   深色主题给 35% —— 深色背景上阴影弱了等于没有，卡片会"糊"进背景。
+    val shape = RoundedCornerShape(20.dp)
+    val light = AiTheme.light
+    val spot = if (light) Color.Black.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.35f)
+    val ambient = if (light) Color.Black.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.20f)
+    val hairline = if (light) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.08f)
+
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .shadow(elevation = 6.dp, shape = shape, ambientColor = ambient, spotColor = spot)
+            .clip(shape)
             .background(WC.card)
+            .border(width = 0.5.dp, color = hairline, shape = shape)
     ) {
         content()
     }

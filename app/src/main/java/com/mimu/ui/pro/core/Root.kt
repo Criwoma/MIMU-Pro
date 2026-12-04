@@ -77,8 +77,20 @@ object Root {
      *   现在 resetprop 失败立刻回落 setprop，两条都试。
      */
     fun setProp(key: String, value: Any) {
+        // ★ 2026-12-04 改：**两个通道都执行**，顺序是先 setprop 再 resetprop。
+        //
+        //   原来的写法是 `resetprop -n K V || setprop K V` —— 只要 resetprop 返回 0
+        //   就短路，setprop 永远不执行。而 resetprop 只改内存属性，重启就没了，
+        //   于是所有 `persist.*` 开关（侧边栏、护眼、快充…）在重启后都读不到值，
+        //   表现为「关掉的东西开机又回来了」。
+        //
+        //   现在：
+        //     · setprop  → 对 persist.* 会落到 /data/property/，重启保留（首选持久化通道）
+        //     · resetprop -n → 保证当前所有进程立刻看到新值（setprop 在这台机器上可能被 SELinux 拦）
+        //   两条互不依赖，谁成功都算成功，最坏情况是"当前生效但重启丢"，
+        //   而 BootFix 里已经改成拿不到属性时按 SharedPreferences 兜底。
         exec(
-            "resetprop -n $key $value 2>/dev/null || setprop $key $value",
+            "setprop $key $value 2>/dev/null; resetprop -n $key $value 2>/dev/null",
             dedupKey = "prop:$key"
         )
     }

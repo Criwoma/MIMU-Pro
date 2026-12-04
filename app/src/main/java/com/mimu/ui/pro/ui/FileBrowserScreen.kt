@@ -34,7 +34,8 @@ import com.mimu.ui.pro.core.FileBrowser
  */
 @Composable
 fun FileBrowserScreen(
-    startPath: String = FileBrowser.START,
+    // 2026-12-04：起始目录改为智能选择（Download 可能不存在，会让页面一片空白）
+    startPath: String = FileBrowser.startDir(),
     /** 只列出该后缀的文件（null = 全部列出）。目录永远可进。 */
     filterSuffix: String? = null,
     hint: String = "",

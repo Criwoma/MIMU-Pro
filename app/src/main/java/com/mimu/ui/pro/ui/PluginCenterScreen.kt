@@ -26,6 +26,7 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.core.PluginManager
+import com.mimu.ui.pro.core.PluginStore
 
 /**
  * PluginCenterScreen —— 插件中心（Beta2.6）。
@@ -40,6 +41,22 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var ver by remember { mutableStateOf(0) }
     var msg by remember { mutableStateOf("") }
+    // ── 在线仓库（2026-11-29）──
+    // 插件不再内置：清单从仓库拉，包里带什么就装什么。
+    var remote by remember { mutableStateOf(PluginStore.cached(ctx)) }
+    var storeMsg by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    fun pull() {
+        if (loading) return
+        loading = true
+        storeMsg = "正在拉取…"
+        PluginStore.refresh(ctx) { ok, tip, list ->
+            loading = false
+            storeMsg = tip
+            if (ok) remote = list
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { pull() }
     val list = remember(ver) { PluginManager.installed(ctx) }
     // ★ 2026-11-29：**应用内直接安装插件** —— 选一个 manifest.json 就装进去，
     //   不用再去网页上传/下载。真实插件包里 manifest 与资源放同一目录即可。
@@ -132,6 +149,53 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
                             if (i > 0) HorizontalDivider()
                             BasicComponent(title = line, summary = "", onClick = { })
                         }
+                    }
+                }
+            }
+
+            item { SmallTitle("在线插件") }
+            item {
+                Card(Modifier.padding(horizontal = 12.dp)) {
+                    BasicComponent(
+                        title = if (loading) "正在拉取…" else "刷新在线清单",
+                        summary = storeMsg.ifBlank {
+                            if (remote.isEmpty()) "还没拉过" else "共 ${remote.size} 个插件"
+                        },
+                        onClick = { pull() }
+                    )
+                    if (remote.isEmpty() && !loading) {
+                        HorizontalDivider()
+                        BasicComponent(
+                            title = "拉不到清单",
+                            summary = "检查网络，或稍后再试（走 GitHub 与镜像）",
+                            onClick = { pull() }
+                        )
+                    }
+                    remote.forEach { r ->
+                        HorizontalDivider()
+                        val has = PluginStore.isInstalled(ctx, r.id)
+                        BasicComponent(
+                            title = r.name + if (has) "  · 已安装" else "",
+                            summary = buildString {
+                                append(r.summary.ifBlank { "v${r.version}" })
+                                append(" · v").append(r.version)
+                                if (r.author.isNotBlank()) append(" · ").append(r.author)
+                                if (r.sizeKb > 0) append(" · ").append(r.sizeKb).append("KB")
+                            },
+                            // 已装的点一下直接进页面（界面类插件）；没装的点一下安装
+                            onClick = {
+                                if (has) {
+                                    if (r.screen.isNotBlank()) onOpen(r.screen)
+                                    else msg = "「${r.name}」已安装，在上面启用"
+                                } else {
+                                    msg = "正在安装「${r.name}」…"
+                                    PluginStore.install(ctx, r) { ok, tip ->
+                                        msg = tip
+                                        ver++
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
             }

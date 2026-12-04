@@ -3,13 +3,13 @@
 > [!IMPORTANT]
 > **本项目全部使用 AI 开发，无法保证代码质量，请评估后果后使用。**
 
-> **Beta2.5.1** · 面向搭载 MIMU UI 的插卡智能手表的本地增强工具集
+> **Beta3** · 面向搭载 MIMU UI 的插卡智能手表的本地增强工具集
 
 MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力：
 性能调度、充电控制、通知管理、系统级 UI 注入等。所有功能均在本机完成，不依赖任何云端服务。
 
 - **包名**：`com.mimu.ui.pro`
-- **版本**：`Beta2.5.1`（versionCode 18）
+- **版本**：`Beta3`（versionCode 28）
 - **最低系统**：Android 8.1（API 27）
 
 ---
@@ -27,17 +27,25 @@ MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力�
 | WebView 切换 | 查看并切换当前 WebView 实现 |
 | 无障碍守护 | 拦截系统的无障碍自动关闭行为并写回，附完整调用栈 |
 | 设置注入 | 在系统设置中注入 MIMU Pro 相关入口卡片 |
-| 侧边栏 | 屏幕边缘热区唤出应用快捷栏，支持多组切换 |
-| Root 控制台 | 内置 shell 执行与输出回显 |
+| 设置搜索 | 系统设置内悬浮搜索条，可搜到具体设置页并直达 |
+| 侧边栏 | 屏幕边缘热区唤出应用快捷栏，图标随主题变色，支持多组切换 |
+| 插件体系 | 插件以清单声明能力，支持应用内安装、启用停用、手动执行与历史记录 |
+| 插件仓库 | 插件从独立仓库下发，可随时补充而无需更新应用 |
+| 主题中心 | 12 套内置主题，全局配色与背景一起切换，即时生效 |
+| 主题制作器 | 可视化选底色与主色、实时预览，保存即生效，另附网页编辑页 |
+| 主题包 | `.mimu-theme` 可导入导出，双击文件即安装并启用 |
+| Root 控制台 | 内置 shell 执行与输出回显，直观显示 su 是否真的拿到权限 |
+| 文件浏览器 | 内置目录浏览，替代系统文件选择器 |
+| 应用市场 | 条目从仓库下发，支持应用内下载与安装 |
 | 诊断工具 | 注入自检、无障碍抓栈、通知测试、一键导出报告 |
 
 界面提供三套彼此独立的外观：
 
 | 风格 | 实现 |
 | --- | --- |
-| 手表适配版 | 官方 Wear Compose（ScalingLazyColumn + Chip 导航） |
-| MIMUX | miuix 官方组件，适合表单类功能 |
-| AI 风格 | Compose Foundation 手绘布局，支持深色 / 浅色主题 |
+| 手表适配版 | 面向小圆屏的弧形滚动列表 + 分类标签导航 |
+| MIMUX | 系统级组件风格，适合表单类功能 |
+| AI 风格 | 自绘布局，支持深色 / 浅色主题 |
 
 ---
 
@@ -46,7 +54,7 @@ MIMU Pro 为搭载 MIMU UI 的插卡智能手表提供一套本地增强能力�
 | 能力 | 用途 | 缺失时的影响 |
 | --- | --- | --- |
 | Root | 写系统节点、静默安装、执行 shell | 所有功能均不可用 |
-| 模块框架（Xposed 系） | 注入系统设置 / SystemUI / system_server | 设置注入、无障碍守护、UI 增强不生效 |
+| 模块框架 | 注入系统设置 / SystemUI / system_server | 设置注入、无障碍守护、UI 增强不生效 |
 | 通知使用权 | 灵动通知读取通知内容 | 灵动通知不显示 |
 
 > 已在主流模块框架环境下完成功能验证。
@@ -87,7 +95,7 @@ bash tools/build.sh              # 构建 + 签名
 
 | 文件 | 用途 |
 | --- | --- |
-| `MainActivity.kt` | Compose 宿主：承载全部界面、页面路由与返回栈 |
+| `MainActivity.kt` | 界面宿主：承载全部页面、路由与返回栈 |
 
 ### core/ — 业务逻辑（不依赖 UI）
 
@@ -124,7 +132,7 @@ bash tools/build.sh              # 构建 + 签名
 | 文件 | 用途 |
 | --- | --- |
 | `HookEntry.kt` | legacy 入口：老框架走这里，汇合到统一的 Hook 装配 |
-| `MimuXposedModule.kt` | 现代入口：新框架走这里，拿到 XposedInterface 后用责任链 |
+| `MimuXposedModule.kt` | 现代入口：新框架走这里，拿到注入接口后用责任链 |
 | `xp/Engines.kt` | 双引擎：新版 API 与旧版兼容层的统一封装 |
 | `xp/HookApi.kt` | Hook 门面：业务代码不直接依赖任何注入实现 |
 | `SettingsHomeHook.kt` | 在系统设置首页注入 MIMU Pro 入口卡片 |
@@ -155,10 +163,10 @@ bash tools/build.sh              # 构建 + 签名
 | `HxUi.kt` | 通用 UI 小组件 |
 | `design/Hx.kt` | 设计系统：间距、字号、圆角等 token 集中定义 |
 | `watch/WatchTheme.kt` | 手表主题：颜色、字体、圆角规格 |
-| `wear/WearApp.kt` | 手表适配版界面（官方 Wear Compose） |
+| `wear/WearApp.kt` | 手表适配版界面（小圆屏弧形滚动列表） |
 | `wear/WearUi.kt` | 手表版的 UI 组件 |
 | `wear/WearTools.kt` | 手表版的功能组件 |
-| `wear/AiApp.kt` | AI 风格界面（Compose Foundation 手绘布局） |
+| `wear/AiApp.kt` | AI 风格界面（自绘布局） |
 | `wear/AiTools.kt` | AI 风格的功能组件 |
 
 ### 其他目录
@@ -175,13 +183,9 @@ bash tools/build.sh              # 构建 + 签名
 
 本项目使用了以下开源项目与工具：
 
-**界面与运行时**：miuix for Compose、Jetpack Compose、AndroidX Activity / Lifecycle、Material Icons Extended、Kotlin Standard Library、kotlinx-coroutines
-
 
 
 **设计参考**：Apple HIG（Designing Fluid Interfaces）、Wear OS Design Guidelines
-
-**开发辅助 AI 模型**：DeepSeek-V4.1-Flash、GLM-5.3-Flash、Xiaomi MiMo-V2.6-Pro、Space-Bunny、MiniMax-M3.1-Flash、腾讯混元 3（Hunyuan 3）、腾讯混元 4（Hunyuan 4）
 
 
 ---

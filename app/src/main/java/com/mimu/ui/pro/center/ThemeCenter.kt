@@ -49,8 +49,62 @@ object ThemeCenter {
         /** 作者（第三方主题用；内置留空）。 */
         val author: String = "",
         /** 是否来自第三方主题包。界面靠它决定要不要显示「删除」。 */
-        val custom: Boolean = false
-    )
+        val custom: Boolean = false,
+        /**
+         * 背景压暗强度 0–0.6。
+         *
+         * ★ 2026-11-29 用户反馈「背景色打开以后根本没法用」：
+         *   主题自带一张照片当背景时，卡片是半透的（surface 只有 70% 不透明），
+         *   底下的亮/花就直接顶到文字上，字看不清。这里给主题一个「遮罩」，
+         *   在背景图上面盖一层主题底色，使对比度回到可读区间。
+         *   0 = 不盖（纯配色主题），0.22 = 默认（铺图时用）。
+         */
+        val scrim: Float = 0f,
+        /**
+         * 可替换的界面元素图片：语义名 → 包内文件名。
+         * 目前约定的键：back（返回键）· ok / cancel（对话框按钮）· logo（关于页图标）。
+         * ★ 主题不只是配色：使用者明确要求「返回键、各个按钮的图片也要能换」。
+         *   这些图只影响**本 App 自己的界面**，不碰系统 UI —— 换系统返回键要走注入，
+         *   那是另一套东西（框架层），不在主题包的能力范围里。
+         */
+        val assets: Map<String, String> = emptyMap(),
+        /**
+         * 字体族（2026-12-04 完整换皮）。
+         *
+         * 取值：
+         *   "sans"    —— 系统默认无衬线（默认值，等于不换）
+         *   "serif"   —— 衬线（宋体感，适合"纸质"主题）
+         *   "mono"    —— 等宽（数字对齐，适合"仪表盘"主题）
+         *   "casual"  —— 手写体（系统带 cursive 时生效，否则回落默认）
+         *
+         * ★ 为什么不做"主题包自带 ttf"：
+         *   8.1 上要给整个 App 换字体，必须让**每一条 TextStyle** 都继承新字体族。
+         *   我们代码里大量 TextStyle 只写了 fontSize / color，没写 fontFamily ——
+         *   这种情况下会继承 LocalTextStyle，所以只要在根部提供一次就能全局生效；
+         *   但自定义 ttf 还要处理 FontFamily 缓存、字形缺失、主题切换后的释放，
+         *   收益（少数字体）不如先把内置几套做扎实。字体文件支持留作后续。
+         */
+        val font: String = "sans",
+        /** 字号倍率 0.85–1.30。全局生效，走 LocalDensity 的 fontScale。 */
+        val fontScale: Float = 1f,
+        /** 间距/尺寸倍率 0.92–1.08。全局生效，改的是 LocalDensity 的 density（dp 换算基数）。
+         *  ★ 范围收窄的原因：它等价于「整个界面缩放」，手表屏 368×448 上放到 1.15 会溢出。 */
+        val densityScale: Float = 1f
+    ) {
+        /**
+         * 把 [font] 键转成 Compose 的 FontFamily（2026-12-04）。
+         *
+         * 只在**没显式指定 fontFamily** 的 TextStyle 上生效 —— 我们的界面
+         * 绝大多数样式只写了 fontSize / color，会继承根部的 LocalTextStyle，
+         * 所以在 MainActivity 提供一次就能全局换字体。
+         */
+        fun fontFamily(): androidx.compose.ui.text.font.FontFamily = when (font) {
+            "serif" -> androidx.compose.ui.text.font.FontFamily.Serif
+            "mono" -> androidx.compose.ui.text.font.FontFamily.Monospace
+            "casual" -> androidx.compose.ui.text.font.FontFamily.Cursive
+            else -> androidx.compose.ui.text.font.FontFamily.Default
+        }
+    }
 
     val builtIns: List<Theme> = listOf(
         Theme("default", "默认", Color(0xFFF2F3F5), Color(0xB3FFFFFF), Color(0xFF3482FF), Color(0xFF0F0F10), 18),
@@ -122,6 +176,61 @@ object ThemeCenter {
             if (f.isFile && f.length() > 0) return f
         }
         return null
+    }
+
+    /**
+     * 主题自带的可替换元素图片（返回键/按钮）。
+     *
+     * ★ 语义键约定：back / ok / cancel / logo。
+     *   没有就返回 null，界面回落到原本的矢量图标 —— 这样"没做图"的主题
+     *   也不会出现一个空白按钮（比画个占位图更稳）。
+     */
+    fun assetFile(c: Context, id: String, key: String): File? {
+        if (id in builtIns.map { it.id }) return null
+        val t = all(c).firstOrNull { it.id == id } ?: return null
+        val name = t.assets[key] ?: return null
+        val f = File(File(File(c.filesDir, DIR), id), name)
+        return if (f.isFile && f.length() > 0) f else null
+    }
+
+    /**
+     * 给已有主题换一张元素图片（主题制作器里「上传返回键图片」走这里）。
+     *
+     * ★ 为什么直接写目录 + 原地改 theme.json，而不是「重新保存整个主题」：
+     *   用户可能已经挑好一堆颜色，只想补一张返回键图；走全量保存会把
+     *   没改的项按默认值写一遍，等于把别的手工改动冲掉。
+     */
+    fun setAsset(c: Context, id: String, key: String, src: File, ext: String = "png"): Boolean = try {
+        val dir = File(File(c.filesDir, DIR), id)
+        if (!dir.isDirectory) false
+        else {
+            val name = "btn_" + key + "." + ext
+            src.copyTo(File(dir, name), overwrite = true)
+            val jf = File(dir, "theme.json")
+            val obj = JSONObject(jf.readText(Charsets.UTF_8))
+            val a = obj.optJSONObject("assets") ?: JSONObject().also { obj.put("assets", it) }
+            a.put(key, name)
+            jf.writeText(obj.toString(2), Charsets.UTF_8)
+            version++
+            true
+        }
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** 改某个主题的遮罩强度（0–0.6），同样是就地改 json。 */
+    fun setScrim(c: Context, id: String, scrim: Float): Boolean = try {
+        val jf = File(File(File(c.filesDir, DIR), id), "theme.json")
+        if (!jf.isFile) false
+        else {
+            val obj = JSONObject(jf.readText(Charsets.UTF_8))
+            obj.put("scrim", scrim.coerceIn(0f, 0.6f).toDouble())
+            jf.writeText(obj.toString(2), Charsets.UTF_8)
+            version++
+            true
+        }
+    } catch (_: Throwable) {
+        false
     }
 
     // ------------------------------------------------------------------
@@ -239,6 +348,24 @@ object ThemeCenter {
             //   （真机上表现为：theme_id 已切换，界面却还是旧配色）。
             File(tmp, "theme.json").writeText(json, Charsets.UTF_8)
 
+            // ②' 主题声明了可替换元素图片（返回键/按钮）→ 一并解出来。
+            //     必须在 parseTheme 之后做：文件名只有读完 theme.json 才知道。
+            if (theme.assets.isNotEmpty()) {
+                ZipFile(zipFile).use { zip ->
+                    val es = zip.entries()
+                    while (es.hasMoreElements()) {
+                        val e = es.nextElement()
+                        if (e.isDirectory) continue
+                        val nm = e.name.replace('\\', '/')
+                        if (!theme.assets.containsValue(nm)) continue
+                        if (e.size > MAX_BG_BYTES) continue
+                        zip.getInputStream(e).use { ins ->
+                            File(tmp, nm).outputStream().use { outs -> ins.copyTo(outs) }
+                        }
+                    }
+                }
+            }
+
             // ③ 校验背景图（能解出来才算数）
             if (bgName != null) {
                 val f = File(tmp, bgName)
@@ -294,7 +421,11 @@ object ThemeCenter {
         primary: Color,
         onSurface: Color,
         radius: Int,
-        author: String = "本地制作"
+        author: String = "本地制作",
+        // ★ 2026-12-04 完整换皮：字体族 / 字号倍率 / 间距倍率
+        font: String = "sans",
+        fontScale: Float = 1f,
+        densityScale: Float = 1f
     ): Theme {
         val base = sanitizeId(name).ifBlank { "custom" }
         var id = base
@@ -316,6 +447,10 @@ object ThemeCenter {
                 put("primary", toHex(primary))
                 put("onSurface", toHex(onSurface))
             })
+            // 换皮三件套（老版本 App 读到未知字段会忽略，不影响兼容）
+            put("font", font)
+            put("fontScale", fontScale.coerceIn(0.85f, 1.30f).toDouble())
+            put("densityScale", densityScale.coerceIn(0.92f, 1.08f).toDouble())
         }
         writeThemeDir(c, id, json.toString())
         version++
@@ -357,6 +492,12 @@ object ThemeCenter {
                     put("primary", toHex(theme.primary))
                     put("onSurface", toHex(theme.onSurface))
                 })
+                if (theme.scrim > 0f) put("scrim", theme.scrim.toDouble())
+                if (theme.assets.isNotEmpty()) {
+                    put("assets", JSONObject().apply {
+                        theme.assets.forEach { (k, v) -> put(k, v) }
+                    })
+                }
             }.toString(2)
             zos.putNextEntry(java.util.zip.ZipEntry("theme.json"))
             zos.write(json.toByteArray(Charsets.UTF_8))
@@ -366,6 +507,15 @@ object ThemeCenter {
                 zos.putNextEntry(java.util.zip.ZipEntry("bg.png"))
                 img.inputStream().use { it.copyTo(zos) }
                 zos.closeEntry()
+            }
+            // 元素图片（返回键/按钮）同理：不打包的话对方装完只剩配色
+            theme.assets.forEach { (_, name) ->
+                val f = File(File(File(c.filesDir, DIR), theme.id), name)
+                if (f.isFile) {
+                    zos.putNextEntry(java.util.zip.ZipEntry(name))
+                    f.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
             }
         }
         true
@@ -420,6 +570,18 @@ object ThemeCenter {
         val author = json.optString("author").take(24)
         val colors = json.optJSONObject("colors") ?: throw IllegalArgumentException("缺少 colors")
         val radius = json.optInt("radius", 18).coerceIn(8, 32)
+        // 没写 scrim 但文件夹里真有背景图 → 给 0.22 的默认遮罩，
+        // 免得作者忘了写、用户装完发现字压在图上看不清
+        val scrim = json.optDouble("scrim", -1.0).let {
+            if (it < 0) 0f else it.toFloat().coerceIn(0f, 0.6f)
+        }
+        val assetsObj = json.optJSONObject("assets")
+        val assets = HashMap<String, String>()
+        assetsObj?.keys()?.forEach { k ->
+            val v = assetsObj.optString(k)
+            // 只认文件名，不允许路径（解出来的文件本来就都在主题目录根下）
+            if (v.isNotBlank() && !v.contains('/') && !v.contains("..")) assets[k] = v
+        }
 
         return Theme(
             id = id,
@@ -430,7 +592,16 @@ object ThemeCenter {
             onSurface = parseColor(colors.optString("onSurface"), Color(0xFF0F0F10)),
             radius = radius,
             author = author,
-            custom = custom
+            custom = custom,
+            scrim = scrim,
+            assets = assets,
+            // ★ 2026-12-04 换皮三件套。老主题包没有这几个键 → 走默认值，
+            //   等于"不换字体、不改大小"，向后兼容。
+            font = json.optString("font").ifBlank { "sans" },
+            fontScale = json.optDouble("fontScale", 1.0)
+                .toFloat().coerceIn(0.85f, 1.30f),
+            densityScale = json.optDouble("densityScale", 1.0)
+                .toFloat().coerceIn(0.92f, 1.08f)
         )
     }
 

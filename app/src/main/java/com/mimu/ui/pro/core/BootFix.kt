@@ -152,7 +152,37 @@ class BootFix : BroadcastReceiver() {
      *   这时从自己的进程里 startForegroundService 是允许的 —— 就用这条正路。
      */
     private fun restoreSidebar(app: Context) {
-        if (!Sidebar.isOn(app)) return
+        // ★ 2026-12-04 修复「关掉侧边栏，开机又自己打开」。
+        //
+        //   bug 链：
+        //     ① App 里开启 → SharedPreferences(sidebar_on)=true，属性=1
+        //     ② 在侧边栏面板里点「关闭侧边栏」→ 只把属性写成 0，
+        //        prefs 里的 sidebar_on 仍是 true（那是 SystemUI 进程，改 App 的 prefs 有 SELinux 风险）
+        //     ③ 重启 → 这里读 prefs=true → 强行 Sidebar.set(true) → 又弹出来
+        //
+        //   改法：**以属性为准**。属性是 SystemUI 侧真正判断显示的开关
+        //   （SidebarHook 每帧读 persist.mimupro.sidebar），也是唯一可信来源。
+        //   顺手把不一致的 prefs 回写校正，避免以后别处再读到旧值。
+        val propOn = try {
+            val cl = Class.forName("android.os.SystemProperties")
+            val get = cl.getMethod("get", String::class.java)
+            (get.invoke(null, "persist.mimupro.sidebar") as? String) == "1"
+        } catch (_: Throwable) {
+            null   // 拿不到属性时退回偏好，别把"读不到"当成"关闭"
+        }
+
+        val on = propOn ?: Sidebar.isOn(app)
+
+        // 属性与偏好不一致 → 说明是面板里关的，把偏好同步过来
+        if (propOn != null && Sidebar.isOn(app) != propOn) {
+            try {
+                app.getSharedPreferences("mimu_settings", Context.MODE_PRIVATE)
+                    .edit().putBoolean(Sidebar.PREF_ON, propOn).apply()
+            } catch (_: Throwable) {
+            }
+        }
+
+        if (!on) return
         try {
             Sidebar.set(app, true)
         } catch (_: Throwable) {

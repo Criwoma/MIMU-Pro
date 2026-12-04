@@ -126,7 +126,6 @@ private const val KEY_FLOAT_DOCK = "floating_dock"
 private const val R_WEBVIEW = "webview"
 private const val R_SPOOF = "spoof"
 private const val R_CONSOLE = "console"
-private const val R_ANIM = "anim"
 private const val R_EYECARE = "eyecare"
 private const val R_CAST = "cast"
 private const val R_SIDEBAR = "sidebar"
@@ -148,6 +147,18 @@ const val R_PLUGIN = "plugin-center"
 
 /** 主题制作器（插件）的目标页面。插件只声明这个路由名，页面代码留在 App 里。 */
 const val R_THEME_MAKER = "theme-maker"
+
+/**
+ * 「界面风格」的跳转路由（2026-12-04 补）。
+ *
+ * ★ 为什么需要它：
+ *   手表版与 AI 版把「外观 / 界面风格」发成 `route = "appearance"`（见
+ *   wear/WearApp.kt、wear/AiApp.kt 里的 `"appearance" -> WAppearance(...)`），
+ *   但 **MIMUX 的路由表里一直没有这一项** —— 于是切到 MIMUX 风格后，
+ *   这个路由落不到任何分支，界面直接掉到别处（表现为"点了外观却跳到关于，
+ *   还要自己往下滑"）。这里给它一个正式的路由名，MIMUX 侧接住后切到外观 tab。
+ */
+const val R_APPEARANCE = "appearance"
 
 /*
  * ★ 2026-11-28：开发者选项（含密码门）**已经不在这棵树里了**。
@@ -183,7 +194,6 @@ private fun routeTitle(r: String): String = when (r) {
     R_WEBVIEW -> "WebView 锁定"
     R_SPOOF -> "系统伪装"
     R_CONSOLE -> "root 控制台"
-    R_ANIM -> "加载动画"
     R_EYECARE -> "护眼模式"
     R_CAST -> "无线投屏"
     R_SIDEBAR -> "侧边栏"
@@ -298,15 +308,28 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (inSub) {
-                    Image(
-                        painter = rememberVectorPainter(Icons.AutoMirrored.Filled.ArrowBack),
-                        contentDescription = "返回",
-                        colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-                        modifier = Modifier
+                    // ★ 2026-11-29：返回键可以被主题替换（主题包里的 assets.back）。
+                    //   有自定义图就画图（不 tint —— 作者给的是彩色成品图）；
+                    //   没有就还是官方矢量箭头。判据用 hasThemeArt，避免画个空白。
+                    val customBack = com.mimu.ui.pro.ui.design.hasThemeArt("back")
+                    Box(
+                        Modifier
                             .size(30.dp)
                             .clickable { navBack() }
-                            .padding(4.dp)
-                    )
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (customBack) {
+                            com.mimu.ui.pro.ui.design.ThemeArtImage("back", Modifier.fillMaxSize())
+                        } else {
+                            Image(
+                                painter = rememberVectorPainter(Icons.AutoMirrored.Filled.ArrowBack),
+                                contentDescription = "返回",
+                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
                 }
                 BasicText(
@@ -353,7 +376,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_WEBVIEW -> WebViewScreen(a)
                         R_SPOOF -> SpoofScreen(a)
                         R_CONSOLE -> ConsoleScreen(a)
-                        R_ANIM -> LoadAnimScreen(a)
                         R_EYECARE -> EyeCareScreen(a)
                         R_CAST -> CastScreen(a)
                         R_SIDEBAR -> SidebarScreen(a)
@@ -376,6 +398,15 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_THEME -> ThemeCenterScreen(a)
                         R_PLUGIN -> PluginCenterScreen(a) { r -> route = r }
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
+                        // ★ 2026-12-04 修复：接住「界面风格」这个路由。
+                        //   手表版 / AI 版把外观发成 route="appearance"，MIMUX 原来没有这一项，
+                        //   导致切到 MIMUX 后点了外观会掉到关于页、还得手动往下滑。
+                        //   外观在 MIMUX 里是**独立 tab 不是子页**，所以切 tab 并清空 route。
+                        R_APPEARANCE -> {
+                            val lookIdx = Catalog.groups.indexOfFirst { it.key == "look" }
+                            if (lookIdx >= 0) tab = lookIdx
+                            route = ""
+                        }
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)
@@ -385,7 +416,18 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         // ★ 2026-11-20：设置已经是一个独立 tab，但它不是「功能清单」，
                         //   所以不走 CategoryScreen，直接渲染完整设置页
                         //   （运行环境 / 外观 / 底栏 / 启动体验 / 关于与诊断 …）。
-                        if (cur.key == "settings") {
+                        if (cur.key == "look") {
+                            // 外观 tab = 独立排版页（风格 / 主题 / 背景 / 玻璃 / 底栏）
+                            AppearanceScreen(
+                                a = a,
+                                floating = floating,
+                                onFloatingChange = { v ->
+                                    floating = v
+                                    a.prefs().edit().putBoolean(KEY_FLOAT_DOCK, v).apply()
+                                },
+                                go = { navTo(it) }
+                            )
+                        } else if (cur.key == "settings") {
                             SettingsScreen(
                                 a = a,
                                 floating = floating,
@@ -404,12 +446,11 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                                 showStatus = tab == 0,
                                 go = { target ->
                                     when (target) {
-                                        // 目录里叫 loadanim，MIMUX 这边的路由名历史遗留叫 anim
-                                        "loadanim" -> navTo(R_ANIM)
-                                        // 「界面风格」的实现在设置页里：不再开一个重复的子页，
-                                        // 直接把底栏切到「设置」那一格
+                                        // 加载态已整体下线（连页面一起删了），这里不留死分支
+                                        "loadanim" -> Unit
+                                        // 「界面风格」现在住在外观 tab 里：不另开子页，直接切过去
                                         "appearance" -> {
-                                            val i = groups.indexOfFirst { it.key == "settings" }
+                                            val i = groups.indexOfFirst { it.key == "look" }
                                             if (i >= 0) tab = i
                                         }
                                         // 其余功能一律按 route 原名进子页
@@ -968,9 +1009,10 @@ private fun CategoryScreen(
             //   tween 是匀速逼近，看着生硬；spring 有阻尼，收尾会缓下来，像真的浮起来。
             val scale by animateFloatAsState(
                 targetValue = target,
+                // 2026-12-04：参数收口到 MotionSpec，AI 版与 MIMUX 共用同一组手感
                 animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.86f,          // 略欠阻尼，收尾微微一顿
-                    stiffness = androidx.compose.animation.core.Spring.StiffnessVeryLow
+                    dampingRatio = com.mimu.ui.pro.core.MotionSpec.SPRING_CARD_DAMPING,
+                    stiffness = com.mimu.ui.pro.core.MotionSpec.SPRING_CARD_STIFFNESS
                 )
             )
             Card(
@@ -1100,9 +1142,7 @@ private fun SettingsScreen(
     var debug by remember {
         mutableStateOf(a.prefs().getBoolean("debug_log", false))
     }
-    // ★ 2026-11-20：手表版（Wear MD3）的明暗模式。
-    //   这里只是"MIMUX 里改手表版的配置"，真正生效在切到手表版时。
-    var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
+    // 手表版明暗已随「外观」页搬走（见 AppearanceScreen）
 
     // ★ 2026-11-22 重构：页面骨架收到 HxPage 里。
     //   滚动、底部留白（避开悬浮导航栏）、左右边距三件事原来每个页面各写一遍，
@@ -1165,6 +1205,89 @@ private fun SettingsScreen(
             )
         }
 
+        SectionTitleMx("保活")
+        var sidebarOn by remember { mutableStateOf(Sidebar.isOn(a)) }
+        val notiOk = remember(sidebarOn) {
+            androidx.core.app.NotificationManagerCompat.from(a).areNotificationsEnabled()
+        }
+        // ★ 2026-11-22 UI 重写：手拼 BasicComponent+Switch → 官方 SuperSwitch（经 HxSwitch）。
+        //   SuperSwitch 自带整行点击切换，原来的 onClick 重复逻辑直接删掉。
+        //   条件的"通知权限未开启"行从同一张卡里拆出来单独一张（官方 SuperArrow 跳转行），
+        //   它本质是个跳转入口不是开关，塞在开关卡里语义是错的。
+        HxSwitch(
+            title = "侧边栏保活",
+            summary = if (sidebarOn) {
+                "前台服务 + 常驻通知，任何界面都能唤出侧边栏"
+            } else {
+                "已关闭 —— 侧边栏不会出现，进程也可能被回收"
+            },
+            checked = sidebarOn,
+            onCheckedChange = { v ->
+                sidebarOn = v
+                Sidebar.set(a, v)
+            }
+        )
+        if (!notiOk) {
+            HxRow(
+                title = "通知权限未开启",
+                summary = "保活通知发不出去，进程更容易被系统回收 · 点这里去开启",
+                onClick = {
+                    runCatching {
+                        a.startActivity(
+                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(
+                                    android.provider.Settings.EXTRA_APP_PACKAGE,
+                                    a.packageName
+                                )
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+            )
+        }
+
+        SectionTitleMx("功能开关")
+                HxSwitch(
+            title = "调试日志",
+            summary = "把内部状态写入 LSPosed 日志，排障用",
+            checked = debug,
+            onCheckedChange = { v ->
+                debug = v
+                a.prefs().edit().putBoolean("debug_log", v).apply()
+                Root.setProp("persist.mimupro.debug", if (v) 1 else 0)
+            }
+        )
+
+        // ★ 2026-11-20：这里原来挂着一张「版本」卡片，内容（版本名 / 技术栈）
+        //   现在全部搬进「关于与诊断」页了 —— 同一个信息在两处重复，
+        //   改一处忘另一处就会自相矛盾。设置页只留可以动手的开关。
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// =====================================================================
+//  ③-a2 「外观」独立页（2026-11-29）
+// =====================================================================
+//
+// ★ 为什么搬到这儿：这些选项以前散在「设置」页里 —— 界面风格、主题中心、
+//   背景壁纸、毛玻璃浓度、手表版明暗、底栏形态，全在「设置」里排了一大串。
+//   使用者原话是「关于外观的应该全部都在外观里面啊，怎么一大堆都在设置里面」。
+//
+//   这里的原则：**凡是改变"看起来什么样"的，都归外观**；
+//   「设置」只留"跟系统打交道"的东西（运行环境 / 保活 / 调试日志）。
+//
+// ★ 底栏那个开关也搬过来了：它改的是底栏的形态，属于外观，不属于系统设置。
+@Composable
+private fun AppearanceScreen(
+    a: MainActivity,
+    floating: Boolean,
+    onFloatingChange: (Boolean) -> Unit,
+    go: (String) -> Unit
+) {
+    var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
+
+    HxPage {
         SectionTitleMx("外观")
         // ★ 2026-11-14 回归修复：切风格的开关原来住在旧「主页」上，主页按分类改版删掉后
         //   这个入口就没了 —— 从 MIMUX 里再也切不到手表版 / AI 版。现在放回设置页，
@@ -1433,47 +1556,6 @@ private fun SettingsScreen(
         //     ① 开关本身 = 前台 Service 的启停（关掉侧边栏就用不了）；
         //     ② 通知权限单独检测 —— 被系统屏蔽时保活通知发不出去，进程更容易被回收；
         //     ③ 为什么必须常驻：后台普通进程会被 LMK 优先回收，侧边栏就"唤不出来"了。
-        SectionTitleMx("保活")
-        var sidebarOn by remember { mutableStateOf(Sidebar.isOn(a)) }
-        val notiOk = remember(sidebarOn) {
-            androidx.core.app.NotificationManagerCompat.from(a).areNotificationsEnabled()
-        }
-        // ★ 2026-11-22 UI 重写：手拼 BasicComponent+Switch → 官方 SuperSwitch（经 HxSwitch）。
-        //   SuperSwitch 自带整行点击切换，原来的 onClick 重复逻辑直接删掉。
-        //   条件的"通知权限未开启"行从同一张卡里拆出来单独一张（官方 SuperArrow 跳转行），
-        //   它本质是个跳转入口不是开关，塞在开关卡里语义是错的。
-        HxSwitch(
-            title = "侧边栏保活",
-            summary = if (sidebarOn) {
-                "前台服务 + 常驻通知，任何界面都能唤出侧边栏"
-            } else {
-                "已关闭 —— 侧边栏不会出现，进程也可能被回收"
-            },
-            checked = sidebarOn,
-            onCheckedChange = { v ->
-                sidebarOn = v
-                Sidebar.set(a, v)
-            }
-        )
-        if (!notiOk) {
-            HxRow(
-                title = "通知权限未开启",
-                summary = "保活通知发不出去，进程更容易被系统回收 · 点这里去开启",
-                onClick = {
-                    runCatching {
-                        a.startActivity(
-                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(
-                                    android.provider.Settings.EXTRA_APP_PACKAGE,
-                                    a.packageName
-                                )
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
-            )
-        }
-
         SectionTitleMx("底栏")
                 HxSwitch(
             title = "悬浮底栏",
@@ -1482,29 +1564,15 @@ private fun SettingsScreen(
             onCheckedChange = { onFloatingChange(it) }
         )
 
-        SectionTitleMx("启动体验")
-        // ★ 2026-11-27：单条跳转 → 官方 SuperArrow（经 HxRow 封装）
+        // 护眼模式：它是一条"套一层琥珀遮罩"的独立页，这里只放入口
+        SectionTitleMx("护眼")
         HxRow(
-            title = "加载动画",
-            summary = "打开应用时的图标 + 转圈",
-            onClick = { go(R_ANIM) }
+            title = "护眼模式",
+            summary = "琥珀遮罩 · 降蓝光 · 可调强度",
+            onClick = { go(R_EYECARE) }
         )
 
-        SectionTitleMx("功能开关")
-                HxSwitch(
-            title = "调试日志",
-            summary = "把内部状态写入 LSPosed 日志，排障用",
-            checked = debug,
-            onCheckedChange = { v ->
-                debug = v
-                a.prefs().edit().putBoolean("debug_log", v).apply()
-                Root.setProp("persist.mimupro.debug", if (v) 1 else 0)
-            }
-        )
 
-        // ★ 2026-11-20：这里原来挂着一张「版本」卡片，内容（版本名 / 技术栈）
-        //   现在全部搬进「关于与诊断」页了 —— 同一个信息在两处重复，
-        //   改一处忘另一处就会自相矛盾。设置页只留可以动手的开关。
 
         Spacer(Modifier.height(24.dp))
     }

@@ -147,7 +147,7 @@ object Credits {
             //   这里作为"自己写的模块"记录一笔，方便后来者知道它们从哪来。
             Credit(
                 "MIMU 自研 · 主题制作器 / 文件浏览器 / 网页主题编辑器",
-                "theme_maker 插件、FileBrowserScreen、assets/web/theme_editor.html；" +
+                "theme_maker 插件、FileBrowserScreen；" +
                         "配色校验规则与 .mimu-theme 打包逻辑同源（ThemeCenter）",
                 "本项目自研"
             )
