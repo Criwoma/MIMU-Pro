@@ -86,7 +86,19 @@ object Sidebar {
 
     /** 把当前应用列表写进属性（SystemUI 侧读这个）。 */
     fun syncAppsProp(c: Context) {
-        val list = apps(c)
+        writeProps(apps(c))
+    }
+
+    /**
+     * 把一份列表写进系统属性。
+     *
+     * ★ 单独拆出来是有原因的：以前 setApps 走的是「先写偏好 → 再调 syncAppsProp」，
+     *   而 syncAppsProp 里又去 [apps] 拿列表 —— 但 [apps] 现在优先读属性，
+     *   属性那时还是**旧的**，于是刚写进偏好的新列表立刻被旧值覆盖回写，属性也照旧。
+     *   使用者看到的就是「在设置页勾了应用，退出再进来又没了」。
+     *   这里直接拿传入的列表写属性，不再经过 [apps]。
+     */
+    private fun writeProps(list: List<String>) {
         list.forEachIndexed { i, pkg -> Root.setProp(PROP_ITEM + i, pkg) }
         Root.setProp(PROP_COUNT, list.size)
     }
@@ -151,8 +163,9 @@ object Sidebar {
     /** 保存面板应用（保持传入顺序）。 */
     fun setApps(c: Context, pkgs: List<String>) {
         write(c, pkgs)
-        // ★ 2026-11-29：列表变了要立刻告诉 SystemUI 那侧
-        syncAppsProp(c)
+        // ★ 2026-11-29：列表变了要立刻告诉 SystemUI 那侧。
+        //   注意必须写**传入的这份**，不能用 apps(c) 再取一遍（原因见 writeProps）
+        writeProps(pkgs)
     }
 
     private fun write(c: Context, pkgs: List<String>) {

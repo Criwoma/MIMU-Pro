@@ -70,7 +70,10 @@ android {
         //   图标改为直接拖动排序（去掉长按三选项菜单）、投稿改走仓库 Issue 表单
         //   （不再需要 Cloudflare Worker 那套自建服务）。
         //   Beta3 仍未发布，继续并入，只涨 versionCode。
-        versionCode = 31
+        // ★ 2026-12-05 第七批补充（仍属 Beta3）：
+        //   设置页勾选应用后又被旧数据覆盖回去（setApps 写完之后又按属性里的旧值同步了一遍）。
+        //   同一个 versionCode 不能对应两份不同的包，所以继续 +1。
+        versionCode = 32
         versionName = "Beta3"
     }
 
