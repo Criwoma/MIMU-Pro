@@ -1,5 +1,11 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.animation.core.animateFloatAsState
@@ -317,10 +323,20 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     //   有自定义图就画图（不 tint —— 作者给的是彩色成品图）；
                     //   没有就还是官方矢量箭头。判据用 hasThemeArt，避免画个空白。
                     val customBack = com.mimu.ui.pro.ui.design.hasThemeArt("back")
+                    // ★ 2026-12-05：返回键按压与 AI 版同款（缩到 0.90，比行更明显 ——
+                    //   它是"动作"不是"选择"，反馈该重一点）。
+                    val backPress = remember { MutableInteractionSource() }
+                    val backPressed by backPress.collectIsPressedAsState()
+                    val backSc by animateFloatAsState(
+                        targetValue = if (backPressed) 0.90f else 1f,
+                        animationSpec = UiMotion.still(),
+                        label = "mxBackPress"
+                    )
                     Box(
                         Modifier
                             .size(30.dp)
-                            .clickable { navBack() }
+                            .graphicsLayer { scaleX = backSc; scaleY = backSc }
+                            .clickable(interactionSource = backPress, indication = null) { navBack() }
                             .padding(4.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -337,15 +353,32 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                BasicText(
-                    text = if (inSub) routeTitle(route) else cur.title,
-                    modifier = Modifier.weight(1f),
-                    style = TextStyle(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface
+                // ★ 2026-12-05 需求：标题切换动效与 AI 版同款。
+                //   原来是 BasicText 直接换字符串 —— 切页时标题"啪"地变了，
+                //   而下方内容却在滑/淡入，两者不同步，读起来像画面断了一下。
+                //   这里改成 AnimatedContent：标题只淡入 + 从 0.96 起，**不做任何位移**。
+                //   为什么不横移：标题是"定位信息"，让它跟着页面滑会暗示"标题也翻页了"，
+                //   而实际上它是固定的栏 —— AI 版就是这么处理的，两套统一。
+                AnimatedContent(
+                    targetState = if (inSub) routeTitle(route) else cur.title,
+                    transitionSpec = {
+                        val sp = UiMotion.still<Float>()
+                        (fadeIn(sp) + scaleIn(initialScale = 0.96f, animationSpec = sp)) togetherWith
+                                fadeOut(sp)
+                    },
+                    label = "mxTitle",
+                    modifier = Modifier.weight(1f)
+                ) { t ->
+                    BasicText(
+                        text = t,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = TextStyle(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -359,7 +392,11 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     when {
                         !fromSub && toSub -> UiTransitions.page(true, reduced)
                         fromSub && !toSub -> UiTransitions.page(false, reduced)
-                        else -> UiTransitions.tab(reduced)
+                        // ★ 2026-12-05 需求：MIMUX 的 tab 动效与 AI 版完全同款。
+                    //   tab() 只是淡入 + 0.98 缩放，克制到几乎看不出在动；
+                    //   tabBouncy() 是新页从 0.94 弹上来、damping 0.80 轻微回弹，
+                    //   这就是 AI 版"活"的来源。两套界面动效统一，视觉仍各自独立。
+                    else -> UiTransitions.tabBouncy(reduced)
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -629,16 +666,37 @@ private fun BottomBar(
         ) {
             labels.forEachIndexed { i, label ->
                 val on = i == tab
+                // ★ 2026-12-05 需求：与 AI 版底栏同款动效（保留 MIMUX 的独立胶囊形态）。
+                //   AI 版是「一整块指示器滑过去」，那是它分段控件的视觉；
+                //   MIMUX 既然要求胶囊分开，就不搬那块滑动的面，只搬它的**动**：
+                //     · 选中底色用 spring 渐变过去，而不是硬切（硬切读起来像开关被拨了一半）
+                //     · 按下去整枚胶囊缩到 0.94 再弹回，替代涟漪
+                //   这两点合起来，手指得到的是"被压了一下"，眼睛看到的是"颜色流过去"。
+                val pillPress = remember { MutableInteractionSource() }
+                val pillPressed by pillPress.collectIsPressedAsState()
+                val pillSc by animateFloatAsState(
+                    targetValue = if (pillPressed) 0.94f else 1f,
+                    animationSpec = UiMotion.still(),
+                    label = "mxDockPress"
+                )
+                val selAlpha by animateFloatAsState(
+                    targetValue = if (on) 1f else 0f,
+                    animationSpec = UiMotion.still(),
+                    label = "mxDockSel"
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(34.dp)
+                        .graphicsLayer { scaleX = pillSc; scaleY = pillSc }
                         .clip(RoundedCornerShape(11.dp))
                         .background(
-                            if (on) MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
-                            else Color.Transparent
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.16f * selAlpha)
                         )
-                        .clickable { onTab(i) },
+                        .clickable(
+                            interactionSource = pillPress,
+                            indication = null
+                        ) { onTab(i) },
                     contentAlignment = Alignment.Center
                 ) {
                     BasicText(
@@ -794,10 +852,22 @@ private fun SectionTitleMx(text: String) {
 @Composable
 private fun CategoryRow(title: String, summary: String, onClick: () -> Unit) {
     val c = MiuixTheme.colorScheme
+    // ★ 2026-12-05 需求：按压反馈与 AI 版同款。
+    //   涟漪是 Android 的语言（墨水从触点扩散）；iOS 是「整个面轻微缩一下再弹回」。
+    //   所以这里换成 interactionSource + 弹簧缩放 0.97，并把 indication 置空
+    //   —— 参数与 AI 版 WRow 完全一致（UiMotion.still() = 临界阻尼、不过冲）。
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val sc by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = UiMotion.still(),
+        label = "mxRowPress"
+    )
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .graphicsLayer { scaleX = sc; scaleY = sc }
+            .clickable(interactionSource = press, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
