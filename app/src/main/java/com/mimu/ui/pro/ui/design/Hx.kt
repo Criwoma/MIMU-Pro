@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.ui.watch.LocalWatch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -198,6 +200,36 @@ fun HxSwitch(
         )
     }
     Spacer(Modifier.height(Hx.gap))
+}
+
+/**
+ * MIMUX 按钮（2026-12-05 重新引入）。
+ *
+ * ★ 为什么要有这个东西：miuix 的 `Button` 默认取的是 **secondary**（浅灰蓝）当底色，
+ *   直接 `Button { BasicText("刷新") }` 出来就是一块灰底黑字 —— 看着像禁用的，
+ *   一屏里好几个按钮全是一个灰样，主次完全分不出来。
+ *   库里其实已经给了 `ButtonDefaults.buttonColorsPrimary()`，只是没人用。
+ *   这里把它固定成两种：主操作（蓝底白字）与次操作（灰底深字）。
+ *
+ * ★ 文字用 miuix 的 [Text] 而不是 BasicText：BasicText 不跟随按钮的
+ *   contentColor，蓝底上可能还画黑字；miuix 的 Text 会取当前内容的可读色。
+ */
+@Composable
+fun MxButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = if (primary) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors()
+    ) {
+        Text(text = text, fontSize = 14.sp, maxLines = 1)
+    }
 }
 
 /**

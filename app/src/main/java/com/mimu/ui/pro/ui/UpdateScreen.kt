@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.BuildConfig
 import com.mimu.ui.pro.MainActivity
+import com.mimu.ui.pro.ui.design.MxButton
 import com.mimu.ui.pro.core.UpdateChecker
 import com.mimu.ui.pro.core.UpdateDownloader
 import kotlinx.coroutines.Dispatchers
@@ -127,12 +128,8 @@ fun UpdateScreen(a: MainActivity) {
         )
 
         Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = { check() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            BasicText(if (checking) "检查中…" else "检查更新")
-        }
+        MxButton(text = if (checking) "检查中…" else "检查更新", onClick = { check() },
+            modifier = Modifier.fillMaxWidth())
 
         if (msg.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -238,12 +235,8 @@ fun UpdateScreen(a: MainActivity) {
             // 页面上也给一个下载入口：弹窗关掉之后照样能直接下（应用内下载）
             if (newer && rel.apkUrl.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = { startDownload(rel) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    BasicText(if (downloading) "下载中 " + progress + "%" else "下载并安装")
-                }
+                MxButton(text = if (downloading) "下载中 " + progress + "%" else "下载并安装", onClick = { startDownload(rel) },
+                    modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -306,29 +299,19 @@ fun UpdateScreen(a: MainActivity) {
                         }
                         Spacer(Modifier.height(6.dp))
                     }
-                    Button(
-                        onClick = {
-                            // 下载中不关弹窗：进度就显示在这上面
-                            if (!downloading) startDownload(rel)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        BasicText(
-                            when {
+                    MxButton(text = when {
                                 downloading -> "下载中 " + progress + "%"
                                 progress >= 100 -> "安装中…"
                                 else -> "下载并安装"
-                            }
-                        )
-                    }
+                            }, onClick = {
+                            // 下载中不关弹窗：进度就显示在这上面
+                            if (!downloading) startDownload(rel)
+                        },
+                        modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                 }
-                Button(
-                    onClick = { showDialog = false },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    BasicText("关闭")
-                }
+                MxButton(text = "关闭", onClick = { showDialog = false },
+                    modifier = Modifier.fillMaxWidth())
             }
         }
     }

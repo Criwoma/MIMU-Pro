@@ -4,6 +4,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -199,5 +201,37 @@ object UiTransitions {
         )) togetherWith (fadeOut(exitSpec) + scaleOut(
             targetScale = MotionSpec.EXIT_SCALE, animationSpec = exitSpec
         ))
+    }
+
+    /**
+     * 浮层整屏页（开发者选项这类，挂在三棵界面树外面）的进出场。
+     *
+     * ★ 为什么要单独有这一条：这类页面不进 AnimatedContent 的导航栈，
+     *   原来只写了 fadeIn/fadeOut —— 于是"进开发者选项"是整屏直接亮起来，
+     *   而进其它任何一页都是右侧推入，手感立刻断层。
+     *   这里用和 [page] 同一套弹簧与方向：从右侧 16% 推入、旧界面淡出并微缩，
+     *   只是幅度更小（它是"盖上来的一层"，不是"换了一页"）。
+     */
+    fun overlayEnter(reduced: Boolean): EnterTransition {
+        if (reduced) return fadeIn(floatSpec(true, 0))
+        val slide = spring<IntOffset>(
+            dampingRatio = MotionSpec.SPRING_CARD_DAMPING,
+            stiffness = MotionSpec.SPRING_STIFFNESS
+        )
+        val fade = spring<Float>(dampingRatio = 1f, stiffness = MotionSpec.SPRING_STIFFNESS)
+        return fadeIn(fade) + slideInHorizontally(slide) { w -> (w * 0.16f).toInt() }
+    }
+
+    /** 与 [overlayEnter] 严格镜像：向右退出，同时轻微缩小。 */
+    fun overlayExit(reduced: Boolean): ExitTransition {
+        if (reduced) return fadeOut(floatSpec(true, 0))
+        val slide = spring<IntOffset>(
+            dampingRatio = MotionSpec.SPRING_CARD_DAMPING,
+            stiffness = MotionSpec.SPRING_STIFFNESS
+        )
+        val fade = spring<Float>(dampingRatio = 1f, stiffness = MotionSpec.SPRING_STIFFNESS)
+        return fadeOut(fade) +
+                slideOutHorizontally(slide) { w -> (-w * 0.10f).toInt() } +
+                scaleOut(targetScale = MotionSpec.EXIT_SCALE, animationSpec = fade)
     }
 }

@@ -1,6 +1,7 @@
 package com.mimu.ui.pro.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import com.mimu.ui.pro.ui.design.MxButton
 import com.mimu.ui.pro.ui.design.HxSwitch
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.core.EyeCare
@@ -148,10 +149,9 @@ fun ConsoleScreen(a: MainActivity) {
         }
 
         Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = {
+        MxButton(text = "执行", onClick = {
                 val cmd = state.text.toString().trim()
-                if (cmd.isEmpty()) return@Button
+                if (cmd.isEmpty()) return@MxButton
                 out = "执行中…"
                 Root.exec(cmd, onDone = { r ->
                     out = r.trim().ifEmpty { "（无输出）" }
@@ -159,10 +159,7 @@ fun ConsoleScreen(a: MainActivity) {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
-        ) {
-            BasicText("执行", style = TextStyle(fontSize = 15.sp))
-        }
+                .height(44.dp))
 
         SectionTitle("输出")
         InfoCard(out)
@@ -383,13 +380,11 @@ fun CastScreen(a: MainActivity) {
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
+                        MxButton(text = "重新扫描", onClick = {
                             WifiDisplay.rescan(a, true)
                             Toast.makeText(a, "正在扫描接收端", Toast.LENGTH_SHORT).show()
-                        }) { BasicText("重新扫描") }
-                        Button(onClick = { openSystemCast() }) {
-                            BasicText("系统投屏页")
-                        }
+                        })
+                        MxButton(text = "系统投屏页", onClick = { openSystemCast() })
                     }
                 }
             } else {
@@ -1025,12 +1020,8 @@ fun TimerScreen(a: MainActivity) {
 
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { running = !running }) {
-                BasicText(if (running) "暂停" else if (countdown) "开始" else "计时")
-            }
-            Button(onClick = { reset() }) {
-                BasicText("重置")
-            }
+            MxButton(text = if (running) "暂停" else if (countdown) "开始" else "计时", onClick = { running = !running })
+            MxButton(text = "重置", onClick = { reset() })
         }
     }
 }
@@ -1356,12 +1347,12 @@ fun IslandScreen(a: MainActivity) {
 
         SectionTitle("验证")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { fire(3) }) { BasicText("连发 3 条") }
-            Button(onClick = { clear() }) { BasicText("清掉测试通知") }
+            MxButton(text = "连发 3 条", onClick = { fire(3) })
+            MxButton(text = "清掉测试通知", onClick = { clear() })
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { restoreHidden() }) { BasicText("恢复被滑走的通知") }
+            MxButton(text = "恢复被滑走的通知", onClick = { restoreHidden() })
         }
 
         Spacer(Modifier.height(12.dp))
@@ -1497,14 +1488,14 @@ fun A11yScreen(a: MainActivity) {
                 summary = "${interval} ms · 拦截是同步的，这个只是兜底检查",
                 endActions = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = {
+                        MxButton(text = "-0.5s", onClick = {
                             interval = (interval - 500).coerceAtLeast(A11yCfg.MIN_INTERVAL)
                             persist()
-                        }) { BasicText("-0.5s") }
-                        Button(onClick = {
+                        })
+                        MxButton(text = "+0.5s", onClick = {
                             interval = (interval + 500).coerceAtMost(A11yCfg.MAX_INTERVAL)
                             persist()
-                        }) { BasicText("+0.5s") }
+                        })
                     }
                 },
                 onClick = { }
@@ -1548,7 +1539,7 @@ fun A11yScreen(a: MainActivity) {
         // 保活探针：MIMU Pro 自带一个空壳无障碍服务，用来在本机闭环验证「关掉→写回」。
         // 只订阅窗口状态、不读界面内容，开关都在系统设置的「无障碍」里也能看到。
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
+            MxButton(text = "开启保活服务", onClick = {
                 Root.exec(
                     "settings put secure ${A11yCfg.K_SERVICES} " +
                             "'${a.packageName}/${a.packageName}.core.KeepAliveA11yService'; " +
@@ -1558,8 +1549,8 @@ fun A11yScreen(a: MainActivity) {
                     msg = "已开启保活服务（若系统未绑定，去「设置→无障碍」手动打开一次）"
                     scope.launch { refresh() }
                 }
-            }, modifier = Modifier.weight(1f)) { BasicText("开启保活服务") }
-            Button(onClick = {
+            }, modifier = Modifier.weight(1f))
+            MxButton(text = "关闭服务", onClick = {
                 Root.exec(
                     "settings put secure ${A11yCfg.K_SERVICES} ''; " +
                             "settings put secure ${A11yCfg.K_ENABLED} 0",
@@ -1568,16 +1559,16 @@ fun A11yScreen(a: MainActivity) {
                     msg = "已关闭保活服务"
                     scope.launch { refresh() }
                 }
-            }, modifier = Modifier.weight(1f)) { BasicText("关闭服务") }
+            }, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { restoreNow() }) { BasicText("立即恢复") }
-            Button(onClick = { scope.launch { refresh(); msg = "已刷新" } }) { BasicText("刷新状态") }
+            MxButton(text = "立即恢复", onClick = { restoreNow() })
+            MxButton(text = "刷新状态", onClick = { scope.launch { refresh(); msg = "已刷新" } })
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { clearTrace() }) { BasicText("清除记录") }
+            MxButton(text = "清除记录", onClick = { clearTrace() })
         }
         if (msg.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
@@ -1762,18 +1753,14 @@ fun MarketScreen(a: MainActivity) {
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = {
+                MxButton(text = "保存地址", onClick = {
                     persist(Market.SRC_CUSTOM)
                     msg = "地址已保存"
-                }, modifier = Modifier.weight(1f)) { BasicText("保存地址") }
-                Button(onClick = { refresh() }, modifier = Modifier.weight(1f)) {
-                    BasicText(if (busy) "刷新中…" else "刷新清单")
-                }
+                }, modifier = Modifier.weight(1f))
+                MxButton(text = if (busy) "刷新中…" else "刷新清单", onClick = { refresh() }, modifier = Modifier.weight(1f))
             }
         } else {
-            Button(onClick = { refresh() }, modifier = Modifier.fillMaxWidth()) {
-                BasicText(if (busy) "刷新中…" else "刷新清单")
-            }
+            MxButton(text = if (busy) "刷新中…" else "刷新清单", onClick = { refresh() }, modifier = Modifier.fillMaxWidth())
         }
         if (msg.isNotBlank()) {
             Spacer(Modifier.height(6.dp))

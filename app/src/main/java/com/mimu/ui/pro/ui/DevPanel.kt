@@ -2,6 +2,7 @@ package com.mimu.ui.pro.ui
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,6 +43,7 @@ import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.TestNotiReceiver
 import com.mimu.ui.pro.core.UiStyle
+import com.mimu.ui.pro.ui.design.MxButton
 import com.mimu.ui.pro.ui.design.Hx
 import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
@@ -244,12 +246,8 @@ private fun DevGateContent(onUnlock: () -> Unit) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { tryUnlock() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            BasicText("解锁")
-        }
+        MxButton(text = "解锁", onClick = { tryUnlock() },
+            modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -497,30 +495,36 @@ fun DevHost(a: MainActivity) {
     var shown by remember { mutableStateOf(0) }
     LaunchedEffect(stage) { if (stage != 0) shown = stage }
 
+    // ★ 2026-12-05：入场/退场与其它页面统一。
+    //   这里原来只写了 fadeIn/fadeOut —— 进开发者选项是整屏直接亮起来，
+    //   而进任何别的页都是右侧推入，手感断层。
+    //   现在走 UiTransitions.overlayEnter / overlayExit：同一套弹簧、同一方向
+    //   （从右侧推入、向右退出），位移略小，因为它是"盖上来的一层"，不是换了一页。
+    val reduced = com.mimu.ui.pro.core.StylePref.reducedMotion(a)
     AnimatedVisibility(
         visible = stage != 0,
-        // 浮层进出要快：它不是"读新内容"，是"开门/关门"，超过 200ms 就钝了
-        // ★ 2026-11-29 动画统一：时长改为全局常量（进 HINT_MS / 出 PRESS_MS），
-        //   和 App 里其它面板用同一套节奏，不再各处写 160/120 这种"随手数"。
-        enter = fadeIn(tween(com.mimu.ui.pro.core.MotionSpec.HINT_MS.toInt())),
-        exit = fadeOut(tween(com.mimu.ui.pro.core.MotionSpec.PRESS_MS.toInt()))
+        enter = UiTransitions.overlayEnter(reduced),
+        exit = UiTransitions.overlayExit(reduced)
     ) {
-        if (shown == 1) {
-            DevShell(title = "需要密码", onBack = { a.closeDev() }) {
-                DevGateContent(onUnlock = { a.unlockDev() })
-            }
-        } else {
-            DevShell(title = "开发者选项", onBack = { a.closeDev() }) {
-                DevPanelContent(
-                    a = a,
-                    go = { route ->
-                        // 先关面板，再让当前风格树跳到目标页 ——
-                        // 反过来的话会看到面板后面那棵树先动一下，很怪。
-                        a.closeDev()
-                        a.requestRoute(route)
-                    },
-                    onLock = { a.lockDev() }
-                )
+        // 密码门 → 面板 也给一次淡入；直接替换的话，输完密码会看到内容瞬间换掉。
+        Crossfade(targetState = shown, animationSpec = tween(180)) { s ->
+            if (s == 1) {
+                DevShell(title = "需要密码", onBack = { a.closeDev() }) {
+                    DevGateContent(onUnlock = { a.unlockDev() })
+                }
+            } else {
+                DevShell(title = "开发者选项", onBack = { a.closeDev() }) {
+                    DevPanelContent(
+                        a = a,
+                        go = { route ->
+                            // 先关面板，再让当前风格树跳到目标页 ——
+                            // 反过来的话会看到面板后面那棵树先动一下，很怪。
+                            a.closeDev()
+                            a.requestRoute(route)
+                        },
+                        onLock = { a.lockDev() }
+                    )
+                }
             }
         }
     }

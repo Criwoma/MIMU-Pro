@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.MainActivity
+import com.mimu.ui.pro.ui.design.MxButton
 import kotlinx.coroutines.delay
 import kotlin.math.sqrt
 import top.yukonga.miuix.kmp.basic.Button
@@ -178,12 +179,8 @@ fun MoodScreen(a: MainActivity) {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { launcher.launch(Manifest.permission.BODY_SENSORS) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                BasicText("授予权限")
-            }
+            MxButton(text = "授予权限", onClick = { launcher.launch(Manifest.permission.BODY_SENSORS) },
+                modifier = Modifier.fillMaxWidth())
         } else {
             // ── 实时心率 ──
             SectionTitle("测量")
@@ -219,22 +216,16 @@ fun MoodScreen(a: MainActivity) {
             }
 
             Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = {
+            MxButton(text = when (phase) {
+                        1 -> "结束并查看结果"
+                        else -> "开始测量"
+                    }, onClick = {
                     when (phase) {
                         1 -> stop()          // 中途结束也算结果
                         else -> start()
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                BasicText(
-                    when (phase) {
-                        1 -> "结束并查看结果"
-                        else -> "开始测量"
-                    }
-                )
-            }
+                modifier = Modifier.fillMaxWidth())
         }
 
         if (err.isNotEmpty()) {
