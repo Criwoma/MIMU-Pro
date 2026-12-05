@@ -1057,8 +1057,11 @@ private fun WWeather(a: MainActivity, back: () -> Unit) {
                 onClick = {
                     loading = true
                     Weather.refresh(a) { r ->
-                        w = r
-                        loading = false
+                        // refresh 的回调在工作线程，回写 Compose 状态要回主线程
+                        a.runOnUiThread {
+                            w = r
+                            loading = false
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

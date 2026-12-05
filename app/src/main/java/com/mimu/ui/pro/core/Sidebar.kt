@@ -105,6 +105,20 @@ object Sidebar {
      *   从未配置才给默认集。
      */
     fun apps(c: Context): List<String> {
+        // ★ 先看系统属性：＋ 号 / 长按的增删改都发生在 SystemUI 进程，只写属性、
+        //   写不到 App 的偏好。若这里只认偏好，下一次 [set] 同步回去就会把刚加的抹掉
+        //   （正是「显示已添加、侧边栏里却没有」的根因）。
+        val propCount = sysProp(PROP_COUNT)
+        if (propCount != null) {
+            val n = propCount.toIntOrNull() ?: 0
+            val fromProp = (0 until n.coerceIn(0, MAX_APPS))
+                .mapNotNull { sysProp(PROP_ITEM + it)?.takeIf { p -> p.isNotBlank() } }
+            val valid = fromProp.filter { launchIntent(c, it) != null }.take(MAX_APPS)
+            // 顺手回写偏好，两个数据源从此一致（属性里的已卸载项也一并清掉）
+            write(c, valid)
+            return valid
+        }
+
         val prefs = c.getSharedPreferences("mimu_settings", Context.MODE_PRIVATE)
         val order1 = orderOf(prefs, KEY_APPS)
         val set1 = prefs.getStringSet(KEY_APPS, null)
@@ -150,6 +164,15 @@ object Sidebar {
         p.remove(KEY_APPS2)
         p.remove(KEY_APPS2 + "_order")
         p.apply()
+    }
+
+    /** 读系统属性。App 进程读 persist.* 一般被允许；读不到返回 null。 */
+    private fun sysProp(key: String): String? = try {
+        val cls = Class.forName("android.os.SystemProperties")
+        val m = cls.getMethod("get", String::class.java, String::class.java)
+        (m.invoke(null, key, "") as? String)?.takeIf { it.isNotEmpty() }
+    } catch (_: Throwable) {
+        null
     }
 
     private fun orderOf(prefs: android.content.SharedPreferences, key: String): List<String> =

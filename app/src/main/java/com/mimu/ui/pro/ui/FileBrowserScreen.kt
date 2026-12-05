@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,8 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.core.FileBrowser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * FileBrowserScreen —— 内置文件浏览器（2026-11-29，自研）。
@@ -51,7 +54,12 @@ fun FileBrowserScreen(
 ) {
     val c = MiuixTheme.colorScheme
     var path by remember { mutableStateOf(startPath) }
-    val entries = remember(path) { FileBrowser.list(path) }
+    // ★ 列表不能放在组合期：读不到公开目录时会回落到 root 的 ls（见 FileBrowser.listByRoot），
+    //   那是同步 su，进页面就会卡住主线程。改成进页面后在 IO 上读。
+    var entries by remember(path) { mutableStateOf(emptyList<FileBrowser.Entry>()) }
+    LaunchedEffect(path) {
+        entries = withContext(Dispatchers.IO) { FileBrowser.list(path) }
+    }
 
     // 后缀判定收在一处：目录永远可进，文件按白名单放行
     val accept: (String) -> Boolean = remember(filterSuffix, filterSuffixes) {

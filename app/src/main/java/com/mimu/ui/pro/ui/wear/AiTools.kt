@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.WifiDisplay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * AiTools —— AI 自绘版补齐的六个功能页（WebView / 伪装 / 控制台 / 投屏 / 手电筒 / 计时）。
@@ -60,8 +62,10 @@ import kotlinx.coroutines.delay
 internal fun AWebView(a: MainActivity, back: () -> Unit) {
     var info by remember { mutableStateOf("读取中…") }
     LaunchedEffect(Unit) {
-        info = Root.execAndWait("dumpsys webviewupdate | grep -m1 'Current WebView package'")
-            .trim().ifEmpty { "未知" }
+        // dumpsys 走 su，不能放在组合期的主线程上
+        info = withContext(Dispatchers.IO) {
+            Root.execAndWait("dumpsys webviewupdate | grep -m1 'Current WebView package'")
+        }.trim().ifEmpty { "未知" }
     }
 
     WPage("WebView", "锁定系统默认实现", back) {

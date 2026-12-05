@@ -117,26 +117,17 @@ object Root {
 
     fun probe(): Probe {
         for (path in arrayOf("su", "/sbin/su", "/system/xbin/su", "/system/bin/su", "/su/bin/su")) {
-            val out = runCatching {
-                val p = Runtime.getRuntime().exec(arrayOf(path, "-c", "id"))
-                val sb = StringBuilder()
-                BufferedReader(InputStreamReader(p.inputStream)).use { r ->
-                    r.lineSequence().forEach { line -> sb.append(line).append('\n') }
-                }
-                BufferedReader(InputStreamReader(p.errorStream)).use { r ->
-                    r.lineSequence().forEach { line -> sb.append(line).append('\n') }
-                }
-                p.waitFor()
-                sb.toString()
-            }.getOrDefault("")
+            val out = runProcess(arrayOf(path, "-c", "id"))
+            val text = out.text
 
-            if (out.contains("uid=0")) {
-                return Probe(true, path, out.trim(), "已拿到 uid 0")
+            if (text.contains("uid=0")) {
+                return Probe(true, path, text.trim(), "已拿到 uid 0")
             }
-            if (out.isNotBlank()) {
+            // 超时按「没有结果」处理，继续试下一个 su 路径
+            if (!out.timedOut && text.isNotBlank()) {
                 return Probe(
-                    false, path, out.trim(),
-                    if (out.contains("rejected") || out.contains("denied"))
+                    false, path, text.trim(),
+                    if (text.contains("rejected") || text.contains("denied"))
                         "su 存在，但请求被拒绝（在管理器里给本应用授权一次）"
                     else "su 执行失败"
                 )
@@ -163,25 +154,28 @@ object Root {
 
     // ---------------- 内部实现 ----------------
 
-    private class Out(val ok: Boolean, val text: String)
+    private class Out(val ok: Boolean, val text: String, val timedOut: Boolean = false)
 
-    private fun runBlocking(cmd: String): Out {
+    private fun runBlocking(cmd: String): Out =
+        runProcess(arrayOf("su", "-c", cmd))
+
+    /**
+     * 带真超时的进程执行。
+     *
+     * ★ 为什么必须改：su 卡住不出输出时，顺序读 stdout / stderr 会永远停在 read() 上，
+     *   而原来的超时守护是在两个流都读完之后才启动的 —— 等于没有超时；
+     *   [probe] 更是连守护都没有，五个路径依次卡死能把设置页拖成假死。
+     *   现在先起 killer，主线程 waitFor(timeout)，到点强杀；
+     *   两个流各开一条线程读，避免管道写满把子进程堵死。
+     */
+    private fun runProcess(argv: Array<String>, timeoutMs: Long = TIMEOUT_MS): Out {
         var p: Process? = null
         return try {
-            p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
-            val sb = StringBuilder()
-            BufferedReader(InputStreamReader(p.inputStream)).use { r ->
-                r.lineSequence().forEach { sb.append(it).append('\n') }
-            }
-            BufferedReader(InputStreamReader(p.errorStream)).use { r ->
-                r.lineSequence().forEach { sb.append(it).append('\n') }
-            }
-
-            // 超时守护：su 无人应答时强杀，避免永久挂住
-            val proc = p
+            val proc = Runtime.getRuntime().exec(argv)
+            p = proc
             val killer = Thread {
                 try {
-                    Thread.sleep(TIMEOUT_MS)
+                    Thread.sleep(timeoutMs)
                     proc.destroy()
                 } catch (_: Throwable) {
                 }
@@ -189,8 +183,31 @@ object Root {
             killer.isDaemon = true
             killer.start()
 
-            val code = p.waitFor()
-            Out(code == 0, sb.toString())
+            val sb = StringBuilder()
+            val tOut = Thread {
+                runCatching {
+                    BufferedReader(InputStreamReader(proc.inputStream)).use { r ->
+                        r.lineSequence().forEach { sb.append(it).append('\n') }
+                    }
+                }
+            }
+            val tErr = Thread {
+                runCatching {
+                    BufferedReader(InputStreamReader(proc.errorStream)).use { r ->
+                        r.lineSequence().forEach { sb.append(it).append('\n') }
+                    }
+                }
+            }
+            tOut.start(); tErr.start()
+
+            val finished = proc.waitFor(timeoutMs + 2_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+            killer.interrupt()
+            if (!finished) {
+                proc.destroy()
+                return Out(false, "命令超时（${timeoutMs}ms）", timedOut = true)
+            }
+            tOut.join(2_000); tErr.join(2_000)
+            Out(proc.exitValue() == 0, sb.toString())
         } catch (t: Throwable) {
             Out(false, t.message ?: "")
         } finally {

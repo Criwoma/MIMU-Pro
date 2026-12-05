@@ -241,7 +241,8 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
         )
         return
     }
-    if (!Wallpaper.usePreset(ctx)) return
+    // 到这里只有两种情况：选了内置壁纸，或自定义图存在却解不开（上面没画成）。
+    // 后者回落到内置壁纸，总比整片空白强。
 
     // ══════════════════════════════════════════════════════════════════
     //  内置壁纸（2026-12-04 改成真实渲染的动态壁纸）

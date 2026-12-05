@@ -365,8 +365,10 @@ object ThemeCenter {
                     }
                 }
             }
-            // 只删自己拷出来的临时包；调用方传进来的原文件不动（可能是用户的下载文件）
-            if (zipFile.name == "theme_import.zip") zipFile.delete()
+            // 临时导入包（install(uri) 复制出来的 theme_import.zip）要**解完元素图之后**
+            // 才能删：下面第 ②' 步还要重新打开一次 zip 取 assets 图片，
+            // 提前删会让它抛 FileNotFoundException —— 带按钮图的主题包一律装失败。
+            val isImportTmp = zipFile.name == "theme_import.zip"
 
             val json = jsonText ?: return Result.failure(Exception("包里没有 theme.json"))
             val theme = parseTheme(JSONObject(json), custom = true)
@@ -392,6 +394,8 @@ object ThemeCenter {
                     }
                 }
             }
+            // 走到这里说明素材都取完了，临时包可以清掉（调用方传进来的原文件不动）
+            if (isImportTmp) runCatching { zipFile.delete() }
 
             // ③ 校验背景图（能解出来才算数）
             if (bgName != null) {

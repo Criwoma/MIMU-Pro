@@ -60,6 +60,12 @@ private const val TAG = "MIMUPro/Sidebar"
     /** 「＋」弹出的应用选择浮层（2026-12-05）。 */
     private var picker: View? = null
 
+    /**
+     * 最近一次见到的应用列表签名（包名按顺序用 | 连起来）。
+     * tick 靠比对它发现"列表被别处改了"，避免面板上显示的还是旧内容。
+     */
+    private var lastListSig = ""
+
     /** ★ 2026-11-29：面板**建一次，反复用**。以前每次打开都重建整棵视图树（十几个图标），
      *  小屏上首次弹出要顿一下；现在只是把它从窗口上摘下来/挂回去。 */
     private var panelAttached = false
@@ -95,6 +101,16 @@ private const val TAG = "MIMUPro/Sidebar"
         val on = prop(PROP_ON) == "1"
         if (on && strip == null) addStrip()
         if (!on && strip != null) removeAll()
+
+        // ★ 列表可能被别处改掉（App 的设置页、或上一次 ＋/长按的结果）。
+        //   面板开着就跟着重建，否则会出现"显示已添加、面板里却没有"。
+        if (on && panelAttached && picker == null) {
+            val sig = readList().joinToString("|")
+            if (sig != lastListSig) {
+                lastListSig = sig
+                refreshPanel()
+            }
+        }
     }
 
     // ---------------- 把手 ----------------
@@ -170,6 +186,7 @@ private const val TAG = "MIMUPro/Sidebar"
                         android.graphics.PixelFormat.TRANSLUCENT
                     ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = -dp(a, 8f) })
                     panelAttached = true
+                    lastListSig = readList().joinToString("|")
                     p.alpha = 0f
                     p.animate().alpha(1f).setDuration(140L).start()
                 } catch (_: Throwable) {
@@ -352,19 +369,23 @@ private const val TAG = "MIMUPro/Sidebar"
             bottomMargin = dp(a, 8f)
         })
 
+        // ★ 窗口刻意铺满全屏：面板本体只占右侧一条，但**空白区域也必须能被点到**，
+        //   否则「点屏幕另一旁收起侧边栏」这件事根本收不到事件（旧版窗口只有面板那么宽，
+        //   点左侧既不会关面板、也不会有任何反应）。
         val lp = WindowManager.LayoutParams(
-            panelW + dp(a, 40f), ViewGroup.LayoutParams.MATCH_PARENT, TYPE_OVERLAY,
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, TYPE_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            x = -dp(a, 8f)
+            x = 0
         }
         try {
             wm?.addView(root, lp)
             panel = root
             panelAttached = true
+            lastListSig = readList().joinToString("|")
             // 入场：从右侧 12dp 滑入 + 淡入
             root.alpha = 0f
             root.translationX = dp(a, 16f).toFloat()
@@ -458,6 +479,8 @@ private const val TAG = "MIMUPro/Sidebar"
         }
 
         val OUT_MS = 170L
+        // ★ 先置为未挂载：动画期间重复点击不该再把已经收起的面板当成"还开着"
+        panelAttached = false
         // ① 被点的图标：从按下态继续放大、淡出
         tapped.animate()
             .scaleX(1.08f).scaleY(1.08f).alpha(0f)
@@ -467,24 +490,25 @@ private const val TAG = "MIMUPro/Sidebar"
             v.animate().scaleX(1.04f).scaleY(1.04f).alpha(0f)
                 .setDuration(OUT_MS).start()
         }
-        // ③ 面板：淡出 + 轻微内收
+        // ③ 面板：淡出 + 轻微内收；④ 兜底：动画若因故没走完，也不能把面板留在屏上
+        var finished = false
+        val finish = Runnable {
+            if (finished) return@Runnable
+            finished = true
+            runCatching { wm?.removeView(p) }
+            // 还原属性，下次挂回来还是干净的（这个 View 是复用的）
+            p.alpha = 1f; p.scaleX = 1f; p.scaleY = 1f
+            siblings.forEach { v ->
+                v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f
+            }
+            runCatching { a.startActivity(intent) }
+        }
         p.animate()
             .alpha(0f).scaleX(0.96f).scaleY(0.96f)
             .setDuration(OUT_MS)
-            .withEndAction {
-                try {
-                    wm?.removeView(p)
-                } catch (_: Throwable) {
-                }
-                panelAttached = false
-                // 还原属性，下次挂回来还是干净的（这个 View 是复用的）
-                p.alpha = 1f; p.scaleX = 1f; p.scaleY = 1f
-                siblings.forEach { v ->
-                    v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f
-                }
-                runCatching { a.startActivity(intent) }
-            }
+            .withEndAction(finish)
             .start()
+        p.postDelayed(finish, OUT_MS + 150L)
     }
 
     /**
@@ -676,18 +700,18 @@ private const val TAG = "MIMUPro/Sidebar"
      *   重建一棵十几枚图标的树在这个尺寸上是毫秒级，比维护局部刷新可靠得多。
      */
     private fun refreshPanel() {
+        val wasOpen = panelAttached
         val p = panel
-        if (p != null) {
-            if (panelAttached) {
-                try {
-                    wm?.removeView(p)
-                } catch (_: Throwable) {
-                }
+        if (p != null && panelAttached) {
+            try {
+                wm?.removeView(p)
+            } catch (_: Throwable) {
             }
         }
         panel = null
         panelAttached = false
-        if (prop(PROP_ON) == "1") openPanel()
+        // 只是同步列表的话不要顺手把面板弹出来 —— 原来没开就别开
+        if (wasOpen && prop(PROP_ON) == "1") openPanel()
     }
 
     private fun removeAll() {
@@ -739,6 +763,8 @@ private const val TAG = "MIMUPro/Sidebar"
             setProp(PROP_ITEM + i, list.getOrElse(i) { "" })
         }
         setProp(PROP_COUNT, list.size.toString())
+        // 立即记下签名，免得下一秒 tick 又当成"外部改动"重建一次
+        lastListSig = list.joinToString("|")
     }
 
     /** 长按图标弹出的就地菜单：上移 / 下移 / 移除。 */
@@ -781,9 +807,8 @@ private const val TAG = "MIMUPro/Sidebar"
         fun apply(newList: List<String>, tip: String) {
             writeList(newList)
             popup.dismiss()
-            // 属性变了，但已经画好的 View 不会自己更新 —— 直接关掉让使用者重新呼出，
-            // 比在 SystemUI 里做一套局部刷新逻辑可靠得多（这里没有 Compose 的状态树）。
-            closePanel()
+            // 列表已由 writeList 记下签名，tick 下一轮会就地重建；这里直接重建省掉那一秒
+            refreshPanel()
             android.widget.Toast.makeText(a, tip, android.widget.Toast.LENGTH_SHORT).show()
         }
 

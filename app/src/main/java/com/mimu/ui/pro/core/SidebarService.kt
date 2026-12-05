@@ -168,6 +168,8 @@ class SidebarService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        // 悬浮窗挂在服务上，服务停它必须一起停 —— 否则窗口还在、轮询还在跑
+        runCatching { IslandOverlay.stop() }
         removePanel()
         removeStrip()
         main.removeCallbacksAndMessages(null)

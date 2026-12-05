@@ -387,29 +387,36 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                     }
                     HorizontalDivider()
                     MakerRow("导出主题包", "生成 .mimu-theme 到「下载」，可分享或上架市场") {
-                        val theme = ThemeCenter.saveCustom(
-                            ctx,
-                            name = "我的主题 " + (ThemeCenter.installed(ctx).count { it.author == "本地制作" } + 1),
-                            background = base.bg,
-                            surface = base.surface.copy(alpha = cardAlpha / 100f),
-                            primary = primary,
-                            onSurface = base.on,
-                            radius = radius
-                        )
-                        if (scrim > 0) ThemeCenter.setScrim(ctx, theme.id, scrim / 100f)
-                        val cache = File(ctx.cacheDir, "${theme.id}.mimu-theme")
-                        val ok = ThemeCenter.export(ctx, theme, cache)
-                        if (!ok) {
-                            Toast.makeText(ctx, "导出失败", Toast.LENGTH_SHORT).show()
-                        } else {
-                            // 写到「下载」需要 root：app 没有存储写权限，root 有
-                            val dst = "/sdcard/Download/${theme.id}.mimu-theme"
-                            Root.execAndWait(
-                                "cp '${cache.absolutePath}' '$dst' 2>/dev/null; " +
-                                        "chmod 644 '$dst' 2>/dev/null"
+                        // 保存 + 打包 + root 拷贝都是重 IO，全放后台线程；
+                        // Toast 和 Compose 状态回写必须在主线程
+                        Thread {
+                            val theme = ThemeCenter.saveCustom(
+                                ctx,
+                                name = "我的主题 " + (ThemeCenter.installed(ctx).count { it.author == "本地制作" } + 1),
+                                background = base.bg,
+                                surface = base.surface.copy(alpha = cardAlpha / 100f),
+                                primary = primary,
+                                onSurface = base.on,
+                                radius = radius
                             )
-                            Toast.makeText(ctx, "已导出到 $dst", Toast.LENGTH_LONG).show()
-                        }
+                            if (scrim > 0) ThemeCenter.setScrim(ctx, theme.id, scrim / 100f)
+                            val cache = File(ctx.cacheDir, "${theme.id}.mimu-theme")
+                            val ok = ThemeCenter.export(ctx, theme, cache)
+                            val msg = if (!ok) {
+                                "导出失败"
+                            } else {
+                                // 写到「下载」需要 root：app 没有存储写权限，root 有
+                                val dst = "/sdcard/Download/${theme.id}.mimu-theme"
+                                Root.execAndWait(
+                                    "cp '${cache.absolutePath}' '$dst' 2>/dev/null; " +
+                                            "chmod 644 '$dst' 2>/dev/null"
+                                )
+                                "已导出到 $dst"
+                            }
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                            }
+                        }.start()
                     }
                     HorizontalDivider()
                     // ★ 2026-12-04 移除「网页编辑」入口。

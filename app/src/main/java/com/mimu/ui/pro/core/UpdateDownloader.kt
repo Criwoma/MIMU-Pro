@@ -264,7 +264,7 @@ object UpdateDownloader {
         val errors = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
         val chunk = total / THREADS
         val exec = Executors.newFixedThreadPool(THREADS)
-        var lastPct = -1
+        val lastPct = java.util.concurrent.atomic.AtomicInteger(-1)
 
         for (i in 0 until THREADS) {
             val start = i * chunk
@@ -285,9 +285,10 @@ object UpdateDownloader {
                         if (code == 200) throw IllegalStateException("服务器不支持分段（200）")
                         RandomAccessFile(out, "rw").use { raf ->
                             raf.seek(start)
+                            // pos 声明在这里：段末还要用它校验实收长度，不能藏在下面的 lambda 里
+                            var pos = start
                             conn.inputStream.use { input ->
                                 val buf = ByteArray(64 * 1024)
-                                var pos = start
                                 while (true) {
                                     val n = input.read(buf)
                                     if (n <= 0) break
@@ -303,11 +304,19 @@ object UpdateDownloader {
                                     pos += n
                                     val now = done.addAndGet(n.toLong())
                                     val pct = (now * 100 / total).toInt()
-                                    if (pct != lastPct) {
-                                        lastPct = pct
+                                    if (pct != lastPct.get()) {
+                                        lastPct.set(pct)
                                         main.post { onProgress(pct) }
                                     }
                                 }
+                            }
+                            // ★ 段长必须凑齐：连接中途断开时 input 会提前 EOF，而文件已按
+                            //   total 预分配过长度，「长度 == total」这条检查永远为真 ——
+                            //   不校验实收字节就会把半截包装进去还不报错。
+                            if (pos != end + 1L) {
+                                throw IllegalStateException(
+                                    "分段 ${i + 1}/$THREADS 数据不全：收到 ${pos - start} / ${end - start + 1} 字节"
+                                )
                             }
                         }
                     } finally {
