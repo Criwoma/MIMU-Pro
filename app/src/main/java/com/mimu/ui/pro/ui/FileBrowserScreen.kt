@@ -1,12 +1,20 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,38 +23,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.core.FileBrowser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.mimu.ui.pro.core.FileBrowser
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
- * FileBrowserScreen —— 内置文件浏览器（2026-11-29，自研）。
+ * FileBrowserScreen —— 内置文件浏览器（2026-12-05 美化）。
  *
- * 存在的理由见 [FileBrowser] 的注释：手表上的系统选择器太难用。
- * 这一页只做三件事：进目录、回上一级、选中文件后回调。不做重命名/删除等操作 ——
- * 这里的目标是"挑个文件"，功能越少越不容易误触。
+ * 为什么保留自研而不是换成系统选择器：手表上的系统 DocumentsUI 要点三层才落到目录，
+ * 也看不到具体路径；这里一屏就能进目录、回上一级、看清文件体积。
+ *
+ * 这次只改观感，不改行为：
+ *   · 上方换成一张卡片：当前路径 + 两枚胶囊（返回 / 上一级），不再是一行散字；
+ *   · 每行左侧一枚圆形底板 + 图标（文件夹 / 文件），右侧是体积；
+ *   · 目录排在文件之前，同类按名称排序 —— 找东西不用来回扫；
+ *   · 不接受的文件变淡但仍可见，点它没反应（比直接隐藏更容易理解）。
  */
 @Composable
 fun FileBrowserScreen(
-    // 2026-12-04：起始目录改为智能选择（Download 可能不存在，会让页面一片空白）
     startPath: String = FileBrowser.startDir(),
-    /** 只列出该后缀的文件（null = 全部列出）。目录永远可进。 */
     filterSuffix: String? = null,
-    /**
-     * 多个可接受后缀（任一命中即可）。
-     *
-     * ★ 2026-12-05 新增：插件包既可能是单个 manifest.json，也可能是 .zip，
-     *   单一后缀表达不了；APK 与主题包则继续用 [filterSuffix] 那条老路，不必改调用点。
-     */
     filterSuffixes: List<String> = emptyList(),
     hint: String = "",
     onPick: (String) -> Unit,
@@ -54,14 +65,12 @@ fun FileBrowserScreen(
 ) {
     val c = MiuixTheme.colorScheme
     var path by remember { mutableStateOf(startPath) }
-    // ★ 列表不能放在组合期：读不到公开目录时会回落到 root 的 ls（见 FileBrowser.listByRoot），
-    //   那是同步 su，进页面就会卡住主线程。改成进页面后在 IO 上读。
     var entries by remember(path) { mutableStateOf(emptyList<FileBrowser.Entry>()) }
     LaunchedEffect(path) {
+        // 读不到公开目录时会回落到 root 的 ls，是同步 su —— 必须放 IO
         entries = withContext(Dispatchers.IO) { FileBrowser.list(path) }
     }
 
-    // 后缀判定收在一处：目录永远可进，文件按白名单放行
     val accept: (String) -> Boolean = remember(filterSuffix, filterSuffixes) {
         val suffixes = ArrayList<String>(2)
         filterSuffix?.let { suffixes.add(it) }
@@ -74,33 +83,25 @@ fun FileBrowserScreen(
 
     Scaffold { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            // ── 顶部：路径 + 两枚胶囊 ──
             item {
-                // 顶部：返回 + 当前路径 + 上一级
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "‹ 返回",
-                        modifier = Modifier.clickable(onClick = onBack).padding(end = 10.dp),
-                        style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.primary)
-                    )
-                    Text(
-                        text = path,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
-                    )
-                    Text(
-                        text = "上一级",
-                        modifier = Modifier
-                            .clickable { path = FileBrowser.parent(path) }
-                            .padding(start = 8.dp),
-                        style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = c.primary)
-                    )
+                Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Pill("返回", c.primary, c.onPrimary, onClick = onBack)
+                        Text(
+                            text = path,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontSize = 10.5.sp, color = c.onSurfaceVariantSummary)
+                        )
+                        Pill("上一级", c.secondaryContainer, c.onSecondaryContainer) {
+                            path = FileBrowser.parent(path)
+                        }
+                    }
                 }
             }
 
@@ -108,8 +109,8 @@ fun FileBrowserScreen(
                 item {
                     Text(
                         text = hint,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                        style = TextStyle(fontSize = 10.5.sp, color = c.onSurfaceVariantSummary)
                     )
                 }
             }
@@ -119,60 +120,99 @@ fun FileBrowserScreen(
                 Card(Modifier.fillMaxWidth()) {
                     if (entries.isEmpty()) {
                         Text(
-                            text = "这个目录是空的（或没有读取权限）",
+                            text = "这个目录是空的，或没有读取权限",
                             modifier = Modifier.padding(16.dp),
-                            style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = c.onSurfaceVariantSummary)
+                            style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariantSummary)
                         )
                     } else {
-                        entries.forEach { e ->
+                        // 目录优先、同类按名称 —— 找文件时不用在一堆 apk 里翻文件夹
+                        val sorted = remember(entries) {
+                            entries.sortedWith(
+                                compareByDescending<FileBrowser.Entry> { it.dir }
+                                    .thenBy { it.name.lowercase() }
+                            )
+                        }
+                        sorted.forEachIndexed { i, e ->
+                            if (i > 0) HorizontalDivider()
+                            val usable = e.dir || accept(e.name)
                             Row(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
                                         if (e.dir) {
                                             path = e.path
-                                        } else if (accept(e.name)) {
+                                        } else if (usable) {
                                             onPick(e.path)
                                         }
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    // 目录加一个后缀斜杠，不依赖图标也能一眼分辨
-                                    text = if (e.dir) e.name + "/" else e.name,
-                                    modifier = Modifier.weight(1f),
+                                // 圆形底板 + 图标：比纯文字更容易一眼分开"文件夹 / 文件"
+                                Box(
+                                    Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(
+                                            if (e.dir) c.primaryContainer.copy(alpha = 0.55f)
+                                            else c.secondaryContainer
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = rememberVectorPainter(
+                                            if (e.dir) Icons.Rounded.Folder else Icons.Rounded.InsertDriveFile
+                                        ),
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(
+                                            if (e.dir) c.primary else c.onSurfaceVariantSummary
+                                        ),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                BasicText(
+                                    text = e.name,
+                                    modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = androidx.compose.ui.text.TextStyle(
-                                        fontSize = 13.sp,
-                                        color = if (e.dir) c.onSurface else c.onSurface
+                                    style = TextStyle(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (e.dir) FontWeight.Medium else FontWeight.Normal,
+                                        color = if (usable || e.dir) c.onSurface
+                                        else c.onSurface.copy(alpha = 0.38f)
                                     )
                                 )
                                 if (!e.dir) {
                                     Text(
                                         text = FileBrowser.sizeText(e.size),
-                                        style = androidx.compose.ui.text.TextStyle(
-                                            fontSize = 10.sp,
-                                            color = c.onSurfaceVariantSummary
-                                        )
+                                        style = TextStyle(fontSize = 10.sp, color = c.onSurfaceVariantSummary)
                                     )
                                 }
                             }
-                            HorizontalDivider()
                         }
                     }
                 }
             }
-
-            item {
-                // 说明为什么有些目录点不进去，省得以为是 bug
-                Text(
-                    text = "只显示可读目录。系统分区需要 root，读取失败时列表为空。",
-                    modifier = Modifier.padding(16.dp),
-                    style = androidx.compose.ui.text.TextStyle(fontSize = 10.sp, color = c.onSurfaceVariantSummary)
-                )
-            }
         }
+    }
+}
+
+/** 小胶囊按钮（这一页自己用，不额外抽组件）。 */
+@Composable
+private fun Pill(
+    text: String,
+    bg: Color,
+    fg: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = text, style = TextStyle(fontSize = 11.5.sp, color = fg))
     }
 }

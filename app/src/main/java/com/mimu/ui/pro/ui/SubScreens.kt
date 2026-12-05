@@ -274,12 +274,6 @@ fun EyeCareScreen(a: MainActivity) {
         }
 
         SectionTitle("说明")
-        InfoCard(
-            "AOSP 8.1 的夜间模式要经 ColorDisplayManager 调 HAL 改屏幕色彩矩阵，" +
-                    "厂商砍掉这层后，settings 里写 1 也能读回 1，但屏幕不会有任何变化。\n\n" +
-                    "所以这里改为叠一层全屏琥珀色悬浮窗：不依赖 HAL、颜色浓度可调，" +
-                    "切到任何应用都生效。代价是要常驻一个前台服务。"
-        )
     }
 }
 
@@ -482,6 +476,21 @@ fun SidebarScreen(a: MainActivity) {
                     Sidebar.set(a, v)
                     chosen = Sidebar.apps(a)
                     refreshPerms()
+                    // ★ 写回校验：这台机器上 setprop 可能被 SELinux 拦、也可能没 root，
+                    //   失败时以前是静默的 —— 表现就是"开关拨了又自己回去、右缘没有把手"。
+                    //   这里等一秒读一次真实值，对不上就把开关拨回去并说清原因。
+                    scope.launch {
+                        delay(1000)
+                        val raw = withContext(Dispatchers.IO) {
+                            com.mimu.ui.pro.core.Root.prop("persist.mimupro.sidebar")
+                        }.trim()
+                        val real = raw == "1"
+                        if (real != v) {
+                            on = real
+                            msg = if (v) "开启没生效：系统属性没写进去（检查 root 授权）"
+                            else "关闭没生效：系统属性没写进去（检查 root 授权）"
+                        }
+                    }
                 }
             )
         }
@@ -524,14 +533,6 @@ fun SidebarScreen(a: MainActivity) {
         }
 
         SectionTitle("说明")
-        InfoCard(
-            "开启后，屏幕右缘会出现一条细把手。\n\n" +
-                    "· 点把手（或向左滑）→ 面板从右侧滑出\n" +
-                    "· 面板是一组两列，一屏看全，不用翻页\n" +
-                    "· 点图标直接打开应用；点面板外或「关闭」收起\n" +
-                    "· **面板里不能增删应用** —— 加、删、排序都在这一页做\n\n" +
-                    "热区会占用右缘约 7dp 的触摸，关闭侧边栏即恢复。"
-        )
     }
 }
 
@@ -660,15 +661,6 @@ fun ChargeBoostContent(a: MainActivity) {
         }
 
         SectionTitle("说明")
-        InfoCard(
-            "这颗充电 IC 的默认电流是 400 mA（驱动日志 sprdchg_get_chg_cur 里能看到），" +
-                    "电池温度正常时它并不升档 —— 所以默认充得慢不是线的问题，是软件没放开。\n\n" +
-                    "· 加速原理：直接写 /sys/class/power_supply/battery/force_chg_cur（单位 mA）\n" +
-                    "· 上限 1200 mA：IC 会按输入能力自行钳制，写太大也不会真的超额\n" +
-                    "· 接电脑 USB 口时只有 150–200 mA（供电端限制），要 2 W 请用 5V/1A 以上充电头\n" +
-                    "· 拔插电源 / 重启后驱动会复位成 400 mA，MIMU Pro 会在开机时自动重新应用\n" +
-                    "· 充电时温度超过 45°C 建议调回 600 或关闭（IC 自己也会降档，别硬顶）"
-        )
 }
 
 // =====================================================================
@@ -842,11 +834,6 @@ fun WeatherScreen(a: MainActivity) {
         )
 
         SectionTitle("说明")
-        InfoCard(
-            "城市按出口 IP 判断（ipapi.co），所以走 Wi-Fi 和走流量可能不是同一个城市；" +
-                    "精度到市级，对「今天要不要带伞」够用，也不用申请定位权限。\n\n" +
-                    "温度来自 open-meteo.com，免费、不需要 API key，数据缓存 30 分钟。"
-        )
     }
 }
 
@@ -1256,12 +1243,6 @@ fun IslandScreen(a: MainActivity) {
                 onCheckedChange = { v -> progress = v; persist() }
             )
         }
-        InfoCard(
-            "网易云手表版(com.netease.cloudmusic.watch) 的常驻通知已实测接入：\n" +
-                    "MediaStyle + MediaSession Token + transport 类别。\n" +
-                    "歌名 / 歌手要音乐真正播放起来才有；播放键发的控制指令会直接\n" +
-                    "送到它的 MediaSession，跟 App 自己的状态实时同步。"
-        )
 
         SectionTitle("通知行为")
         Card(Modifier.fillMaxWidth()) {
@@ -1296,13 +1277,6 @@ fun IslandScreen(a: MainActivity) {
             IslandCfg.MIN_TIMEOUT..IslandCfg.MAX_TIMEOUT,
             { timeout = it }, { persist() }
         )
-        InfoCard(
-            "分类规则：\n" +
-                    "· 音乐 / 前台服务 / 来电 / 导航 → 常驻，不受停留时长限制；\n" +
-                    "· 普通通知 → 显示 N 秒后自动从灵动通知消失；\n" +
-                    "· USB 调试这类系统常驻提示 → 直接忽略；\n" +
-                    "· 通知栏清空后自动收起，把系统原来的胶囊还原。"
-        )
 
         SectionTitle("交互")
         Card(Modifier.fillMaxWidth()) {
@@ -1318,12 +1292,6 @@ fun IslandScreen(a: MainActivity) {
                 onClick = { }
             )
         }
-        InfoCard(
-            "堆叠态：侧滑（左/右）= 只关这张卡片；点一下 = 展开全部；长按 = 直接打开通知。\n" +
-                    "展开态：向下滑浏览，点卡片打开通知，侧滑或点右侧 × 只关这张卡片，\n" +
-                    "点顶部「▴ 收起」回到堆叠。任何操作都不会清除通知栏里的通知；\n" +
-                    "想让被滑走的卡片重新出现，用下面的「恢复被滑走的通知」。"
-        )
 
         SectionTitle("堆叠与尺寸")
         IslandSlider(
@@ -1351,10 +1319,6 @@ fun IslandScreen(a: MainActivity) {
             IslandCfg.MIN_TEXT..IslandCfg.MAX_TEXT,
             { text = it }, { persist() }
         )
-        InfoCard(
-            "真正的堆叠：卡片层层压在一起，下面几张只露出一条边，越底层越窄越暗；\n" +
-                    "顶层右上角显示「共 N 条 ▾」，点一下就展开成完整列表。"
-        )
 
         SectionTitle("验证")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1367,11 +1331,6 @@ fun IslandScreen(a: MainActivity) {
         }
 
         Spacer(Modifier.height(12.dp))
-        InfoCard(
-            "改的是系统自带的灵动通知窗口本身，不是新加的悬浮窗。\n" +
-                    "滑块松手约 1 秒生效，不用重启手表；LSPosed 作用域里需勾上\n" +
-                    "「系统界面 / com.android.systemui」。"
-        )
 
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth()) {

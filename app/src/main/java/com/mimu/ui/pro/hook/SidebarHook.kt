@@ -132,6 +132,7 @@ object SidebarHook {
                             view.alpha = 0.82f
                             // 轻点、或向左滑一下都算打开 —— 小屏上"滑 20dp"经常滑不准
                             val quick = System.currentTimeMillis() - downAt < 600
+                            Log.i(TAG, "handle tap")
                             if (quick || e.rawY - downY > -dp(40f)) openPanel()
                         }
                     }
@@ -198,12 +199,16 @@ object SidebarHook {
             panel = root
             panelAttached = true
             shownSig = list.joinToString("|")
+            Log.i(TAG, "panel attached, apps=${list.size}")
             if (animateIn) {
                 root.alpha = 0f
                 root.translationX = dp(18f).toFloat()
                 root.animate().alpha(1f).translationX(0f).setDuration(180L).start()
             }
-        }.onFailure { Log.w(TAG, "openPanel fail: ${it.message}") }
+        }.onFailure {
+            // 挂不上去时把原因留下来：之前这里只吞异常，现象就是"点了没反应"
+            Log.w(TAG, "openPanel fail: ${it.javaClass.simpleName} ${it.message}")
+        }
     }
 
     private fun removePanelView() {

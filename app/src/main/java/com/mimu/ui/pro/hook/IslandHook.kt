@@ -667,8 +667,22 @@ object IslandHook {
         }, 4000L)
 
         // ★ 2026-11-29：侧边栏也搬进 SystemUI（不再需要悬浮窗权限与常驻通知）
+        // ★ 2026-12-05 修「侧边栏点了没反应」：这个入口在 **两个系统界面进程**里都会跑
+        //   （com.android.systemui 和 com.android.systemui:ImageWallpaper），
+        //   于是右缘叠了两条把手、各自开一个面板，点上去互相盖住。
+        //   只在主进程装一次；别的进程直接跳过。
         try {
-            SidebarHook.install(a)
+            val proc = runCatching {
+                // cmdline 以 NUL 结尾，换成空格后 trim
+                java.io.File("/proc/self/cmdline").readText()
+                    .replace(0.toChar(), ' ').trim()
+            }.getOrDefault("")
+            if (proc == "com.android.systemui") {
+                SidebarHook.install(a)
+                log("sidebar hook installed in $proc")
+            } else {
+                log("sidebar hook skipped in $proc")
+            }
         } catch (t: Throwable) {
             log("sidebar hook install failed: ${t.message}")
         }

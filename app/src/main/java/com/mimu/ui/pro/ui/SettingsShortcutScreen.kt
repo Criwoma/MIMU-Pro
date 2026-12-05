@@ -74,9 +74,22 @@ fun SettingsShortcutScreen(a: MainActivity) {
             }
             // ② 失败回滚，别让界面显示一个不存在的状态
             if (!ok) onSet = prev
-            msg = if (ok) text else "操作失败（需要 Root）"
-            // ③ 最后以真实配置为准
-            withContext(Dispatchers.IO) { syncFromDisk() }
+
+            // ③ 以真实配置为准 —— 但要说清"为什么没生效"。
+            //   这台机器上 setprop 可能没 root、或被 SELinux 拦；命令返回 0 不等于属性变了。
+            //   以前只看返回码，于是开关会自己弹回去、也不给任何提示，
+            //   用起来就是"点了没反应、加不上也关不掉"。
+            val realAfter = withContext(Dispatchers.IO) {
+                SettingsShortcut.read().map { it.pkg }.toSet()
+            }
+            onSet = realAfter
+            val landed = if (want) pkg in realAfter else pkg !in realAfter
+            msg = when {
+                landed && want -> "已加入 $label"
+                landed -> "已移出 $label"
+                !ok -> "写入失败：没有 root 权限"
+                else -> "没写进去：系统属性未变更（检查 root 授权或 SELinux）"
+            }
             busy = busy - pkg
         }
     }

@@ -122,10 +122,6 @@ fun UpdateScreen(a: MainActivity) {
         //   只跑一次（LaunchedEffect(Unit)），返回再进来不会反复打接口。
         LaunchedEffect(Unit) { check() }
 
-        InfoCard(
-            "当前版本 " + BuildConfig.VERSION_NAME + "（" + BuildConfig.VERSION_CODE + "）。\n" +
-                    "检查是否有新的发行版；有新版本可以直接在这里下载安装。"
-        )
 
         Spacer(Modifier.height(10.dp))
         MxButton(text = if (checking) "检查中…" else "检查更新", onClick = { check() },
