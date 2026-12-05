@@ -125,15 +125,22 @@ object Market {
      * ★ 为什么拆出去：
      *   ① 清单是运营数据，跟代码发布节奏无关 —— 混在主仓库里，加一个条目就要动
      *      主仓库历史，应用还得等发版；
-     *   ② 想做到「外人能投稿、但不能删除」，GitHub 的 Write 权限做不到
-     *      （上传与删除是同一个开关），只能靠一个只写的中间层代写。
-     *      清单独立成一个仓库后，主仓库完全不用对这个中间层开放任何权限。
+     *   ② 投稿要「外人能提、但删不了任何东西」：投稿人不碰仓库，只交表单，
+     *      写清单的动作只发生在维护者本机的审核台里。
      *
      * ★ 公开仓库的好处：读取就是普通 raw，不需要 token，也不依赖任何服务在跑。
-     *   上传才需要中间层（见 Worker 的 /upload）。
      */
     private const val MARKET_REPO = "MIMU-Market"
     private const val MARKET_PATH = "market/market.json"
+
+    /**
+     * 投稿表单地址。
+     *
+     * ★ 投稿走仓库自带的 Issue 表单，不再需要另外部署一个服务：
+     *   提交人用 GitHub 账号填表 → 维护者在审核台里过目 → 通过才写进清单。
+     *   少一个要维护的东西，也少一份要保管的密钥。
+     */
+    val SUBMIT_URL: String = "https://github.com/$GH_OWNER/$MARKET_REPO/issues/new?template=submit.yml"
 
     /** 清单仓库的 raw 根（相对链接按这个解析）。 */
     private const val RAW_BASE =
@@ -147,12 +154,12 @@ object Market {
     private const val RELEASE_BASE = "https://github.com/$GH_OWNER/$GH_REPO/releases/download/"
 
     /**
-     * 官方清单的中转地址（可选）。
+     * 官方清单的中转地址。
      *
-     * ★ 现在清单仓库是公开的，直连 raw 就能读到，**这个中转不再是必需品**，
-     *   留空即可。保留它是因为它顺便提供了 KV 缓存 —— 访问量上来之后
-     *   可以把地址填上，减少对 raw 的请求。
-     *   部署方式见私有仓库 MIMU-Backend 的 README。
+     * ★ 2026-12-05 起**不再使用**：清单仓库是公开的，直连 raw 就能读到。
+     *   原先打算自建一层 Cloudflare 中转（省请求 + KV 缓存），但那要另开一个云服务；
+     *   投稿改走仓库 Issue 表单后，这层唯一的作用只剩缓存，不值得为此维护一份部署。
+     *   字段保留只是为了不牵动调用点，将来真要接 CDN 再填。
      */
     private const val WORKER_BASE = ""
 

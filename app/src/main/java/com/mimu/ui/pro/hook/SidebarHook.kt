@@ -46,6 +46,9 @@ object SidebarHook {
     /** 图标直径（2026-12-05：42 → 56，使用者反馈"太小，摸不准"）。 */
 private const val ICON_DP = 56f
 
+    /** 长按判定时长：手表的触摸采样偏低，420ms 比系统的 500ms 更跟手。 */
+    private const val LONG_PRESS_MS = 420L
+
 private const val TAG = "MIMUPro/Sidebar"
     private const val PROP_ON = "persist.mimupro.sidebar"
     private const val PROP_COUNT = "persist.mimupro.sb.count"
@@ -65,6 +68,19 @@ private const val TAG = "MIMUPro/Sidebar"
      * tick 靠比对它发现"列表被别处改了"，避免面板上显示的还是旧内容。
      */
     private var lastListSig = ""
+
+    /**
+     * 当前这棵面板视图树**是按哪个列表建出来的**。
+     *
+     * ★ 为什么要单独记一份：面板是「建一次反复用」的，收起后对象还留在内存里。
+     *   之前复用旧面板时顺手把 [lastListSig] 更新成最新值，导致巡检永远认为
+     *   "没有变化" —— 在 App 设置页加了应用，再呼出侧边栏看到的还是旧的那几个。
+     *   现在只要 [panelSig] 与当前列表不一致，就直接丢掉旧树重建。
+     */
+    private var panelSig = ""
+
+    /** 正在拖动的那一格（null 表示没在拖）。 */
+    private var drag: DragState? = null
 
     /** ★ 2026-11-29：面板**建一次，反复用**。以前每次打开都重建整棵视图树（十几个图标），
      *  小屏上首次弹出要顿一下；现在只是把它从窗口上摘下来/挂回去。 */
@@ -96,19 +112,42 @@ private const val TAG = "MIMUPro/Sidebar"
         Log.i(TAG, "installed (SystemUI-hosted)")
     }
 
+    /**
+     * 拖动中的状态。
+     *
+     * [source] 是按下那一格在**当前这棵树**里的下标；因为拖动期间不重建网格，
+     * 这个下标在整段手势里始终有效，落手时才按它改列表。
+     * [target] 是手指当前悬停到的格位（-1 表示已经拖到面板外，松手即移除）。
+     */
+    private class DragState(
+        val source: Int,
+        val ghost: View,
+        val cell: View,
+        var target: Int
+    )
+
     /** 按属性同步：开着要有把手与面板逻辑，关掉要清理干净。 */
     private fun sync() {
         val on = prop(PROP_ON) == "1"
         if (on && strip == null) addStrip()
         if (!on && strip != null) removeAll()
 
-        // ★ 列表可能被别处改掉（App 的设置页、或上一次 ＋/长按的结果）。
-        //   面板开着就跟着重建，否则会出现"显示已添加、面板里却没有"。
-        if (on && panelAttached && picker == null) {
-            val sig = readList().joinToString("|")
-            if (sig != lastListSig) {
-                lastListSig = sig
-                refreshPanel()
+        // ★ 列表可能被别处改掉（App 的设置页、或上一次 ＋ / 拖动的结果）。
+        //   面板开着就跟着重建；**关着也要把旧树丢掉** —— 否则下次呼出时复用那棵旧树，
+        //   表现就是"加了应用却没出现"。这一条是「添加后没用」的真正根因。
+        val sig = readList().joinToString("|")
+        if (sig != lastListSig) {
+            lastListSig = sig
+            if (panelAttached) {
+                if (picker == null) refreshPanel()
+            } else {
+                // 关着：只把过期的那棵树扔掉，等下次打开时按新列表重建
+                panel?.let { old ->
+                    if (panelSig != sig) {
+                        try { wm?.removeView(old) } catch (_: Throwable) {}
+                        panel = null
+                    }
+                }
             }
         }
     }
@@ -174,25 +213,31 @@ private const val TAG = "MIMUPro/Sidebar"
 
     private fun openPanel() {
         val a = app ?: return
-        // 已有面板：直接挂回去（比重建快一个数量级）
+        // 已有面板：先确认它是不是按**当前**列表建的，是就直接挂回去（比重建快一个数量级）；
+        // 不是就把旧树丢掉，走下面重建。★ 以前这里无条件复用，还把 lastListSig 刷成新值，
+        // 于是巡检再也发现不了差异 —— 这就是"加了应用、呼出还是旧的那几个"。
         panel?.let { p ->
-            if (!panelAttached) {
-                try {
-                    wm?.addView(p, WindowManager.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                        TYPE_OVERLAY,
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                        android.graphics.PixelFormat.TRANSLUCENT
-                    ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = -dp(a, 8f) })
-                    panelAttached = true
-                    lastListSig = readList().joinToString("|")
-                    p.alpha = 0f
-                    p.animate().alpha(1f).setDuration(140L).start()
-                } catch (_: Throwable) {
+            if (readList().joinToString("|") == panelSig) {
+                if (!panelAttached) {
+                    try {
+                        wm?.addView(p, WindowManager.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                            TYPE_OVERLAY,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                            android.graphics.PixelFormat.TRANSLUCENT
+                        ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = -dp(a, 8f) })
+                        panelAttached = true
+                        p.alpha = 0f
+                        p.animate().alpha(1f).setDuration(140L).start()
+                    } catch (_: Throwable) {
+                    }
                 }
+                return
             }
-            return
+            try { wm?.removeView(p) } catch (_: Throwable) {}
+            panel = null
+            panelAttached = false
         }
         val dm = a.resources.displayMetrics
         val d = dm.density
@@ -259,8 +304,10 @@ private const val TAG = "MIMUPro/Sidebar"
         }, LinearLayout.LayoutParams(-1, -2))
 
         val count = prop(PROP_COUNT)?.toIntOrNull() ?: 0
+        // ★ 必须和 readList() 用同一套过滤（跳过空槽）：两者算出的签名要能对上，
+        //   否则 panelSig 永远比 lastListSig 少一项，巡检会每秒重建一次面板。
         val pkgs = (0 until count.coerceIn(0, 12))
-            .mapNotNull { prop(PROP_ITEM + it) }
+            .mapNotNull { prop(PROP_ITEM + it)?.takeIf { p -> p.isNotBlank() } }
         if (pkgs.isEmpty()) {
             grid.addView(TextView(a).apply {
                 text = "还没有添加应用\n在 MIMU Pro → 侧边栏 里选"
@@ -278,6 +325,9 @@ private const val TAG = "MIMUPro/Sidebar"
         //   这是 SpringBoard / MIUI 的做法（点的那枚放大淡出，其余图标同时轻微放大后消失），
         //   只让被点的那一枚动，其余"啪"一下消失，就是生硬感的来源。
         val iconCells = ArrayList<View>()
+        // 拖动时要靠这些圆形容器算"手指压在哪个格位上"，所以单独留一份（按显示顺序）
+        val cellSlots = ArrayList<View>()
+
         pkgs.forEachIndexed { i, pkg ->
             if (i % 2 == 0) {
                 row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -298,27 +348,12 @@ private const val TAG = "MIMUPro/Sidebar"
                 clipToOutline = true
                 isClickable = true
                 contentDescription = label
-                setOnClickListener { launch(pkg, this, iconCells) }
-                // ★ 2026-12-05 需求：侧边栏里直接增删排序，不必回 App 操作。
-                //   长按弹出三个动作（上移 / 下移 / 移除）—— 短按仍然是启动应用。
-                setOnLongClickListener {
-                    showItemMenu(it, i)
-                    true
-                }
-                // ★ 2026-12-05：按下的即时反馈。
-                //   原来点图标在启动成功之前**没有任何视觉反应**（要等 Activity 起来），
-                //   小屏上会让人觉得"没点中"。按下缩到 0.88 并压暗一档，松手弹回 ——
-                //   这就是 iOS 图标"变暗提示被点击"那一步，成本极低但手感差一个档。
+                // ★ 触摸整段由自己接管（见 onCellTouch）。
+                //   为什么不用 setOnClickListener + setOnLongClickListener：长按菜单那条路
+                //   一旦触发就再也拿不到后续 MOVE，没法做"按住拖"。现在轻点要自己判定 —
+                //   UP 时没超时、没位移才算点击。
                 setOnTouchListener { v, e ->
-                    when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> v.animate()
-                            .scaleX(0.88f).scaleY(0.88f).alpha(0.72f)
-                            .setDuration(90L).start()
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate()
-                            .scaleX(1f).scaleY(1f).alpha(1f)
-                            .setDuration(150L).start()
-                    }
-                    false   // 不消费：click / longClick 仍然由 View 自己处理
+                    onCellTouch(v, e, i, pkg, cellSlots, iconCells)
                 }
             }
             val icon = ImageView(a)
@@ -333,6 +368,7 @@ private const val TAG = "MIMUPro/Sidebar"
             cell.addView(wrap, FrameLayout.LayoutParams(dp(a, ICON_DP), dp(a, ICON_DP), Gravity.CENTER))
             row?.addView(cell, LinearLayout.LayoutParams(0, cellH, 1f))
             iconCells.add(wrap)
+            cellSlots.add(wrap)
         }
 
         // ★ 2026-12-05 需求：末尾一个「＋」。点它**就地浮出应用列表**，选一个直接加入。
@@ -385,7 +421,9 @@ private const val TAG = "MIMUPro/Sidebar"
             wm?.addView(root, lp)
             panel = root
             panelAttached = true
-            lastListSig = readList().joinToString("|")
+            // 记下"这棵树是按哪个列表建的"：之后每次复用前都要跟当前列表比对
+            panelSig = pkgs.joinToString("|")
+            lastListSig = panelSig
             // 入场：从右侧 12dp 滑入 + 淡入
             root.alpha = 0f
             root.translationX = dp(a, 16f).toFloat()
@@ -405,6 +443,10 @@ private const val TAG = "MIMUPro/Sidebar"
     private fun closePanel() {
         val p = panel ?: return
         if (!panelAttached) return
+        // 拖动中途被收起（点空白、或手势被系统打断）：先把影子与提示清掉，
+        // 否则它们会跟着面板一起挂在窗口上，下次打开还在
+        drag?.let { finishDrag(it, commit = false, slots = emptyList()) }
+        main.removeCallbacks(longPress)
         panelAttached = false
         p.animate()
             .alpha(0f).scaleX(0.97f).scaleY(0.97f)
@@ -591,7 +633,7 @@ private const val TAG = "MIMUPro/Sidebar"
         if (items.isEmpty()) {
             list.addView(TextView(a).apply {
                 text = if (already.isEmpty()) "系统里没有可添加的应用"
-                else "能加的都加进来了\n长按图标可以移除"
+                else "能加的都加进来了\n长按图标可拖动排序，拖到面板左侧松手即移除"
                 setTextColor(0xFF8A8A8E.toInt())
                 textSize = 11f
                 gravity = Gravity.CENTER
@@ -710,6 +752,8 @@ private const val TAG = "MIMUPro/Sidebar"
         }
         panel = null
         panelAttached = false
+        // 树已经拆了，签名一并作废，避免下次误判"还能复用"
+        panelSig = ""
         // 只是同步列表的话不要顺手把面板弹出来 —— 原来没开就别开
         if (wasOpen && prop(PROP_ON) == "1") openPanel()
     }
@@ -767,84 +811,251 @@ private const val TAG = "MIMUPro/Sidebar"
         lastListSig = list.joinToString("|")
     }
 
-    /** 长按图标弹出的就地菜单：上移 / 下移 / 移除。 */
-    private fun showItemMenu(anchor: View, index: Int) {
-        // ★ 这里是**类级方法**，不在 buildPanel 的作用域里，
-        //   所以拿不到那边叫 `a` 的局部 Context —— 只能走类成员 app。
+    // ---------------- 拖动排序（取代原来的长按菜单） ----------------
+
+    /*
+     * 为什么改：原来长按弹「上移 / 下移 / 移除」三个选项，要先长按、再点、再看结果，
+     * 一次只能挪一格。小屏上这套操作极其别扭 —— 想要的效果是"按住那一格，拖到位置松手"。
+     * 现在的做法：长按 420ms 抬起（图标跟手走、原格变淡、目标格放大），
+     * 松手即落位；拖到面板左侧空白处松手就是移除。
+     *
+     * 为什么自己实现整套触摸：系统的 click / longClick 一旦触发，后续 MOVE 就收不到了，
+     * 没法做"按住拖"。所以这里从 ACTION_DOWN 开始全接管，轻点改为在 UP 时自己判定。
+     */
+
+    /** 按下时的坐标与时间，以及当前按住的是哪一格。 */
+    private var pressX = 0f
+    private var pressY = 0f
+    private var pressAt = 0L
+    private var pressedCell: View? = null
+    private var pressedIndex = -1
+    private var pressedPkg = ""
+
+    /** 拖动时显示在左侧的提示（"松开移除"）。 */
+    private var dropHint: View? = null
+
+    private val longPress = Runnable { startDrag() }
+
+    private fun onCellTouch(
+        v: View, e: MotionEvent, index: Int, pkg: String,
+        slots: List<View>, iconCells: List<View>
+    ): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pressX = e.rawX; pressY = e.rawY; pressAt = System.currentTimeMillis()
+                pressedCell = v; pressedIndex = index; pressedPkg = pkg
+                // 按下的即时反馈：缩到 0.88 并压暗一档（松手弹回）
+                v.animate().scaleX(0.88f).scaleY(0.88f).alpha(0.72f).setDuration(90L).start()
+                main.removeCallbacks(longPress)
+                main.postDelayed(longPress, LONG_PRESS_MS)
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (drag == null) {
+                    // 还没到长按时长就移动了：判定为滑动，把事件还给 ScrollView，
+                    // 否则面板内容一多就滚不动
+                    if (Math.abs(e.rawY - pressY) > dp(v.context, 8f) ||
+                        Math.abs(e.rawX - pressX) > dp(v.context, 8f)
+                    ) {
+                        main.removeCallbacks(longPress)
+                        resetPress(v)
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                } else {
+                    moveDrag(e, slots)
+                }
+            }
+
+            MotionEvent.ACTION_UP -> {
+                main.removeCallbacks(longPress)
+                val d = drag
+                if (d != null) {
+                    finishDrag(d, commit = true, slots = slots)
+                } else {
+                    v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150L).start()
+                    // 轻点：没超时（<420ms）才启动，长按抬起后又原地松手不算点击
+                    val quick = System.currentTimeMillis() - pressAt < LONG_PRESS_MS
+                    if (quick && pressedIndex == index) launch(pkg, v, iconCells)
+                }
+                resetPress(null)
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                main.removeCallbacks(longPress)
+                drag?.let { finishDrag(it, commit = false, slots = slots) }
+                resetPress(v)
+            }
+        }
+        // 全接管：不 return true 的话，后续 MOVE 到不了这里
+        return true
+    }
+
+    /** 清除按下态（[v] 为空表示不碰视图动画）。 */
+    private fun resetPress(v: View?) {
+        pressedCell = null
+        pressedIndex = -1
+        pressedPkg = ""
+        v?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(1f)?.setDuration(150L)?.start()
+    }
+
+    /**
+     * 长按到点：把这一格"拿起来"。
+     *
+     * 做法是造一个跟着手指走的影子（而非搬动原视图）——原格留在网格里变淡，
+     * 影子浮在最上层；这样整个手势期间都不需要重建网格，MOVE/UP 不会丢。
+     */
+    private fun startDrag() {
         val a = app ?: return
-        val list = readList()
-        if (index !in list.indices) return
+        val v = pressedCell ?: return
+        if (drag != null) return
+        val root = panel as? FrameLayout ?: return
+        if (!panelAttached) return
+        val pkg = pressedPkg
+        val idx = pressedIndex
+        if (pkg.isBlank() || idx < 0) return
 
-        val menu = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
+        val size = dp(a, ICON_DP * 1.06f)
+        val ghost = FrameLayout(a).apply {
             background = GradientDrawable().apply {
-                cornerRadius = dp(a, 14f).toFloat()
-                setColor(0xF7FFFFFF.toInt())
-                setStroke(dp(a, 1f), 0x1A000000)
+                shape = GradientDrawable.OVAL
+                setColor(0x20000000)
             }
-            setPadding(dp(a, 4f), dp(a, 4f), dp(a, 4f), dp(a, 4f))
+            clipToOutline = true
+            // 影子要有"离开桌面"的层次感：阴影抬起来，而不是和别的图标一个平面
+            elevation = dp(a, 10f).toFloat()
+        }
+        val iv = ImageView(a)
+        runCatching {
+            iv.setImageDrawable(a.packageManager.getApplicationIcon(pkg))
+        }
+        iv.scaleType = ImageView.ScaleType.CENTER_CROP
+        ghost.addView(iv, FrameLayout.LayoutParams(-1, -1))
+        ghost.alpha = 0f
+        root.addView(ghost, FrameLayout.LayoutParams(size, size))
+
+        // 影子先落在原格中心，再随手指移动
+        val cellPos = IntArray(2)
+        val rootPos = IntArray(2)
+        v.getLocationOnScreen(cellPos)
+        root.getLocationOnScreen(rootPos)
+        ghost.translationX = (cellPos[0] - rootPos[0] + v.width / 2f - size / 2f)
+        ghost.translationY = (cellPos[1] - rootPos[1] + v.height / 2f - size / 2f)
+        ghost.animate().alpha(1f).scaleX(1.08f).scaleY(1.08f).setDuration(90L).start()
+
+        // 原格变淡（不是隐藏：留个位置感，能看出"这一格是从哪来的"）
+        v.animate().alpha(0.25f).scaleX(1f).scaleY(1f).setDuration(90L).start()
+
+        // 左侧给一句提示，否则"拖到左边可以删"没人猜得到
+        val hint = TextView(a).apply {
+            text = "拖到这里移除"
+            textSize = 10.5f
+            setTextColor(0xFF9A9AA0.toInt())
+            gravity = Gravity.CENTER
+            alpha = 0f
+        }
+        root.addView(hint, FrameLayout.LayoutParams(dp(a, 110f), dp(a, 34f)).apply {
+            leftMargin = dp(a, 8f)
+            topMargin = dp(a, 60f)
+        })
+        hint.animate().alpha(1f).setDuration(120L).start()
+        dropHint = hint
+
+        drag = DragState(idx, ghost, v, idx)
+        // 抬起那一下给一个短振动，让人确认"已经拿起来了"
+        runCatching {
+            val vib = a.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            vib?.vibrate(12L)
+        }
+        // 拖动期间不要把纵向滑动抢过去
+        v.parent?.requestDisallowInterceptTouchEvent(true)
+    }
+
+    /** 手指移动：影子跟手 + 计算落点格位。 */
+    private fun moveDrag(e: MotionEvent, slots: List<View>) {
+        val d = drag ?: return
+        val root = panel as? FrameLayout ?: return
+        val rootPos = IntArray(2)
+        root.getLocationOnScreen(rootPos)
+        val w = d.ghost.width.toFloat()
+        val h = d.ghost.height.toFloat()
+        // 影子中心对准手指（略微上移一点，否则手指挡住图标本身）
+        d.ghost.translationX = e.rawX - rootPos[0] - w / 2f
+        d.ghost.translationY = e.rawY - rootPos[1] - h / 2f - dp(root.context, 10f)
+
+        // 落点：影子中心离哪个格位最近就选哪个；拖到面板左侧则判定为"移除"
+        val ghostCx = e.rawX - rootPos[0]
+        val ghostCy = e.rawY - rootPos[1]
+        val cardLeft = root.width - ((root.resources.displayMetrics.widthPixels * 0.56f).toInt())
+        var best = -1
+        var bestDist = Float.MAX_VALUE
+        if (ghostCx > cardLeft) {
+            val pos = IntArray(2)
+            slots.forEachIndexed { i, s ->
+                s.getLocationOnScreen(pos)
+                val cx = pos[0] - rootPos[0] + s.width / 2f
+                val cy = pos[1] - rootPos[1] + s.height / 2f
+                val dist = (ghostCx - cx) * (ghostCx - cx) + (ghostCy - cy) * (ghostCy - cy)
+                if (dist < bestDist) { bestDist = dist; best = i }
+            }
+            // 离得太远（手指在空白处）就别改落点，避免乱跳
+            if (bestDist > (dp(root.context, 96f) * dp(root.context, 96f))) best = d.target
         }
 
-        fun row(label: String, danger: Boolean, act: () -> Unit) {
-            menu.addView(TextView(a).apply {
-                text = label
-                textSize = 11.5f
-                gravity = Gravity.CENTER
-                setTextColor(if (danger) 0xFFDC2626.toInt() else 0xFF0F0F10.toInt())
-                setPadding(dp(a, 16f), dp(a, 8f), dp(a, 16f), dp(a, 8f))
-                isClickable = true
-                setOnClickListener { act() }
-            }, LinearLayout.LayoutParams(-1, -2))
+        if (best != d.target) {
+            // 上一个落点缩回原大小，新的放大一档 —— 只用缩放，不改背景，
+            // 免得和图标本身的圆形底色打架
+            slots.getOrNull(d.target)?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120L)?.start()
+            slots.getOrNull(best)?.animate()?.scaleX(1.12f)?.scaleY(1.12f)?.setDuration(120L)?.start()
+            d.target = best
+            dropHint?.alpha = if (best < 0) 1f else 0.45f
         }
+    }
 
-        val popup = android.widget.PopupWindow(
-            menu, dp(a, 84f), ViewGroup.LayoutParams.WRAP_CONTENT, true
-        ).apply {
-            isOutsideTouchable = true
-            setBackgroundDrawable(null)
+    /**
+     * 落手：按落点改顺序（或移除），然后重建面板。
+     *
+     * [commit] 为 false 时只清掉拖动痕迹（手势被系统打断的情况）。
+     */
+    private fun finishDrag(d: DragState, commit: Boolean, slots: List<View>) {
+        drag = null
+        slots.forEach { s -> s.animate().scaleX(1f).scaleY(1f).setDuration(120L).start() }
+        d.cell.animate().alpha(1f).setDuration(120L).start()
+        runCatching {
+            (d.ghost.parent as? ViewGroup)?.removeView(d.ghost)
         }
+        dropHint?.let { h ->
+            runCatching { (h.parent as? ViewGroup)?.removeView(h) }
+        }
+        dropHint = null
 
-        fun apply(newList: List<String>, tip: String) {
-            writeList(newList)
-            popup.dismiss()
-            // 列表已由 writeList 记下签名，tick 下一轮会就地重建；这里直接重建省掉那一秒
+        if (!commit) return
+        val list = readList().toMutableList()
+        if (d.source !in list.indices) return
+        val a = app ?: return
+
+        if (d.target < 0) {
+            val name = try {
+                a.packageManager.getApplicationLabel(
+                    a.packageManager.getApplicationInfo(list[d.source], 0)
+                ).toString()
+            } catch (_: Throwable) { list[d.source] }
+            list.removeAt(d.source)
+            writeList(list)
             refreshPanel()
-            android.widget.Toast.makeText(a, tip, android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(a, "已移除「$name」", android.widget.Toast.LENGTH_SHORT).show()
+            return
         }
 
-        row("上移", false) {
-            if (index == 0) {
-                popup.dismiss()
-            } else {
-                val m = list.toMutableList()
-                val tmp = m[index]
-                m[index] = m[index - 1]
-                m[index - 1] = tmp
-                apply(m, "已上移")
-            }
-        }
-        row("下移", false) {
-            if (index >= list.size - 1) {
-                popup.dismiss()
-            } else {
-                val m = list.toMutableList()
-                val tmp = m[index]
-                m[index] = m[index + 1]
-                m[index + 1] = tmp
-                apply(m, "已下移")
-            }
-        }
-        row("移除", true) {
-            val m = list.toMutableList()
-            m.removeAt(index)
-            apply(m, "已移除")
+        if (d.target == d.source) {
+            // 原地放下：什么都不用做，把列表签名恢复一致即可
+            refreshPanel()
+            return
         }
 
-        try {
-            popup.showAsDropDown(anchor, -dp(a, 8f), -dp(a, ICON_DP))
-        } catch (_: Throwable) {
-            popup.dismiss()
-        }
+        val moved = list.removeAt(d.source)
+        list.add(d.target.coerceIn(0, list.size), moved)
+        writeList(list)
+        refreshPanel()
     }
 
     /*

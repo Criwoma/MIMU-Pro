@@ -65,7 +65,12 @@ android {
         //   全部是缺陷修复，无新功能：su 真超时、侧边栏列表双源打架、面板窗口吃不
         //   到面板外的点击、下载分段不校验长度、主题包临时文件早删、多处主线程 IO。
         //   修复数已过 8 条门槛，但 Beta3 本身还没发过，所以仍并入 Beta3，只涨 versionCode。
-        versionCode = 30
+        // ★ 2026-12-05 第七批（仍属 Beta3，versionName 不变）：
+        //   侧边栏「加了应用却看不到」的根因（面板缓存复用前不核对内容）、
+        //   图标改为直接拖动排序（去掉长按三选项菜单）、投稿改走仓库 Issue 表单
+        //   （不再需要 Cloudflare Worker 那套自建服务）。
+        //   Beta3 仍未发布，继续并入，只涨 versionCode。
+        versionCode = 31
         versionName = "Beta3"
     }
 

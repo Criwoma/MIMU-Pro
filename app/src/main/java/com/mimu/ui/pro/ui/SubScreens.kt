@@ -1779,6 +1779,19 @@ fun MarketScreen(a: MainActivity) {
             Spacer(Modifier.height(6.dp))
             InfoCard(msg)
         }
+
+        // ★ 2026-12-05：投稿入口。
+        //   原方案是自建一个网页表单服务（Cloudflare Worker），但那要多养一个服务、
+        //   多保管一份密钥。现在直接用市场仓库自带的投稿表单：填完就是一个 Issue，
+        //   维护者在审核台里过目、通过后才进清单 —— 投稿人碰不到仓库，删不了任何东西。
+        SectionTitle("投稿")
+        Card(Modifier.fillMaxWidth()) {
+            BasicComponent(
+                title = "提交应用到市场",
+                summary = "在浏览器里填表 · 审核通过后才会出现在上面的清单里",
+                onClick = { com.mimu.ui.pro.core.Links.open(a, Market.SUBMIT_URL) }
+            )
+        }
         InfoCard(
             "清单格式：{ \"items\": [ { \"id\", \"name\", \"summary\", \"version\", \"url\" } ] }\n\n" +
                     "· 数据源三选一：GitHub 官方 / GitHub 镜像加速 / 自定义地址。\n" +
