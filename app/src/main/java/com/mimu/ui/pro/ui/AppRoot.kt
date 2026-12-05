@@ -983,7 +983,7 @@ private fun nowHms(): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
 
 /**
- * 运行环境快照：一次 su 同时拿到 root / LSPosed / 模块启用三件事。
+ * 运行环境快照：一次 su 同时拿到 root / Vector / 模块启用三件事。
  *
  * ★ 为什么合并成一条命令：
  *   原来 Root.available() / 框架检测 / 模块启用检测 各起一个 su，
@@ -1004,13 +1004,13 @@ private fun readEnvSnapshot(): String {
     val mod = num("M") > 0
     return if (!hasRoot) {
         "Root　　　✗ 未授权\n" +
-                "LSPosed　─ 未检测（需要 root）\n" +
+                "Vector　─ 未检测（需要 root）\n" +
                 "设置注入　✗ 不可用\n\n" +
                 "没有 root：性能选择写不了 sysfs，框架起不来，" +
                 "系统设置里不会出现 MIMU Pro 入口。"
     } else {
         "Root　　　✓ 已授权\n" +
-                "LSPosed　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
+                "Vector　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
                 "设置注入　" + when {
             !lsp -> "✗ 不可用"
             !mod -> "✗ 未在框架里启用"
@@ -1290,9 +1290,7 @@ private fun PerfScreen(a: MainActivity) {
         SectionTitleMx("说明")
         Card(Modifier.fillMaxWidth()) {
             BasicText(
-                text = "直接写 sysfs 与 /dev/cpuset，立即生效，无需重启。\n" +
-                        "节能 / 均衡：四核全程在线，仅将后台任务限制在 2 核以内，CPU 频率上限分别为 1.1 GHz、1.3 GHz；\n" +
-                        "高性能：允许峰值 1.6 GHz，由 interactive 调度器按负载升降，不锁定频率。",
+                text = "节能 / 均衡按本机可用档位锁定频率，四核全程在线，后台限 2 核；写入即时生效，无需重启。",
                 modifier = Modifier.padding(16.dp),
                 style = TextStyle(
                     fontSize = 11.5.sp,
@@ -1366,11 +1364,11 @@ private fun SettingsScreen(
             }
         }
 
-        // ★ 运行环境：把 root / LSPosed 的真实状态摊开。
+        // ★ 运行环境：把 root / Vector 的真实状态摊开。
         //   之前这些功能失败是静默的，使用者点了没反应会以为是 bug。
         //
         // ★ 现在是**实时**的（每 3 秒重测一次）：授权状态可能在 App 运行期间变化
-        //   （Magisk/KSU 弹窗授权、LSPosed 里刚勾上模块），只测一次就会一直显示旧结论。
+        //   （Magisk/KSU 弹窗授权、Vector 里刚勾上模块），只测一次就会一直显示旧结论。
         SectionTitleMx("运行环境")
         var envText by remember { mutableStateOf("检测中…") }
         LaunchedEffect(Unit) {
@@ -1460,7 +1458,7 @@ private fun SettingsScreen(
         )
         HxSwitch(
             title = "调试日志",
-            summary = "把内部状态写入 LSPosed 日志，排障用",
+            summary = "把内部状态写入 Vector 日志，排障用",
             checked = debug,
             onCheckedChange = { v ->
                 debug = v

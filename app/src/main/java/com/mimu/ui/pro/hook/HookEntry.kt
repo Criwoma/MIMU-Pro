@@ -20,7 +20,7 @@ import com.mimu.ui.pro.hook.xp.MethodHook
  * ★ 双入口架构：
  *   · 老框架 / 只支持 API 100 且拒绝现代入口的框架 → 走这里（xposed_init），
  *     YukiHookAPI 回调 onHook()，MimuBootstrap 探测不到 101 就用 EngineLegacy。
- *   · LSPosed 2.x（API 101）→ 走 MimuXposedModule（META-INF/xposed/java_init.list），
+ *   · Vector 2.x（API 101）→ 走 MimuXposedModule（META-INF/xposed/java_init.list），
  *     同一个 MimuBootstrap 做真实行为探测，通过则切到 Engine101。
  *   两个入口都由 AtomicBoolean 保证只装配一次，不会重复挂钩。
  *

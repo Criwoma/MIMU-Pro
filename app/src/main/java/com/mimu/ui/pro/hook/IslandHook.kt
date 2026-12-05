@@ -82,7 +82,7 @@ import java.util.Locale
  *   · 通知分三类：
  *       媒体 / 前台服务 / 来电导航  → 常驻；
  *       普通通知                    → 5 秒后自动从灵动通知消失；
- *       USB 调试 / 开发者选项 / LSPosed 状态等系统常驻提示 → 直接忽略。
+ *       USB 调试 / 开发者选项 / Vector 状态等系统常驻提示 → 直接忽略。
  *   · 媒体数据走 MediaSession（网易云手表版实测：
  *     com.netease.cloudmusic.watch，MediaStyle + android.mediaSession Token +
  *     category=transport；播放时 extras 才会有 android.title/android.text，
@@ -940,7 +940,7 @@ object IslandHook {
                 val media = s.media && isMedia(n, ex, token)
                 val persistent = media || isPersistent(n)
 
-                // USB 调试 / 开发者选项 / LSPosed 状态：常驻但没意义，忽略
+                // USB 调试 / 开发者选项 / Vector 状态：常驻但没意义，忽略
                 if (s.ignoreSys && !persistent && isSystemOngoing(pkg, n)) continue
                 if (hidden.contains(key)) continue
 

@@ -230,9 +230,12 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         Spacer(Modifier.height(10.dp))
         SmallTitle(text = group.title)
         Spacer(Modifier.height(4.dp))
-        Card(Modifier.fillMaxWidth()) {
-            group.items.forEachIndexed { i, credit ->
-                if (i > 0) HxDivider()
+        // ★ 2026-12-05：一条一张卡，不再把所有条目塞进同一张卡再用分割线串起来。
+        //   挤在一起时每一条的边界看不出来，像一坨列表；分开之后每条都是一个独立胶囊，
+        //   点哪条、看哪条一目了然。
+        group.items.forEachIndexed { i, credit ->
+            if (i > 0) Spacer(Modifier.height(6.dp))
+            Card(Modifier.fillMaxWidth()) {
                 CreditRow(
                     index = i + 1,
                     title = credit.name,

@@ -29,7 +29,7 @@ open class MethodHook {
      * 钩子的稳定名字（libxposed API 101 的 `HookBuilder.setId`）。
      *
      * ★ 2026-11-20 并进来的 101 特性之一。
-     *   以前所有钩子在框架里都是匿名的：Vector/LSPosed 的钩子列表里只显示
+     *   以前所有钩子在框架里都是匿名的：Vector/Vector 的钩子列表里只显示
      *   "某方法被 hook"，出了冲突根本分不清是谁挂的，只能靠翻日志猜。
      *   给了 id 之后：
      *     · 管理器里直接显示这个名字；

@@ -1,6 +1,8 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
@@ -42,6 +46,8 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
     var browsing by remember { mutableStateOf(false) }
     var apk by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // 0..100；-1 表示没在提交。上传大包时没有进度条就是干等
+    var pct by remember { mutableStateOf(-1) }
     var msg by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("应用") }
 
@@ -124,12 +130,33 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
             )
         }
 
+        if (busy && pct >= 0) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(MiuixTheme.colorScheme.secondaryContainer)
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(pct / 100f)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MiuixTheme.colorScheme.primary)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
         MxButton(
-            text = if (busy) "提交中…" else "提交",
+            text = if (busy) "提交中… ${if (pct > 0) "$pct%" else ""}" else "提交",
             modifier = Modifier.fillMaxWidth(),
             enabled = !busy && canSubmit(),
             onClick = {
                 busy = true
+                pct = 0
                 msg = ""
                 MarketSubmit.submit(
                     a,
@@ -141,9 +168,11 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                         author = author.text.toString(),
                         url = url.text.toString(),
                         apkPath = apk
-                    )
+                    ),
+                    onProgress = { pct = it }
                 ) { ok, m ->
                     busy = false
+                    pct = -1
                     msg = m
                     if (ok) onBack()
                 }
@@ -170,5 +199,75 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         )
+    }
+}
+
+
+/**
+ * MarketMineScreen —— 我的投稿。
+ *
+ * 投稿人最常问的两句是"我那条还在审吗"和"为什么没过"。
+ * 这一页把三处状态（待审 / 已通过 / 被拒绝+原因）摊开，不用去仓库里翻。
+ */
+@Composable
+fun MarketMineScreen(a: MainActivity, onBack: () -> Unit) {
+    var list by remember { mutableStateOf<List<MarketSubmit.Status>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var msg by remember { mutableStateOf("") }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { MarketSubmit.statusOf(a) }.getOrDefault(emptyList())
+        }
+        loading = false
+    }
+
+    PageShell {
+        Card(Modifier.fillMaxWidth()) {
+            BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
+        }
+
+        SmallTitle("我的投稿")
+        Card(Modifier.fillMaxWidth()) {
+            when {
+                loading -> BasicComponent(title = "查询中…", summary = "", onClick = {})
+                list.isEmpty() -> BasicComponent(
+                    title = "还没有投稿",
+                    summary = "在市场页点「提交到市场」",
+                    onClick = {}
+                )
+                else -> list.forEachIndexed { i, it ->
+                    if (i > 0) HxDivider()
+                    BasicComponent(
+                        title = it.name,
+                        summary = when (it.state) {
+                            "被拒绝" -> if (it.reason.isBlank()) "被拒绝" else "被拒绝：${it.reason}"
+                            "待审核" -> "待审核 · 审核通过后会出现在市场里"
+                            "已通过" -> "已通过 · 可在市场里搜到"
+                            else -> "记录已失效（可能已被清理）"
+                        },
+                        endActions = {
+                            BasicText(
+                                text = it.state,
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    color = when (it.state) {
+                                        "已通过" -> MiuixTheme.colorScheme.primary
+                                        "被拒绝" -> MiuixTheme.colorScheme.error
+                                        else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                    }
+                                )
+                            )
+                        },
+                        onClick = {}
+                    )
+                }
+            }
+        }
+
+        if (msg.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            BasicText(text = msg, style = TextStyle(fontSize = 11.sp))
+        }
     }
 }

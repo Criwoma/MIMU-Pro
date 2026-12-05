@@ -1263,7 +1263,7 @@ fun IslandScreen(a: MainActivity) {
             HxDivider()
             HxSwitch(
                 title = "忽略系统常驻提示",
-                summary = "USB 调试 / 开发者选项 / LSPosed 状态不进灵动通知",
+                summary = "USB 调试 / 开发者选项 / Vector 状态不进灵动通知",
                 checked = ignoreSys,
                 onCheckedChange = { v -> ignoreSys = v; persist() }
             )
@@ -1560,7 +1560,7 @@ fun A11yScreen(a: MainActivity) {
                     "· accessibility_enabled（总开关）\n" +
                     "所以守护点就设在这两个写入处 —— 不依赖 ROM 的定制类名，\n" +
                     "换系统版本也不会失效。\n\n" +
-                    "★ 需要把 system_server（android）加进 LSPosed 作用域并重启一次，\n" +
+                    "★ 需要把 system_server（android）加进 Vector 作用域并重启一次，\n" +
                     "   首次安装后在模块管理器里确认 scope 含 android。"
         )
     }
@@ -1569,15 +1569,20 @@ fun A11yScreen(a: MainActivity) {
 // ★ 2026-12-04 需求：诊断工具整块移除。
 //   里面有报告导出、环境说明、通知测试、灵动通知测试 —— 属于排障用的内部面板，
 //   留在「关于」页只会把使用者最想看的版本/致谢挤到屏幕外。
-//   真需要看注入状态时用 LSPosed 日志（persist.mimupro.engine / entry），比这里准。
+//   真需要看注入状态时用 Vector 日志（persist.mimupro.engine / entry），比这里准。
 //   对应路由 R_DIAG 与 Catalog 条目也已一并清掉。
 
 @Composable
 fun MarketScreen(a: MainActivity) {
     // 投稿是一个整页表单，不占导航栈：进/出都靠这个开关，返回即回列表。
     var submitting by remember { mutableStateOf(false) }
+    var mine by remember { mutableStateOf(false) }
     if (submitting) {
         MarketSubmitScreen(a) { submitting = false }
+        return
+    }
+    if (mine) {
+        MarketMineScreen(a) { mine = false }
         return
     }
     var source by remember { mutableStateOf(Market.source(a)) }
@@ -1752,6 +1757,12 @@ fun MarketScreen(a: MainActivity) {
                 title = "提交到市场",
                 summary = "",
                 onClick = { submitting = true }
+            )
+            HxDivider()
+            BasicComponent(
+                title = "我的投稿",
+                summary = "看审核状态与拒绝原因",
+                onClick = { mine = true }
             )
         }
         InfoCard(

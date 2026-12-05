@@ -139,7 +139,7 @@ object Root {
     /** 向后兼容：能拿到 uid 0 才算有 root。 */
     fun available(): Boolean = probe().ok
 
-    /** LSPosed 是否装了（Magisk 的 zygisk_lsposed 模块 + /data/adb/lspd）。 */
+    /** Vector 是否装了（Magisk 的 zygisk_lsposed 模块 + /data/adb/lspd）。 */
     fun hasLsposed(): Boolean {
         val out = execAndWait(
             "ls -d /data/adb/modules/zygisk_lsposed /data/adb/lspd 2>/dev/null"
@@ -147,7 +147,7 @@ object Root {
         return out.contains("lspd") || out.contains("zygisk_lsposed")
     }
 
-    /** MIMU Pro 是否已作为模块启用（读 LSPosed 的模块库）。 */
+    /** MIMU Pro 是否已作为模块启用（读 Vector 的模块库）。 */
     fun hasMimuModuleEnabled(): Boolean = execAndWait(
         "grep -l 'com.mimu.ui.pro' /data/adb/lspd/config/*.db 2>/dev/null | head -1"
     ).isNotBlank()

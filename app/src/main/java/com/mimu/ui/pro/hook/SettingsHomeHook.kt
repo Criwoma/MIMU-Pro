@@ -221,7 +221,7 @@ object SettingsHomeHook {
      * 主线程 Handler：把通知刷新挪出 RecyclerView 自身的回调栈。
      *
      * ★ 必须 lazy（踩过的坑，很致命）：
-     *   LSPosed 加载模块是在 **zygote fork 阶段**（Zygote.forkAndSpecialize →
+     *   Vector 加载模块是在 **zygote fork 阶段**（Zygote.forkAndSpecialize →
      *   forkCommon → loadLegacyModules），那时 Looper 还没 prepare，
      *   `Looper.getMainLooper()` 返回 null。哪怕只是写在 object 的静态初始化里
      *   （`private val main = Handler(Looper.getMainLooper())`），也会让整个类的

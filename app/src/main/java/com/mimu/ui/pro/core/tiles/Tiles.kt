@@ -11,12 +11,12 @@ import com.mimu.ui.pro.core.EyeCare
  *
  * ★ 为什么从「注入设置页」换成磁贴：
  *   往系统设置的 RecyclerView 父容器插 View 这条路不稳 —— 高度会被压成一行、
- *   卡片不跟列表滚动，最糟的一次直接让整页变空白（LSPosed 抛 NPE，
+ *   卡片不跟列表滚动，最糟的一次直接让整页变空白（Vector 抛 NPE，
  *   设置进程初始化中断）。ROM 的列表实现是私有的，跟它死磕不划算。
  *
  *   磁贴是 Android 7.0 起的公开 API，App 自己注册 Service 就行：
  *   使用者在「快捷设置 → 编辑」里把这三个拖出来即可，样式由系统统一绘制，
- *   不存在适配问题，也不依赖 LSPosed / root。
+ *   不存在适配问题，也不依赖 Vector / root。
  */
 
 /** 打开 MIMU Pro 主页。 */

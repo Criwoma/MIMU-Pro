@@ -3,6 +3,7 @@ package com.mimu.ui.pro.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +43,14 @@ fun SettingsShortcutScreen(a: MainActivity) {
     var apps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 这一页的所有写入都要过 root（改系统属性）；没 root 时开关拨了也不会生效，
+    // 所以进页面先测一次，直接摆在界面上，别让人一个个开关去试。
+    var rootOk by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        if (rootOk == null) {
+            rootOk = withContext(Dispatchers.IO) { com.mimu.ui.pro.core.Root.available() }
+        }
+    }
 
     /** 哪些包已经挂上了 —— 界面只认这个，操作时先改它。 */
     var onSet by remember { mutableStateOf(SettingsShortcut.read().map { it.pkg }.toSet()) }
@@ -95,7 +104,13 @@ fun SettingsShortcutScreen(a: MainActivity) {
     }
 
     PageShell {
-        InfoCard("打开开关＝挂到系统设置首页，关闭＝拿掉。")
+        if (rootOk == false) {
+            BasicText(
+                text = "未获得 root 权限，开关改动不会生效。请先在 Magisk 里授权，再重开本页。",
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                style = TextStyle(fontSize = 11.sp, color = MiuixTheme.colorScheme.error)
+            )
+        }
 
         SectionTitle("应用（已加入 ${onSet.size} 个）")
         if (apps.isEmpty()) {

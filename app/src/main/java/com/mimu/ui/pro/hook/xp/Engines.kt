@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 // =====================================================================
 //  EngineLegacy —— API 100 / rovo89 兼容层
-//  100 时代的框架仍然提供 de.robv.android.xposed.*；LSPosed 2.x 对
+//  100 时代的框架仍然提供 de.robv.android.xposed.*；Vector 2.x 对
 //  target < 102 的模块也仍允许调用 legacy API（API 102 才明令禁止）。
 // =====================================================================
 object EngineLegacy : HookEngine {

@@ -66,7 +66,7 @@ object IslandCfg {
     const val DEF_TEXT = 15        // sp
     /** 普通通知在灵动通知里停留 5 秒后自动消失。 */
     const val DEF_TIMEOUT = 5      // 秒
-    /** 忽略 USB 调试 / 开发者选项 / LSPosed 状态这类系统常驻提示。 */
+    /** 忽略 USB 调试 / 开发者选项 / Vector 状态这类系统常驻提示。 */
     const val DEF_IGNORE_SYS = 1
     /** 媒体大卡片（封面 / 歌名 / 播放暂停 / 切歌）—— 接网易云手表版的 MediaSession。 */
     const val DEF_MEDIA = 1

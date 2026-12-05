@@ -6,16 +6,21 @@ import java.io.File
 import java.io.FileReader
 
 /**
- * PerfEngine —— 性能模式。
+ * PerfEngine —— 性能模式（2026-12-05 改成两档 + 锁频）。
  *
- * 三档当前配置（与下面 apply() 的实现一一对应）：
- *   0 省电  interactive · 四核在线 · top-app/foreground 0-3、background 0-1、system-background 0-2 · 上限 1.1GHz
- *   1 均衡  interactive · 四核在线 · cpuset 同省电 · 上限 1.3GHz
- *   2 性能  interactive · 四核在线 · 所有 cpuset 0-3 · 上限 1.6GHz（硬件天花板），
- *            hispeed_freq 1.4GHz + 短驻留，按负载升降、不钉频
+ *   0 节能  performance · 频率锁定 1.1GHz · 四核在线 · 后台限 2 核
+ *   1 均衡  performance · 频率锁定 1.3GHz · 四核在线 · 后台限 2 核
  *
- * 性能档不用 performance governor：它会把频率钉死在最高频、四核持续满载，
- * 这台机器电池 780mAh、充电输入约 420mA，满载功耗高于输入 → 电压跌落 → 保护关机。
+ * ★ 为什么删掉第三档、并改成锁频：
+ *   原来三档里"性能"用的是 interactive，按负载自己升降 —— 使用者实测的结论是
+ *   **"动态开了跟没开一样"**：这台机器负载一上来就贴上限，闲着又立刻掉回去，
+ *   体感只多了一点发热，没有可感知的流畅度差别。
+ *   既然动态那一档没有存在感，就把它去掉，只留两个"定死上限"的档：
+ *   节能锁 1.1、均衡锁 1.3。锁定用的是 performance governor + min=max，
+ *   频率不来回跳，耗电和发热都可预期（这也是使用者明确要的）。
+ *
+ *   注意仍不把上限放到 1.6：这台机器电池 780mAh、充电输入约 420mA，
+ *   四核持续满载的功耗高于输入，会一路吃电池到保护关机。1.1/1.3 都在安全区间内。
  *
  * 频率档位以设备实测为准：768/900/1100/1300/1400/1500/1600 MHz，
  * 写不在表里的值（例如 1000000）会被内核取整到相邻档，反而不可控。
@@ -28,10 +33,9 @@ object PerfEngine {
 
     const val MODE_POWERSAVE = 0
     const val MODE_BALANCED = 1
-    const val MODE_PERF = 2
 
     // ★ 对外一律用规范的档位名（2026-11-14 需求去掉「1.1G」这类口语写法）
-    val MODE_NAME = arrayOf("节能", "均衡", "高性能")
+    val MODE_NAME = arrayOf("节能", "均衡")
     // ★ 频率以 2026-11-08 实测为准：cpuinfo_max_freq 四核全是 1600000，
     //   scaling_available_frequencies = 768/900/1100/1300/1400/1500/1600 MHz。
     //   性能档上限即硬件天花板 1.6GHz；1.1GHz / 1.3GHz 都在表内。
@@ -53,9 +57,8 @@ object PerfEngine {
         get() {
             val max = hwMaxFreq()
             return arrayOf(
-                "CPU 上限 ${ghz(ecoFreq(max))} · 前台四核 · 后台限 2 核",
-                "CPU 上限 ${ghz(balFreq(max))} · 前台四核 · 后台限 2 核",
-                "CPU 峰值 ${ghz(max)} · interactive 动态调频"
+                "频率锁定 ${ghz(ecoFreq(max))} · 前台四核 · 后台限 2 核",
+                "频率锁定 ${ghz(balFreq(max))} · 前台四核 · 后台限 2 核"
             )
         }
 
@@ -87,10 +90,34 @@ object PerfEngine {
      *   现在改成**四舍五入**到最近的 100MHz（1296000 → 1.3G），
      *   文案与写入值仍然同一个来源，不会再出现"说的和做的不一样"。
      */
-    private fun ecoFreq(max: Long): Long = roundTo100Mhz(max * 69 / 100)
+    private fun ecoFreq(max: Long): Long = pickFreq(max, 69)
 
     /** 均衡档 = 峰值 81%（1.6G→1.3G，1.4G→1.1G）。 */
-    private fun balFreq(max: Long): Long = roundTo100Mhz(max * 81 / 100)
+    private fun balFreq(max: Long): Long = pickFreq(max, 81)
+
+    /**
+     * 按这台机器**实际可用档位**取频率。
+     *
+     * ★ 2026-12-05：原来只按百分比算再凑到 100MHz 的整数倍，遇到别的主频就会取到
+     *   内核根本不支持的中间值（写进去会被就近取整，实际锁定值和你以为的不一样）。
+     *   现在先读 scaling_available_frequencies，挑"不超过目标百分比的最高可用档" ——
+     *   1.6G 机器落在 1.1/1.3，1.4G 机器自动落到 0.9/1.1，不用为每台机器改常量。
+     *   读不到可用档位时（老内核）才退回百分比 + 取整。
+     */
+    private fun pickFreq(max: Long, percent: Int): Long {
+        val target = max * percent / 100
+        val steps = availFreqs()
+        if (steps.isEmpty()) return roundTo100Mhz(target)
+        return steps.filter { it <= target }.maxOrNull() ?: steps.first()
+    }
+
+    /** cpu0 的可用频率档（升序）；读不到返回空。 */
+    private fun availFreqs(): List<Long> =
+        readFile(SYS_CPU + "cpu0/cpufreq/scaling_available_frequencies")
+            .split(' ', 10.toChar())
+            .mapNotNull { it.trim().toLongOrNull() }
+            .filter { it > 100_000 }
+            .sorted()
 
     /** 取到最近的 100MHz 档位（本机可用档位是 768/900/1100/1300/1400/1500/1600）。 */
     private fun roundTo100Mhz(f: Long): Long = (f + 50_000) / 100_000 * 100_000
@@ -111,10 +138,13 @@ object PerfEngine {
     fun readMode(c: Context): Int {
         val saved = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .getInt(KEY_MODE, -1)
-        if (saved in 0..2) return saved
+        // ★ 2026-12-05：档位从三档收成两档。旧配置里存过 2（原「性能」档）的，
+        //   一律按均衡处理 —— 否则 MODE_NAME[2] 会直接越界崩溃。
+        if (saved in 0..1) return saved
+        if (saved >= 2) return MODE_BALANCED
 
-        val gov = readFile(SYS_CPU + "cpu0/cpufreq/scaling_governor").trim()
-        return if (gov == "performance") MODE_PERF else MODE_BALANCED
+        // 两个档位都用 performance 锁频，governor 已经分不出档位了 —— 没存过就按均衡
+        return MODE_BALANCED
     }
 
     /** 实时主频（GHz，两位小数）。 */
@@ -173,55 +203,8 @@ object PerfEngine {
         sb.append("chmod 644 ").append(STATE_FILE).append('\n')
 
         when (mode) {
-            MODE_POWERSAVE -> {
-                // 前台全核（卡死的根因就是这里原来只给 2 核），只掐后台
-                sb.append(onlineAll())
-                sb.append(cpuset("top-app", "0-3"))
-                sb.append(cpuset("foreground", "0-3"))
-                sb.append(cpuset("background", "0-1"))
-                sb.append(cpuset("system-background", "0-2"))
-                sb.append(govAll("interactive"))
-                sb.append(maxFreqAll(ecoFreq(hwMaxFreq()).toString()))
-            }
-
-            MODE_PERF -> {
-                sb.append(onlineAll())
-                sb.append(cpuset("top-app", "0-3"))
-                sb.append(cpuset("foreground", "0-3"))
-                sb.append(cpuset("background", "0-3"))
-                sb.append(cpuset("system-background", "0-3"))
-                // ★ 不要用 performance：它会把频率钉死在最高频，四核持续满载。
-                //   这台机器电池只有 780mAh、充电输入约 420mA(1.8W)，
-                //   满载功耗远高于输入 → 持续吃电池 → 电压跌落 → 花屏/闪屏 → 保护关机。
-                //
-                // ★ 性能档的正确做法：**允许峰值 1.6GHz，但不许钉在 1.6GHz**。
-                //   governor 仍用 interactive（按负载升降），只把上限放到硬件天花板，
-                //   再把 interactive 的抬频阈值压到 1.4GHz、缩短驻留时间 ——
-                //   日常/轻载跑 1.4GHz 以下，只有持续重载才会摸到 1.6，
-                //   负载一掉很快回落。这样既有峰值，又不会把供电拖垮。
-                sb.append(govAll("interactive"))
-                sb.append(maxFreqAll(hwMaxFreq().toString()))
-                // 抬频阈值：先到 1.4G，别一上来就冲 1.6
-                for (i in 0..3) {
-                    val p = "/sys/devices/system/cpu/cpu$i/cpufreq/interactive/"
-                    sb.append("echo ${hwMaxFreq() * 87 / 100} > ${p}hispeed_freq 2>/dev/null\n")
-                    sb.append("echo 40000 > ${p}above_hispeed_delay 2>/dev/null\n")   // 高频最多维持 40ms 再评估
-                    sb.append("echo 30000 > ${p}min_sample_time 2>/dev/null\n")       // 30ms 就能降频
-                    sb.append("echo 80000 > ${p}timer_slack 2>/dev/null\n")
-                    sb.append("echo 0 > ${p}boost 2>/dev/null\n")
-                    sb.append("echo 0 > ${p}boostpulse_duration 2>/dev/null\n")
-                }
-            }
-
-            else -> {
-                sb.append(onlineAll())
-                sb.append(cpuset("top-app", "0-3"))
-                sb.append(cpuset("foreground", "0-3"))
-                sb.append(cpuset("background", "0-1"))
-                sb.append(cpuset("system-background", "0-2"))
-                sb.append(govAll("interactive"))
-                sb.append(maxFreqAll(balFreq(hwMaxFreq()).toString()))
-            }
+            MODE_POWERSAVE -> lock(ecoFreq(hwMaxFreq()), "0-1", sb)
+            MODE_BALANCED -> lock(balFreq(hwMaxFreq()), "0-1", sb)
         }
         Root.exec(sb.toString(), dedupKey = "perf")
     }
@@ -238,6 +221,31 @@ object PerfEngine {
     private fun govAll(gov: String): String = buildString {
         for (i in 0..3) {
             append("echo $gov > ${SYS_CPU}cpu$i/cpufreq/scaling_governor 2>/dev/null\n")
+        }
+    }
+
+    /**
+     * 把频率锁死在一个值上。
+     *
+     * 做法：governor 换成 performance（它只认 max），再把 min 也写成同一个值 ——
+     * 双保险，避免某些内核在 performance 下仍按 min 去降。
+     * 只锁上限不锁下限的话，频率还是会按负载上下跳，"锁死"等于没锁。
+     */
+    private fun lock(freq: Long, bgCpus: String, sb: StringBuilder) {
+        sb.append(onlineAll())
+        sb.append(cpuset("top-app", "0-3"))
+        sb.append(cpuset("foreground", "0-3"))
+        sb.append(cpuset("background", bgCpus))
+        sb.append(cpuset("system-background", "0-2"))
+        sb.append(govAll("performance"))
+        sb.append(maxFreqAll(freq.toString()))
+        // ★ min 必须在 max 之后写：反序时内核会先把 min 夹回当前 max，锁不上
+        sb.append(minFreqAll(freq.toString()))
+    }
+
+    private fun minFreqAll(freq: String): String = buildString {
+        for (i in 0..3) {
+            append("echo $freq > ${SYS_CPU}cpu$i/cpufreq/scaling_min_freq 2>/dev/null\n")
         }
     }
 
