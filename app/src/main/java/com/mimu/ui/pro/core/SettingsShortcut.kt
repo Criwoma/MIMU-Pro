@@ -122,6 +122,11 @@ object SettingsShortcut {
     fun write(entries: List<Entry>): Boolean {
         val list = entries.take(MAX_ENTRIES)
         val props = StringBuilder()
+        // ★ 先清空全部槽位再写：只写前 N 条的话，删掉一项后旧的槽位还留着包名，
+        //   下次数量回升时那一条会"复活"（和侧边栏同一个坑）。
+        for (i in 0 until MAX_ENTRIES) {
+            props.append("setprop persist.mimupro.sc.$i '';")
+        }
         list.forEachIndexed { i, e ->
             props.append("setprop persist.mimupro.sc.$i '${e.pkg}|${e.kind}|${e.component}';")
         }

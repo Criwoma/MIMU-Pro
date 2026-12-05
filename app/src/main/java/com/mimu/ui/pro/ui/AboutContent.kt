@@ -18,6 +18,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.clickable
+import com.mimu.ui.pro.core.Links
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -185,6 +188,16 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         HxDivider()
         KvRow("注入作用域", AboutData.SCOPE)
     }
+    // ── ③' 链接：个人主页、项目地址 ──
+    Spacer(Modifier.height(14.dp))
+    SmallTitle(text = "链接")
+    Spacer(Modifier.height(6.dp))
+    Card(Modifier.fillMaxWidth()) {
+        LinkRow("我的 GitHub", "github.com/Criwoma", "https://github.com/Criwoma")
+        HxDivider()
+        LinkRow("项目地址", "MIMU-Pro", "https://github.com/Criwoma/MIMU-Pro")
+    }
+
     Spacer(Modifier.height(6.dp))
     Text(
         text = "没有 Root 时 App 本体可以正常浏览，但性能选择、灵动通知、无障碍守护、" +
@@ -224,7 +237,8 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
                     index = i + 1,
                     title = credit.name,
                     detail = credit.detail,
-                    license = credit.license
+                    license = credit.license,
+                    url = credit.repoUrl
                 )
             }
         }
@@ -258,6 +272,34 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
  * 上一版曾把「包名　　　com.mimu.ui.pro」用全角空格对齐塞进一段文本，
  * 换字宽就错位，所以必须是真正的两列布局。
  */
+/**
+ * 可点的链接行：点一下用系统浏览器打开。
+ *
+ * 为什么不直接复用 KvRow：那个是"只读信息"，这一行是动作，
+ * 得给人能点的暗示（主色文字 + ↗）。
+ */
+@Composable
+private fun LinkRow(label: String, value: String, url: String) {
+    val c = MiuixTheme.colorScheme
+    val ctx = LocalContext.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { Links.open(ctx, url) }
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, style = TextStyle(fontSize = 14.sp, color = c.onSurface))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value + " ↗",
+            modifier = Modifier.weight(1f),
+            style = TextStyle(fontSize = 13.sp, color = c.primary),
+            textAlign = TextAlign.End
+        )
+    }
+}
+
 @Composable
 private fun KvRow(label: String, value: String) {
     val c = MiuixTheme.colorScheme
@@ -281,10 +323,23 @@ private fun KvRow(label: String, value: String) {
 
 /** 致谢条目：序号 + 名称 + 许可证 + 说明（保留旧版交互）。 */
 @Composable
-private fun CreditRow(index: Int, title: String, detail: String, license: String) {
+private fun CreditRow(
+    index: Int,
+    title: String,
+    detail: String,
+    license: String,
+    url: String = ""
+) {
     val c = MiuixTheme.colorScheme
+    val ctx = LocalContext.current
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+        Modifier
+            .then(
+                // 有仓库地址就整行可点：点一下用系统浏览器打开
+                if (url.isNotBlank()) Modifier.clickable { Links.open(ctx, url) }
+                else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(
@@ -311,6 +366,10 @@ private fun CreditRow(index: Int, title: String, detail: String, license: String
             if (showLicense) {
                 Spacer(Modifier.height(3.dp))
                 Text(text = "许可证：$license", style = TextStyle(fontSize = 10.sp, color = c.primary))
+            }
+            if (url.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(text = "点此打开 GitHub ↗", style = TextStyle(fontSize = 10.sp, color = c.primary))
             }
             if (detail.isNotEmpty()) {
                 Spacer(Modifier.height(3.dp))

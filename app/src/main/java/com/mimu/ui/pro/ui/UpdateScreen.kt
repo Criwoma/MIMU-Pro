@@ -172,7 +172,7 @@ fun UpdateScreen(a: MainActivity) {
         // ── 上次结果（弹窗关掉后还能回看）──
         release?.let { rel ->
             Spacer(Modifier.height(12.dp))
-            SectionTitle(if (newer) "有新版本" else "远端版本")
+            SectionTitle(if (newer) "有新版本" else "云端版本")
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     BasicText(

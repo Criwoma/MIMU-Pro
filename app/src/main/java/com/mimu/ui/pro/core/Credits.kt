@@ -9,7 +9,15 @@ package com.mimu.ui.pro.core
  *   镜像源、设备 ROM 本身这类"服务或环境"不混入开源组件计数。
  * ★ AI 模型单独一组，属于开发辅助，不是 APK 依赖，也不随包分发。
  */
-data class Credit(val name: String, val detail: String, val license: String)
+data class Credit(val name: String, val detail: String, val license: String) {
+    /**
+     * 对应的 GitHub 仓库地址；没有就返回空串。
+     *
+     * 关于页据此决定这一条能不能点开 —— 像 AOSP、AndroidX 这种一个名字背后
+     * 是一整个仓库组的，统一指到它的主仓库，比"点了没反应"好。
+     */
+    val repoUrl: String get() = Credits.repoOf(name, detail)
+}
 
 data class CreditGroup(
     val title: String,
@@ -20,6 +28,34 @@ data class CreditGroup(
 )
 
 object Credits {
+
+    /**
+     * 名称 → 仓库地址。
+     *
+     * 只写"能确定是哪一个仓库"的项；找不到的宁可留空不显示箭头，
+     * 也不猜一个地址出来 —— 点开是 404 比不能点更差。
+     */
+    private val REPOS = mapOf(
+        "miuix for Compose" to "https://github.com/miuix-kotlin-multiplatform/miuix",
+        "Haze" to "https://github.com/chrisbanes/haze",
+        "Jetpack Compose" to "https://github.com/androidx/androidx",
+        "AndroidX AppCompat" to "https://github.com/androidx/androidx",
+        "AndroidX Activity" to "https://github.com/androidx/androidx",
+        "AndroidX Lifecycle / SavedState" to "https://github.com/androidx/androidx",
+        "Material Icons Extended" to "https://github.com/google/material-design-icons",
+        "Kotlin Standard Library" to "https://github.com/JetBrains/kotlin",
+        "kotlinx-coroutines" to "https://github.com/Kotlin/kotlinx.coroutines",
+        "AOSP · Android 8.1 framework" to "https://github.com/aosp-mirror/platform_frameworks_base",
+        "AOSP · frameworks/av/wifi-display" to "https://github.com/aosp-mirror/platform_frameworks_av"
+    )
+
+    /** 先查表；表里没有就看说明里有没有现成的 github.com/owner/repo。 */
+    fun repoOf(name: String, detail: String): String {
+        REPOS[name]?.let { return it }
+        val m = Regex("github\\.com/([\\w.-]+/[\\w.-]+)").find(detail) ?: return ""
+        return "https://github.com/" + m.groupValues[1].removeSuffix(".")
+    }
+
 
     // ── 界面与运行时（编译期 / 运行期 Kotlin & Compose 依赖） ──
     private val runtime = CreditGroup(

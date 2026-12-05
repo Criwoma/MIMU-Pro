@@ -3,6 +3,7 @@ package com.mimu.ui.pro.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,52 +23,45 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.foundation.text.BasicText
 
 /**
  * SettingsShortcutScreen —— 「设置捷径」。
  *
- * ══════════════════════════════════════════════════════════════════════
- *  干什么
- * ══════════════════════════════════════════════════════════════════════
- *  把任意应用的入口挂到**系统设置首页**，和 MIMU Pro 自己那条并排。
- *  手表桌面就那么大，常开的应用塞进「本来就要进的设置页」，比划一屏找图标快。
+ * 把应用挂到**系统设置首页**，和 MIMU Pro 自己那条并排。
+ * 一个应用一行开关：打开＝加进去，关闭＝拿掉。
  *
- * ══════════════════════════════════════════════════════════════════════
- *  交互（2026-12-05 改版）
- * ══════════════════════════════════════════════════════════════════════
- *  · **一个应用一行开关**：打开 = 加进设置首页，关闭 = 拿掉。
- *    上一版是「点整行添加 + 右侧 × 移除」两种动作，一行里塞了两种语义，
- *    在小屏上既容易点错，也不符合"设置项"的直觉 —— 开关才是设置项的语言。
- *  · 开关状态就是真实状态：每次操作完重新读一遍配置，不靠本地猜。
- *
- * ── 为什么写完要提示「重启设置进程才生效」 ──
- *  注入发生在设置首页创建 adapter 的时候。设置进程如果已经活着，
- *  adapter 早建好了，只有下一次进设置首页（或进程被回收）才会重新读配置。
- *  这不是缺陷，是 hook 的固有节奏，写在界面上比让使用者以为「没生效」更好。
+ * ★ 2026-12-05 修「开关关不掉」：
+ *   原来 checked 直接绑在"读回来的配置"上，而写入要过一次 root（几十到几百毫秒）。
+ *   这段时间开关不翻，写完之后读到的又是旧值，于是弹回去 —— 用起来就是"点了没反应"。
+ *   现在先在本地翻状态（跟手立即生效），写盘失败再回滚，最后以真实配置为准。
  */
 @Composable
 fun SettingsShortcutScreen(a: MainActivity) {
     val scope = rememberCoroutineScope()
 
-    var entries by remember { mutableStateOf(SettingsShortcut.read()) }
     var apps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
-    // 正在写入的包名：防止连点两下同一个开关，两次写盘互相覆盖
     var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    // 扫一遍 PackageManager 要时间，放 IO 上，别卡首帧
+    /** 哪些包已经挂上了 —— 界面只认这个，操作时先改它。 */
+    var onSet by remember { mutableStateOf(SettingsShortcut.read().map { it.pkg }.toSet()) }
+
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { SettingsShortcut.candidates(a) }
+        onSet = withContext(Dispatchers.IO) { SettingsShortcut.read().map { it.pkg }.toSet() }
     }
 
-    fun reload() {
-        entries = SettingsShortcut.read()
+    fun syncFromDisk() {
+        onSet = SettingsShortcut.read().map { it.pkg }.toSet()
     }
 
     fun toggle(pkg: String, label: String, want: Boolean) {
         if (pkg in busy) return
+        // ① 先本地翻：开关必须立刻跟手，不能等 root 回来
+        val prev = onSet
+        onSet = if (want) onSet + pkg else onSet - pkg
         busy = busy + pkg
+
         scope.launch {
             val (ok, text) = withContext(Dispatchers.IO) {
                 if (want) {
@@ -78,44 +72,41 @@ fun SettingsShortcutScreen(a: MainActivity) {
                     SettingsShortcut.remove(pkg) to "已移出 $label"
                 }
             }
+            // ② 失败回滚，别让界面显示一个不存在的状态
+            if (!ok) onSet = prev
             msg = if (ok) text else "操作失败（需要 Root）"
-            reload()
+            // ③ 最后以真实配置为准
+            withContext(Dispatchers.IO) { syncFromDisk() }
             busy = busy - pkg
         }
     }
 
     PageShell {
-        InfoCard(
-            "打开开关＝把该应用挂到系统设置首页，关闭＝拿掉。\n" +
-                    "改完回到设置首页就能看到；没出现就进「开发者选项 → 重启设置进程」。"
-        )
+        InfoCard("打开开关＝挂到系统设置首页，关闭＝拿掉。")
 
-        SectionTitle("应用（已加入 ${entries.size} 个）")
+        SectionTitle("应用（已加入 ${onSet.size} 个）")
         if (apps.isEmpty()) {
             InfoCard("没找到能添加的应用。")
         } else {
             Card(Modifier.fillMaxWidth()) {
-                // 已加入的排前面：打开这一页最想看的通常是"我现在挂了哪些"
-                val ordered = remember(entries, apps) {
+                val ordered = remember(onSet, apps) {
                     apps.sortedWith(
-                        compareByDescending<Pair<String, String>> { pair ->
-                            entries.any { it.pkg == pair.first }
-                        }.thenBy { it.second.lowercase() }
+                        compareByDescending<Pair<String, String>> { it.first in onSet }
+                            .thenBy { it.second.lowercase() }
                     )
                 }
                 ordered.forEachIndexed { i, pair ->
                     if (i > 0) HxDivider()
                     val pkg = pair.first
                     val label = pair.second
-                    val on = entries.any { it.pkg == pkg }
                     SuperSwitch(
                         title = label,
                         summary = when {
                             pkg in busy -> "正在写入…"
-                            on -> "已在设置首页"
-                            else -> pkg
+                            pkg in onSet -> "已在设置首页"
+                            else -> ""
                         },
-                        checked = on,
+                        checked = pkg in onSet,
                         onCheckedChange = { want -> toggle(pkg, label, want) }
                     )
                 }
@@ -132,13 +123,8 @@ fun SettingsShortcutScreen(a: MainActivity) {
 
         Spacer(Modifier.height(10.dp))
         BasicText(
-            text = "写入位置：/data/local/tmp/mimu_settings_entries.txt（需 Root）。\n" +
-                    "注入只发生在「设置首页」，二级设置页不会出现这些条目。",
-            style = TextStyle(
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
+            text = "改完回到设置首页即可看到；没出现就进「开发者选项 → 重启设置进程」。",
+            style = TextStyle(fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         )
     }
 }
