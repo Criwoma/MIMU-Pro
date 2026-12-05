@@ -112,8 +112,25 @@ object IslandCfg {
     const val MIN_BG_MODE = 0
     const val MAX_BG_MODE = 2
 
-    /** 背景图落盘位置：SystemUI 是 system uid，读不到 App 私有目录，所以放这里。 */
+    /**
+     * 背景图落盘位置：SystemUI 是 system uid，读不到 App 私有目录，所以放在共享位置。
+     *
+     * ★ 2026-12-04 修复「自定义背景选了没反应」：
+     *   文件一直在这儿（权限 644、ls 看得见），可 SystemUI 就是打不开 ——
+     *   因为 `/data/local/tmp` 的默认标签是 `shell_data_file`，只有 shell 域能读。
+     *
+     *   试过改放 `/data/system/`，但那个目录 root 也写不进去（SELinux 拒绝），
+     *   所以正解是**留在原地、把文件标签改成 `system_data_file`**：
+     *   SystemUI 属于 system 域，读这个标签天经地义。
+     *   写入时由 [com.mimu.ui.pro.ui.IslandBg.importImage] 负责 chcon。
+     */
     const val BG_FILE = "/data/local/tmp/mimu_island_bg.png"
+
+    /** 旧版本残留路径（与 [BG_FILE] 相同，保留常量是为了清理逻辑读起来清楚）。 */
+    const val BG_FILE_LEGACY = "/data/local/tmp/mimu_island_bg.png"
+
+    /** SystemUI 能读的 SELinux 标签。 */
+    const val BG_SE_LABEL = "u:object_r:system_data_file:s0"
 
     /** SystemUI 侧读取的运行时配置（全部保持原始单位，渲染时才转 px）。 */
     data class Style(

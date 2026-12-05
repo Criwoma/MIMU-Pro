@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.ContentTransform
@@ -28,6 +29,23 @@ import com.mimu.ui.pro.core.MotionSpec
  *   · 底部 tab 切换  → 只淡入 + 轻微缩放（同一层级，不制造左右方向感）
  *   · 整套风格换树  → 居中的材质式淡入 + 缩放（模态级别，不参与导航方向）
  */
+/**
+ * 旧页后退的比例（iOS 用 0.3 左右；退太多会显得两个页面都跑了很远）。
+ *
+ * ★ 必须是**顶层**常量：Kotlin 不允许 standalone object 里再嵌 companion object，
+ *   而这串数字只有转场自己有语义，没必要塞进 MotionSpec（那是给全 App 的）。
+ */
+private const val EXIT_RETREAT = 0.30f
+
+/** 新页滑入的位移比例（2026-12-05：整屏改 55%，小屏上整屏滑过视觉距离太长）。 */
+private const val ENTER_TRAVEL = 0.55f
+
+/** 纵向推入的位移比例：纵向位移在视觉上更"重"，同样的百分比会比横向显眼。 */
+private const val VERT_TRAVEL = 0.14f
+
+/** 纵向退出时旧页后退的比例。 */
+private const val VERT_RETREAT = 0.06f
+
 object UiTransitions {
 
     private fun floatSpec(reduced: Boolean, ms: Int): FiniteAnimationSpec<Float> =
@@ -39,31 +57,46 @@ object UiTransitions {
     /**
      * 子页转场：forward=true 右进左出；false 左进右出（严格镜像）。
      *
-     * 非对称进出：进入 280ms（使用者在读新页面），退出 200ms（系统响应要快）。
-     * 父页退出时顺带 scale 0.98 + 淡出 —— 形成纵深，而不是两页对滑的平铺感。
+     * ★ 2026-12-04 改成 iOS 的「视差推入」（parallax push）。
+     * ★ 2026-12-05 二轮修正（反馈「不够流畅」）：
+     *
+     *   根源在**驱动方式**，不在位移量。原来用 `tween(280ms, EaseOut)`：
+     *   tween 是"定速播放"，曲线再漂亮也只是把速度表改了个形状 ——
+     *   开头一记猛冲、结尾慢慢爬，在 368 宽的小屏上表现为"文字一路扫过去"，
+     *   眼睛读到的是**晃**，不是**推**。
+     *
+     *   换成弹簧之后：
+     *     · 起步快、落位自然减速，符合人对"有质量的东西被推动"的直觉；
+     *     · 关键是**可中断**：快速连点返回/进入时能从当前速度接管，
+     *       不会像 tween 那样先跳回起点再重播（那一下才是"不顺"的来源）。
+     *
+     *   位移同步收到 55%：整屏滑过在这么小的表盘上视觉距离太长，
+     *   55% 已经足够表达"从右侧进来"，而且和旧页 22% 的后退形成明确速度差。
      */
     fun page(forward: Boolean, reduced: Boolean): ContentTransform {
         if (reduced) {
             val rs = floatSpec(true, 0)
             return fadeIn(rs) togetherWith fadeOut(rs)
         }
-        val enterMs = MotionSpec.SHEET_MS.toInt()
-        val exitMs = MotionSpec.STANDARD_MS.toInt()
         val dir = if (forward) 1 else -1
-        val enter = fadeIn(floatSpec(false, enterMs)) +
-                slideInHorizontally(offsetSpec(false, enterMs)) { w ->
-                    (w * MotionSpec.PAGE_SLIDE_FRACTION * dir).toInt()
-                }
-        val exit = fadeOut(floatSpec(false, exitMs)) +
-                slideOutHorizontally(offsetSpec(false, exitMs)) { w ->
-                    (-w * MotionSpec.PAGE_SLIDE_FRACTION * dir).toInt()
-                } +
-                scaleOut(
-                    targetScale = MotionSpec.EXIT_SCALE,
-                    animationSpec = floatSpec(false, exitMs)
-                )
+
+        val slide = spring<IntOffset>(
+            dampingRatio = MotionSpec.SPRING_CARD_DAMPING,   // 0.86，收尾微微一顿
+            stiffness = MotionSpec.SPRING_STIFFNESS          // 420
+        )
+        val fade = spring<Float>(
+            dampingRatio = 1f,                                // 淡入淡出不过冲
+            stiffness = MotionSpec.SPRING_STIFFNESS
+        )
+
+        val enter = fadeIn(fade) +
+                slideInHorizontally(slide) { w -> (w * ENTER_TRAVEL * dir).toInt() }
+        val exit = fadeOut(fade) +
+                slideOutHorizontally(slide) { w -> (-w * EXIT_RETREAT * dir).toInt() } +
+                scaleOut(targetScale = MotionSpec.EXIT_SCALE, animationSpec = fade)
         return enter togetherWith exit
     }
+
 
     /**
      * 底部 tab：同层级切换，只做克制的淡入 + 缩放。
@@ -101,12 +134,16 @@ object UiTransitions {
             return fadeIn(rs) togetherWith fadeOut(rs)
         }
         // damping 0.80：落位时有一点点回弹，但不会晃两下
-        val sp = androidx.compose.animation.core.spring<Float>(
+        val sp = spring<Float>(
             dampingRatio = MotionSpec.SPRING_DAMPING_DRAWER,
             stiffness = MotionSpec.SPRING_STIFFNESS
         )
+        // ★ 2026-12-05：旧页的 1.02 **放大**改成 1.00。
+        //   放大退出会让整个容器先"胀"一下再消失 —— 在手表这种满屏内容里，
+        //   那一胀就是把所有文字往外推 2%，读起来像抖了一下。
+        //   新页的 0.94 保留（"从略小处推上来"是对的），旧页只要淡出就够。
         return (fadeIn(sp) + scaleIn(initialScale = 0.94f, animationSpec = sp)) togetherWith
-                (fadeOut(sp) + scaleOut(targetScale = 1.02f, animationSpec = sp))
+                (fadeOut(sp) + scaleOut(targetScale = 1.00f, animationSpec = sp))
     }
 
     /**
@@ -126,15 +163,26 @@ object UiTransitions {
             val rs = floatSpec(true, 0)
             return fadeIn(rs) togetherWith fadeOut(rs)
         }
-        val enterMs = MotionSpec.SHEET_MS.toInt()
-        val exitMs = MotionSpec.STANDARD_MS.toInt()
         // 前进：新页从下方推上来、旧页向上退走；返回时严格镜像。
         // 不做镜像的话「返回」和「进入」看起来一样，用户会丢失方向感。
+        //
+        // ★ 2026-12-05：与 [page] 统一改成弹簧驱动。
+        //   之前这里还是 tween，于是同一台设备上"横向转场"是弹簧、
+        //   "纵向转场"是定速播放 —— 两种质感混在一起，切换风格时会觉得
+        //   哪个都不对。一致性本身就是流畅感的一部分。
         val dir = if (forward) 1 else -1
-        val enter = fadeIn(floatSpec(false, enterMs)) +
-                slideInVertically(offsetSpec(false, enterMs)) { h -> (h * 0.14f * dir).toInt() }
-        val exit = fadeOut(floatSpec(false, exitMs)) +
-                slideOutVertically(offsetSpec(false, exitMs)) { h -> (-h * 0.06f * dir).toInt() }
+        val slide = spring<IntOffset>(
+            dampingRatio = MotionSpec.SPRING_CARD_DAMPING,
+            stiffness = MotionSpec.SPRING_STIFFNESS
+        )
+        val fade = spring<Float>(
+            dampingRatio = 1f,
+            stiffness = MotionSpec.SPRING_STIFFNESS
+        )
+        val enter = fadeIn(fade) +
+                slideInVertically(slide) { h -> (h * VERT_TRAVEL * dir).toInt() }
+        val exit = fadeOut(fade) +
+                slideOutVertically(slide) { h -> (-h * VERT_RETREAT * dir).toInt() }
         return enter togetherWith exit
     }
 

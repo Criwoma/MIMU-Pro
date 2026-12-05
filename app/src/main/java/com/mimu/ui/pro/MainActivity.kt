@@ -141,11 +141,38 @@ class MainActivity : ComponentActivity() {
         // Activity 字段初始化阶段 Context 还没 attach，SharedPreferences 必须等 onCreate
         styleState = mutableStateOf(StylePref.read(this))
 
+        // ★ 2026-12-04：启动即后台查一次更新。
+        //   不阻塞界面：线程里拉 releases，命中「重要更新」就把结论写进缓存，
+        //   下一次冷启动「强制更新锁」就能同步读到（见 CriticalUpdate.cached）。
+        //   失败静默 —— 网络问题不能把应用锁死。
+        com.mimu.ui.pro.core.CriticalUpdate.checkAsync(this)
+
         val cv = ComposeView(this).apply {
             setViewCompositionStrategy(
                 ViewCompositionStrategy.DisposeOnDetachedFromWindow
             )
             setContent {
+                // ══════════════════════════════════════════════════════
+                //  强制更新锁（2026-12-04）
+                // ══════════════════════════════════════════════════════
+                //  ★ 为什么放在最前面、而且不包 Box：
+                //    根作用域里的多个 Composable 是垂直排列的。这一块 fillMaxSize
+                //    会把后面的整棵树推到屏幕外 —— 效果上等于"只剩这个锁"，
+                //    而不用改动下面那一大段嵌套结构（少动一次就少一次括号风险）。
+                //    底下那棵树虽然还在组合，但一个像素都露不出来，也点不到。
+                //
+                //  ★ 2026-12-05：用 remember 包住。
+                //    cached() 会读 SharedPreferences —— 那是磁盘 IO，
+                //    直接写在组合体里等于把它塞进首帧关键路径，
+                //    冷启动时会白白多花几十毫秒（这个项目里已经踩过一次同样的坑）。
+                //    remember 保证整个进程只算一次。
+                val critGate = remember {
+                    com.mimu.ui.pro.core.CriticalUpdate.cached(this@MainActivity)
+                }
+                if (critGate != null) {
+                    com.mimu.ui.pro.ui.CriticalLockHost(this@MainActivity, critGate)
+                }
+
                 val style = styleState.value
                 val route = intent?.getStringExtra("route").orEmpty()
                 val reduced = StylePref.reducedMotion(this@MainActivity)

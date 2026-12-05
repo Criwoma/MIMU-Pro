@@ -45,20 +45,35 @@ object IslandBg {
                 if (tmp.length() <= 0) throw IllegalStateException("图片是空的")
 
                 val dest = IslandCfg.BG_FILE
-                // 先删掉旧的：某些 SELinux 配置下覆盖写会失败
-                Root.execAndWait("rm -f $dest")
+                // 先删掉旧的：某些 SELinux 配置下覆盖写会失败。
+                // 顺手把旧版留在 /data/local/tmp 的残留清掉 —— 那份标签不对，留着只会误导。
+                Root.execAndWait("rm -f ${IslandCfg.BG_FILE_LEGACY} $dest")
                 val out = Root.execAndWait(
                     "cp \"${tmp.absolutePath}\" $dest; " +
+                            // ★ 属主改成 system：SystemUI 以 system 身份打开
+                            "chown system system $dest 2>/dev/null; " +
                             "chmod 644 $dest; " +
-                            "restorecon $dest 2>/dev/null; " +
-                            "ls -l $dest"
+                            // ★ 关键一步：改 SELinux 标签。
+                            //   /data/local/tmp 的默认标签是 shell_data_file，SystemUI 读不到。
+                            //   **不能用 restorecon** —— 它会把标签重置回这个目录的默认值，
+                            //   等于白改（原来那版就是栽在这里：文件一直在，就是打不开）。
+                            "chcon ${IslandCfg.BG_SE_LABEL} $dest 2>/dev/null; " +
+                            "ls -lZ $dest"
                 )
                 ok = out.contains("mimu_island_bg.png")
                 if (ok) {
                     // 告诉 SystemUI 侧去哪读（下次心跳生效）
                     Root.setProp(IslandCfg.P_BG_PATH, dest)
                     Root.setProp(IslandCfg.P_BG_ON, 1)
-                    msg = "背景已更新"
+                    // ★ 2026-12-04：读回校验。
+                    //   之前出现过「文件拷好了、setprop 却没生效、界面还提示成功」——
+                    //   用户以为好了，实际灵动通知一直是纯色卡片。宁可这里报错。
+                    if (Root.prop(IslandCfg.P_BG_ON) != "1") {
+                        ok = false
+                        msg = "开关属性写入失败，请确认 su 已授权"
+                    } else {
+                        msg = "背景已更新"
+                    }
                 } else {
                     msg = "写入失败：" + out.take(120)
                 }
@@ -74,7 +89,7 @@ object IslandBg {
     fun clear(ctx: Context, onDone: (Boolean, String) -> Unit) {
         Thread {
             try {
-                Root.execAndWait("rm -f ${IslandCfg.BG_FILE}")
+                Root.execAndWait("rm -f ${IslandCfg.BG_FILE} ${IslandCfg.BG_FILE_LEGACY}")
             } catch (_: Throwable) {
             }
             Root.setProp(IslandCfg.P_BG_ON, 0)

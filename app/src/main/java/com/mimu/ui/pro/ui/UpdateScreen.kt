@@ -1,5 +1,10 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -177,6 +182,27 @@ fun UpdateScreen(a: MainActivity) {
                         text = rel.tag.ifBlank { rel.name },
                         style = TextStyle(fontSize = 15.sp, color = c.primary)
                     )
+                    // ★ 2026-12-04：重要更新的红色徽标。
+                    //   这个版本不装就用不了，必须在更新页一眼看出来 ——
+                    //   否则用户会以为是普通可选更新，点"稍后"之后被锁在外面，很突兀。
+                    if (rel.critical) {
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(Color(0x1AFF453A))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            BasicText(
+                                text = "重要更新 · 必须安装",
+                                style = TextStyle(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFFF453A)
+                                )
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     BasicText(
                         text = if (rel.apkName.isNotBlank())

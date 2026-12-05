@@ -301,10 +301,16 @@ fun WCard(
     val ambient = if (light) Color.Black.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.20f)
     val hairline = if (light) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.08f)
 
+    // ★ 2026-12-05：深色主题**不画投影**。
+    //   黑底上的黑阴影肉眼看不出，但每张卡仍要单独走一次 RenderNode 分层 ——
+    //   一屏七八张卡叠起来就是七八层，在 8541E 上滚动时会掉帧。
+    //   深色时靠 0.5dp 的高光边表达边界，既省一层也更干净。
+    val elevation = if (light) 6.dp else 0.dp
+
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(elevation = 6.dp, shape = shape, ambientColor = ambient, spotColor = spot)
+            .shadow(elevation = elevation, shape = shape, ambientColor = ambient, spotColor = spot)
             .clip(shape)
             .background(WC.card)
             .border(width = 0.5.dp, color = hairline, shape = shape)

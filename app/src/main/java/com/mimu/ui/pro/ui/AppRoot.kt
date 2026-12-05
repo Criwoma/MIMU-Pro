@@ -570,10 +570,17 @@ private fun BottomBar(
     if (official) {
         val icons = Catalog.groups.map { it.icon }
         if (floating) {
+            // ★ 2026-12-05 修复「官方底栏太大、把空间全占了、点不了」：
+            //   FloatingNavigationBar 在不给高度时会把可用空间整个吃掉 ——
+            //   它在手机上是"浮在内容之上的窄条"，默认按父容器撑开；
+            //   而这里它是 Column 的最后一个子项，父容器没给它高度上限，
+            //   于是它一口气占满剩余空间，四个 tab 被拉得又高又空，摸哪都不准。
+            //   显式给 6x dp 的高度，并压掉多余留白，尺寸就回到"一条栏"的身段。
             top.yukonga.miuix.kmp.basic.FloatingNavigationBar(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 5.dp)
+                    .height(56.dp)
             ) {
                 labels.forEachIndexed { i, label ->
                     FloatingNavigationBarItem(
@@ -586,7 +593,10 @@ private fun BottomBar(
             }
         } else {
             top.yukonga.miuix.kmp.basic.NavigationBar(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // ★ 同理：贴底形态也不给它无上限的高度
+                    .height(60.dp)
             ) {
                 labels.forEachIndexed { i, label ->
                     NavigationBarItem(
@@ -817,11 +827,12 @@ private fun readStatusSnap(a: MainActivity): String {
     // ★ 2026-11-28 补电池：反馈「电池信息读不到」。
     //   电量 / 充电状态 / 电压走 BatteryManager + ACTION_BATTERY_CHANGED（sticky），
     //   普通应用就能读，不需要 root，也不会有 SELinux 拒绝。
-    val perf = PerfEngine.MODE_NAME[PerfEngine.readMode(a)] + " · " +
+    // ★ 2026-12-04 精简：电池电量与电压不再进状态卡。
+    //   这两项在下面的「充电」行里本来就有，重复显示把卡片撑到三行半，
+    //   一屏里挤掉了近两个功能条目 —— 状态卡是"一眼看到现在怎么样"，
+    //   不是仪表盘，多一行就多一份负担。电量想看可以去系统状态栏。
+    return PerfEngine.MODE_NAME[PerfEngine.readMode(a)] + " · " +
             PerfEngine.currentFreqGhz() + "GHz · " + PerfEngine.onlineCores() + " 核在线"
-
-    val bat = readBattery(a)
-    return if (bat.isBlank()) perf else perf + "\n" + bat
 }
 
 /** 电量 / 充电状态 / 电压 / 温度。读不到的部分自动省略，不会显示占位符。 */

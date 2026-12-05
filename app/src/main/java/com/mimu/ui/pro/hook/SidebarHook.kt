@@ -195,28 +195,40 @@ object SidebarHook {
             setOnClickListener { /* 吃掉点击，避免传给 root 关闭 */ }
         }
 
-        // ★ 顶部一行：标题 + 关闭按钮（没有叉就关不掉，这是个真缺口）
-        val headRow = LinearLayout(a).apply {
+        // ★ 2026-12-04 按截图重做顶部：一枚蓝色胶囊（图标 + AI）。
+        //   图里的侧边栏没有标题也没有叉，最上面就是这条蓝色入口 ——
+        //   它既是"打开 MIMU Pro"的快捷方式，也是整块面板的视觉锚点。
+        //   关闭仍然可用：点面板外的空白区域即可（root 的 OnClickListener），
+        //   面板底部也保留一条文字式的「关闭侧边栏」，避免表盘上点不准空白处。
+        val aiPill = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val close = TextView(a).apply {
-            text = "✕"
-            textSize = 17f
-            setTextColor(0xFFDC2626.toInt())
             gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(a, 17f).toFloat()
+                setColor(0xFF1187FF.toInt())
+            }
+            setPadding(dp(a, 12f), dp(a, 7f), dp(a, 12f), dp(a, 7f))
             isClickable = true
-            setOnClickListener { closePanel() }
+            setOnClickListener { launchSelf() }
         }
-        val title = TextView(a).apply {
-            text = "应用"
-            setTextColor(0xFF0F0F10.toInt())
+        aiPill.addView(TextView(a).apply {
+            text = "✦"
             textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 0, dp(a, 6f), 0)
+        }, LinearLayout.LayoutParams(-2, -2))
+        aiPill.addView(TextView(a).apply {
+            text = "AI"
+            textSize = 12.5f
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        card.addView(headRow, LinearLayout.LayoutParams(-1, -2))
-        headRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        headRow.addView(close, LinearLayout.LayoutParams(dp(a, 28f), dp(a, 28f)))
+            letterSpacing = 0.06f
+        }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(aiPill, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(a, 10f)
+        })
 
         val grid = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(a).apply {
@@ -232,11 +244,12 @@ object SidebarHook {
         //   回到 App 里看到的开关状态也是一致的（不会出现"关了又自己回来"）。
         card.addView(TextView(a).apply {
             text = "关闭侧边栏"
-            textSize = 10.5f
+            textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(0xFFDC2626.toInt())
+            // 按截图整体是浅色面板，红字太跳；改成中性灰，仍然可点
+            setTextColor(0xFF9A9AA0.toInt())
             isClickable = true
-            setPadding(0, dp(a, 8f), 0, dp(a, 2f))
+            setPadding(0, dp(a, 7f), 0, dp(a, 1f))
             setOnClickListener {
                 closePanel()
                 try {
@@ -259,38 +272,44 @@ object SidebarHook {
                 textSize = 11.5f
             })
         }
-        // ★ 单元格：36dp 圆形图标（浅蓝底）+ 下方 9.5sp 名字，
-        //   两列布局。比旧版的「小图标 + 一行小字」更像手表上的应用栏。
-        val cellH = dp(a, 60f)
+        // ★ 2026-12-04 按截图重做单元格：**只有圆形图标，不再带名字**。
+        //   图里是一枚枚 40dp 的圆，两列三行，上下留白均匀 ——
+        //   名字那条文字会把圆挤扁，也让面板看起来像设置列表而不是"应用栏"。
+        //   代价是认不出冷门应用：所以长按不取名，只在无障碍描述里保留应用名。
+        val cellH = dp(a, 56f)
         var row: LinearLayout? = null
         pkgs.forEachIndexed { i, pkg ->
             if (i % 2 == 0) {
                 row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
                 grid.addView(row, LinearLayout.LayoutParams(-1, cellH))
             }
-            val cell = LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
+            val label = try {
+                val ai = a.packageManager.getApplicationInfo(pkg, 0)
+                a.packageManager.getApplicationLabel(ai).toString()
+            } catch (_: Throwable) {
+                pkg.substringAfterLast('.')
+            }
+            // 圆形裁切容器：clipToOutline + OVAL 背景 = 应用图标被裁成正圆
+            val wrap = FrameLayout(a).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x14000000)
+                }
+                clipToOutline = true
                 isClickable = true
+                contentDescription = label
                 setOnClickListener { launch(pkg) }
             }
-            // ★ 2026-11-29：按需求**去掉圆形底板**，直接用应用自己的图标（32dp），
-            //   名字放下面 —— 就是第一版那种"图标 + 应用名"的排法。
             val icon = ImageView(a)
-            val ai = try { a.packageManager.getApplicationInfo(pkg, 0) } catch (_: Throwable) { null }
-            if (ai != null) icon.setImageDrawable(a.packageManager.getApplicationIcon(ai))
-            icon.scaleType = ImageView.ScaleType.FIT_CENTER
-            cell.addView(icon, LinearLayout.LayoutParams(dp(a, 32f), dp(a, 32f)))
-            cell.addView(TextView(a).apply {
-                text = try { a.packageManager.getApplicationLabel(ai!!).toString() }
-                catch (_: Throwable) { pkg.substringAfterLast('.') }
-                setTextColor(0xFF3C3C43.toInt())
-                textSize = 10f
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-                setPadding(0, dp(a, 4f), 0, 0)
-            }, LinearLayout.LayoutParams(-1, -2))
+            try {
+                val ai = a.packageManager.getApplicationInfo(pkg, 0)
+                icon.setImageDrawable(a.packageManager.getApplicationIcon(ai))
+            } catch (_: Throwable) {
+            }
+            icon.scaleType = ImageView.ScaleType.CENTER_CROP
+            wrap.addView(icon, FrameLayout.LayoutParams(-1, -1))
+            val cell = FrameLayout(a).apply { isClickable = false }
+            cell.addView(wrap, FrameLayout.LayoutParams(dp(a, 42f), dp(a, 42f), Gravity.CENTER))
             row?.addView(cell, LinearLayout.LayoutParams(0, cellH, 1f))
         }
 
@@ -329,6 +348,24 @@ object SidebarHook {
         } catch (_: Throwable) {
         }
         panelAttached = false
+    }
+
+    /** 打开 MIMU Pro 自己（AI 胶囊用）。 */
+    private fun launchSelf() {
+        // 这里跑在 SystemUI 进程里，本进程没有 Activity，
+        // 只能借宿主的 Application 起一个 NEW_TASK 的 Intent。
+        val ctx = app ?: return
+        try {
+            closePanel()
+            val i = android.content.Intent()
+                .setClassName(
+                    "com.mimu.ui.pro",
+                    "com.mimu.ui.pro.MainActivity"
+                )
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun launch(pkg: String) {

@@ -209,6 +209,13 @@ private fun AiDock(tab: Int, onTab: (Int) -> Unit) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
+                // ★ 2026-12-05 修复：这里必须给一个确定高度。
+                //   下面那层指示器用的是 fillMaxHeight()，而 BoxWithConstraints 在
+                //   没有高度约束时是 wrapContent —— 它能撑起来靠的是里面的 Row，
+                //   可指示器**先于** Row 参与测量，那一刻父高度还是 0，
+                //   于是它被算成 0 高，等于压根没画出来（切 tab 时看不到那块底色滑动）。
+                //   给 46dp 之后，行内容与外层指示器都有了共同的基准线。
+                .height(46.dp)
                 .clip(shape)
                 .background(dockBg)
                 .border(1.dp, dockBorder, shape)

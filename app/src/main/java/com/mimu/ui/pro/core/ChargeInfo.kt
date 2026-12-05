@@ -65,10 +65,14 @@ object ChargeInfo {
             s.charging -> "充电"
             else -> "放电"
         }
+        // ★ 2026-12-04 精简：只保留功率。
+        //   电流/电压/电量三个数挤在一行，14sp 之下已经要换行；
+        //   而使用者真正关心的只有"现在充得多快"（功率），
+        //   电压和电流是排障指标，需要时看诊断日志即可。
         return String.format(
             java.util.Locale.US,
-            "%s %.1f W · %d mA · %.2f V · %d%%",
-            head, kotlin.math.abs(s.watts), kotlin.math.abs(s.ma), s.volts, s.capacity
+            "%s %.1f W",
+            head, kotlin.math.abs(s.watts)
         )
     }
 }

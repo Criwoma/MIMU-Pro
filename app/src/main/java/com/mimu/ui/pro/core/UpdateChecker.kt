@@ -61,7 +61,18 @@ object UpdateChecker {
         /** 第一个 .apk 资产的下载地址；没有就为空。 */
         val apkUrl: String,
         val apkName: String,
-        val apkSize: Long
+        val apkSize: Long,
+        /**
+         * 是否「重要更新」（2026-12-04）。
+         *
+         * ★ 判定方式：发布说明里出现 [CRITICAL_TAG] 这句话。
+         *   为什么用文案而不是 tag 命名或额外字段：
+         *     · tag 命名（比如 v3.0-critical）会污染版本号，版本比较器要跟着改；
+         *     · GitHub Release 没有自定义布尔字段，除非另发一个 JSON 去标记，
+         *       而那又多一个"要同步维护"的东西。
+         *   一句话写在正文里，人一眼看得懂、机器一次字符串匹配就能认。
+         */
+        val critical: Boolean = false
     )
 
     /**
@@ -268,14 +279,19 @@ object UpdateChecker {
                 }
             }
 
+            val body = o.optString("body", "")
             return Release(
                 tag = tag,
                 name = o.optString("name", tag),
                 pageUrl = o.optString("html_url", ""),
-                notes = o.optString("body", ""),
+                notes = body,
                 apkUrl = apkUrl,
                 apkName = apkName,
-                apkSize = apkSize
+                apkSize = apkSize,
+                // ★ 2026-12-04：重要更新标记。
+                //   只认**最新那个**发行版里的这句话 —— 更旧的版本即使标了重要，
+                //   也已经被新版本覆盖（拉取时先按版本号取最大，见 fetchLatest 注释）。
+                critical = body.contains(CRITICAL_TAG, ignoreCase = true)
             )
         } finally {
             conn.disconnect()
@@ -292,6 +308,14 @@ object UpdateChecker {
      *
      * 这样 "3.14.0" > "3.13.1-beta"、"3.13.2-beta" > "3.13.1-beta" 都成立。
      */
+    /**
+     * 「重要更新」标记文案（2026-12-04）。
+     *
+     * 发版时在 Release 正文里写上这一句，客户端就会把这次更新当成强制的：
+     * 不装新版就无法继续使用应用。文案必须一字不差 —— 这是两端约定的协议。
+     */
+    const val CRITICAL_TAG = "此版本为重要更新"
+
     fun isNewer(current: String, remote: String): Boolean =
         // ★ 2026-11-29：比较逻辑全部交给 core/Version.kt（独立组件、有明确的规则注释）。
         //   原来这里自带一份 parse/compare，把 "Beta2.1" 解析成 [1]，还分不清正式版与 Beta，

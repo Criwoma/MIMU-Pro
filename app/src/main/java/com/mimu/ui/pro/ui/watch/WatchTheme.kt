@@ -63,7 +63,11 @@ private val MiuixValues = WatchTokens(
     itemGap = 8.dp,
     sectionGap = 14.dp,
     headerHeight = 56.dp,
-    dockReserve = 92.dp,
+    // ★ 2026-12-04：92 → 118。
+    //   实测首页最后一张卡（Root 控制台）的副标题被底栏压掉了近 30dp ——
+    //   底栏本体约 58dp，可它的玻璃容器上下还各留了 6dp，再加上
+    //   系统手势条区域，92 刚好差一截。留 118 是"最后一行完整可见 + 一点呼吸"。
+    dockReserve = 118.dp,
     edgeFade = 0.dp,
     titleSize = 20.sp,
     bodySize = 14.sp,
