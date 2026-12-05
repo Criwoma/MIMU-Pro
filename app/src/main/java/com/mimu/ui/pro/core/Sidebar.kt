@@ -53,7 +53,19 @@ object Sidebar {
     private fun prefs(c: Context) =
         c.getSharedPreferences("mimu_settings", Context.MODE_PRIVATE)
 
-    fun isOn(c: Context): Boolean = prefs(c).getBoolean(PREF_ON, false)
+    /**
+     * 侧边栏是否开着。
+     *
+     * ★ 以**属性**为准，偏好只作兜底：属性是系统界面那侧真正看的东西。
+     *   之前只读偏好，出现过"开关显示开着、右缘却根本没有把手"——
+     *   因为面板里的「关闭」曾直接改了属性、没改偏好，两边就此分叉。
+     *   现在真开关只认属性，偏好仅用于属性还没写过的第一次。
+     */
+    fun isOn(c: Context): Boolean {
+        val p = prop(PROP_ON)
+        if (p != null) return p == "1"
+        return prefs(c).getBoolean(PREF_ON, false)
+    }
 
     /**
      * 开启 / 关闭侧边栏。

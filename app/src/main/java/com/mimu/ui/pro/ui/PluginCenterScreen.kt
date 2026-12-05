@@ -149,21 +149,19 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
             refreshTexts = listOf("", "", "")
         ) {
         LazyColumn {
-            // ★ 2026-12-04 需求：上传插件与 APP 的入口，放在最上面 ——
-            //   这是"往里加东西"的动作，应该比"看已装了什么"更早看到。
+            // ★ 2026-12-04：上传入口放在最上面 —— 这是"往里加东西"的动作，
+            //   比"看已装了什么"更早看到。
+            // ★ 2026-12-05：**只留「上传插件」**。原来这里还有一个「上传应用」，
+            //   和市场页的投稿入口、以及系统自带的安装器重复了三份 ——
+            //   同一个动作给三个入口，使用者只会问"我该点哪个"。
+            //   插件页只干插件的事；装 APK 交给市场投稿或系统安装器。
             item { SmallTitle("上传") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = "上传插件",
-                        summary = "选一个插件包（manifest.json 或 zip）",
+                        summary = "",
                         onClick = { browsing = "plugin" }
-                    )
-                    HorizontalDivider()
-                    BasicComponent(
-                        title = "上传应用",
-                        summary = "选一个 APK，交给系统安装器",
-                        onClick = { browsing = "apk" }
                     )
                 }
             }

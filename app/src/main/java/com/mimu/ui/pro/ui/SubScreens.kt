@@ -68,6 +68,7 @@ import android.net.Uri
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Slider
@@ -431,9 +432,8 @@ fun CastScreen(a: MainActivity) {
 fun SidebarScreen(a: MainActivity) {
     var on by remember { mutableStateOf(Sidebar.isOn(a)) }
     var allowed by remember { mutableStateOf(Sidebar.canDraw(a)) }
-    // ★ v3.4：两组并成一组 —— 面板现在是一组两列，不再分第一组 / 第二组。
-    //   旧版的第二组数据会在 Sidebar.apps() 里合并进来，不会丢。
     var chosen by remember { mutableStateOf(Sidebar.apps(a)) }
+    var msg by remember { mutableStateOf("") }
     val all = remember { Sidebar.launchableApps(a) }
     // 授权是异步的（root appops），用协程延后再读一次状态
     val scope = rememberCoroutineScope()
@@ -445,81 +445,92 @@ fun SidebarScreen(a: MainActivity) {
         }
     }
 
-    fun toggleApp(pkg: String) {
-        // 保持传入顺序：先移除再加，等于「点一下就挪到末尾」；
-        // 加满 MAX_APPS 后不再继续追加（面板只有两列 × 6 行）
-        val had = chosen.contains(pkg)
-        val next = chosen.filter { it != pkg }.let {
-            if (had) it else it + pkg
-        }.take(Sidebar.MAX_APPS)
-        chosen = next
-        Sidebar.setApps(a, next)
+    /**
+     * 开关一个应用。
+     *
+     * ★ 这里是**唯一的写入口** —— 面板里不再提供任何增删排序。
+     *   一个地方写、一个地方读（属性），就不存在两份数据互相覆盖。
+     */
+    fun toggleApp(pkg: String, label: String, want: Boolean) {
+        val cur = chosen.toMutableList()
+        if (want) {
+            if (pkg in cur) return
+            if (cur.size >= Sidebar.MAX_APPS) {
+                msg = "最多 ${Sidebar.MAX_APPS} 个，先关掉一个再加"
+                return
+            }
+            cur.add(pkg)
+        } else {
+            cur.remove(pkg)
+        }
+        chosen = cur
+        Sidebar.setApps(a, cur)
+        msg = if (want) "已加入「$label」" else "已移出「$label」"
     }
 
     PageShell {
-        // ★ 2026-11-22 最终版（使用者拍板）：灵动岛**对所有机型开放**，没有机型限制；
-        //   M53 只是使用者自己曾经的伪装选择，与灵动岛的可用性无关。
-        //   之前两次写错（"半成品需要伪装""仅 M53 开放"）都是我的臆测，全部作废。
-        InfoCard("灵动通知是 MIMU 的独立实现（root 轮询，不依赖机型）。")
+        InfoCard("把常用应用放进侧边栏，从屏幕右缘划出来就能点开。\n这一页是唯一的管理入口。")
+
         SectionTitle("开关")
         Card(Modifier.fillMaxWidth()) {
             HxSwitch(
                 title = "侧边栏",
-                summary = if (on) "已开启 · 在屏幕右缘向左滑打开应用" else "未开启",
+                summary = if (on) "已开启 · 点屏幕右缘的白色小条即可呼出" else "未开启",
                 checked = on,
                 onCheckedChange = { v ->
                     on = v
                     Sidebar.set(a, v)
+                    chosen = Sidebar.apps(a)
                     refreshPerms()
                 }
             )
         }
 
-        // ★ 2026-11-28 需求：**去掉应用内"申请悬浮窗权限"的提示**。
-        //   凡是能 root 解决的一律用 root：开启侧边栏时 Sidebar.set() 里已经
-        //   `appops set ... SYSTEM_ALERT_WINDOW allow` 静默授予了，
+        // ★ 2026-11-28 需求：**去掉应用内「申请悬浮窗权限」的提示**。
+        //   凡是能 root 解决的一律用 root：开启侧边栏时已经静默授予了，
         //   再让使用者点一次"授予权限"纯属多余（而且看着像 App 没做完）。
-        //   真失败时服务自己不会起来，使用者关掉再开一次即可，不需要额外的引导页。
+        //   真失败时服务自己不会起来，使用者关掉再开一次即可。
 
-        SectionTitle("面板应用（两列 · 最多 ${Sidebar.MAX_APPS} · 已选 ${chosen.size}）")
+        SectionTitle("面板应用（已选 ${chosen.size} / ${Sidebar.MAX_APPS}）")
         Card(Modifier.fillMaxWidth()) {
-            if (chosen.isEmpty()) {
-                BasicComponent(
-                    title = "面板还是空的",
-                    summary = "在下面勾选要放进面板的应用"
+            // 已加入的排前面：进来最想看的是"我现在放了哪些"
+            val ordered = remember(chosen, all) {
+                all.sortedWith(
+                    compareByDescending<android.content.pm.ApplicationInfo> { info ->
+                        info.packageName in chosen
+                    }.thenBy { Sidebar.label(a, it.packageName).lowercase() }
                 )
-            } else {
-                chosen.forEachIndexed { idx, pkg ->
-                    if (idx > 0) HxDivider()
-                    BasicComponent(
-                        title = Sidebar.label(a, pkg),
-                        summary = "第 ${idx + 1} 位 · 点一下移除",
-                        onClick = { toggleApp(pkg) }
-                    )
-                }
+            }
+            ordered.forEachIndexed { idx, info ->
+                if (idx > 0) HxDivider()
+                val pkg = info.packageName
+                val label = Sidebar.label(a, pkg)
+                val inPanel = pkg in chosen
+                SuperSwitch(
+                    title = label,
+                    summary = if (inPanel) "在面板里" else "不在面板里",
+                    checked = inPanel,
+                    onCheckedChange = { want -> toggleApp(pkg, label, want) }
+                )
             }
         }
 
-        SectionTitle("全部应用（点一下加入 / 再点移除）")
-        Card(Modifier.fillMaxWidth()) {
-            all.forEachIndexed { idx, info ->
-                if (idx > 0) HxDivider()
-                val inPanel = chosen.contains(info.packageName)
-                BasicComponent(
-                    title = Sidebar.label(a, info.packageName),
-                    summary = if (inPanel) "在面板里，点一下移除" else "点一下加入面板",
-                    onClick = { toggleApp(info.packageName) }
-                )
-            }
+        if (msg.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            BasicText(
+                text = msg,
+                style = TextStyle(fontSize = 11.sp, color = MiuixTheme.colorScheme.primary)
+            )
         }
 
         SectionTitle("说明")
         InfoCard(
             "开启后，屏幕右缘会出现一条细把手。\n\n" +
-                    "· 在右缘的**白色把手**上向左滑 → 应用面板从右侧滑出\n" +
-                    "· 面板是**一组两列**，一屏看全，不用翻页\n" +
-                    "· 点面板里的应用直接打开它；右滑或点「✕」收回面板\n\n" +
-                    "热区会占用右缘约 14dp 的触摸，关闭侧边栏即恢复。"
+                    "· 点把手（或向左滑）→ 面板从右侧滑出\n" +
+                    "· 面板是一组两列，一屏看全，不用翻页\n" +
+                    "· 点图标直接打开应用；点面板外或「关闭」收起\n" +
+                    "· **面板里不能增删应用** —— 加、删、排序都在这一页做\n\n" +
+                    "热区会占用右缘约 7dp 的触摸，关闭侧边栏即恢复。"
         )
     }
 }
@@ -1604,6 +1615,12 @@ fun A11yScreen(a: MainActivity) {
 
 @Composable
 fun MarketScreen(a: MainActivity) {
+    // 投稿是一个整页表单，不占导航栈：进/出都靠这个开关，返回即回列表。
+    var submitting by remember { mutableStateOf(false) }
+    if (submitting) {
+        MarketSubmitScreen(a) { submitting = false }
+        return
+    }
     var source by remember { mutableStateOf(Market.source(a)) }
     val urlState = rememberTextFieldState(Market.remoteUrl(a))
     var items by remember { mutableStateOf(Market.load(a)) }
@@ -1767,16 +1784,15 @@ fun MarketScreen(a: MainActivity) {
             InfoCard(msg)
         }
 
-        // ★ 2026-12-05：投稿入口。
-        //   原方案是自建一个网页表单服务（Cloudflare Worker），但那要多养一个服务、
-        //   多保管一份密钥。现在直接用市场仓库自带的投稿表单：填完就是一个 Issue，
-        //   维护者在审核台里过目、通过后才进清单 —— 投稿人碰不到仓库，删不了任何东西。
+        // ★ 2026-12-05：投稿改在应用内完成。
+        //   原先跳浏览器填 GitHub 表单 —— 让手表用户为此注册一个账号，门槛高得离谱。
+        //   现在应用里直接填、直接传，提交后进待审区，审核通过才进清单。
         SectionTitle("投稿")
         Card(Modifier.fillMaxWidth()) {
             BasicComponent(
-                title = "提交应用到市场",
-                summary = "在浏览器里填表 · 审核通过后才会出现在上面的清单里",
-                onClick = { com.mimu.ui.pro.core.Links.open(a, Market.SUBMIT_URL) }
+                title = "提交到市场",
+                summary = "",
+                onClick = { submitting = true }
             )
         }
         InfoCard(

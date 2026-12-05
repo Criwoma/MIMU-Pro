@@ -1,5 +1,8 @@
 package com.mimu.ui.pro.ui.design
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -8,9 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.ui.watch.LocalWatch
@@ -222,13 +228,55 @@ fun MxButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    val colors = if (primary) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors()
     Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        colors = if (primary) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors()
+        colors = colors
     ) {
-        Text(text = text, fontSize = 14.sp, maxLines = 1)
+        // ★ 文字颜色显式跟着 ButtonColors 走，而不是交给默认样式。
+        //   之前只传了 colors，文字仍用默认色 —— 于是次要底色上是一块黑字，
+        //   禁用时底色变浅蓝、字却还是黑的，看上去像"坏掉的按钮"。
+        //   现在：启用态取 contentColor（主色是白字），禁用态取 disabledContentColor。
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            maxLines = 1,
+            color = if (enabled) colors.contentColor else colors.disabledContentColor
+        )
+    }
+}
+
+/**
+ * 小胶囊 —— 用于分类选择、轻量筛选这类"一组里选一个"的场景。
+ *
+ * 为什么单独做：这类控件在整站出现了好几处（市场分类、投稿类型、插件触发方式），
+ * 之前各写各的 —— 有的用方块、有的用文字、有的用 Card，看着不像同一套东西。
+ * 统一成胶囊：选中实心主色、未选中浅灰，高度固定 28dp，字 12sp。
+ */
+@Composable
+fun HxChip(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val c = MiuixTheme.colorScheme
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) c.primary else c.secondaryContainer)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = if (selected) c.onPrimary else c.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
     }
 }
 
