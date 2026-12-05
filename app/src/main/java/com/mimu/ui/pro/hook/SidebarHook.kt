@@ -57,10 +57,16 @@ private const val TAG = "MIMUPro/Sidebar"
     private var strip: View? = null
     private var panel: View? = null
 
+    /** 「＋」弹出的应用选择浮层（2026-12-05）。 */
+    private var picker: View? = null
+
     /** ★ 2026-11-29：面板**建一次，反复用**。以前每次打开都重建整棵视图树（十几个图标），
      *  小屏上首次弹出要顿一下；现在只是把它从窗口上摘下来/挂回去。 */
     private var panelAttached = false
     private var running = false
+
+    /** 本 App 的包名 —— 选择列表里不该出现"把自己加进侧边栏"这种项。 */
+    private const val SELF_PKG = "com.mimu.ui.pro"
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -251,6 +257,10 @@ private const val TAG = "MIMUPro/Sidebar"
         //   代价是认不出冷门应用：所以长按不取名，只在无障碍描述里保留应用名。
         val cellH = dp(a, 70f)
         var row: LinearLayout? = null
+        // ★ 2026-12-05：把每个图标都记下来。启动应用时要让**所有图标一起**淡出放大 ——
+        //   这是 SpringBoard / MIUI 的做法（点的那枚放大淡出，其余图标同时轻微放大后消失），
+        //   只让被点的那一枚动，其余"啪"一下消失，就是生硬感的来源。
+        val iconCells = ArrayList<View>()
         pkgs.forEachIndexed { i, pkg ->
             if (i % 2 == 0) {
                 row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -271,12 +281,27 @@ private const val TAG = "MIMUPro/Sidebar"
                 clipToOutline = true
                 isClickable = true
                 contentDescription = label
-                setOnClickListener { launch(pkg) }
+                setOnClickListener { launch(pkg, this, iconCells) }
                 // ★ 2026-12-05 需求：侧边栏里直接增删排序，不必回 App 操作。
                 //   长按弹出三个动作（上移 / 下移 / 移除）—— 短按仍然是启动应用。
                 setOnLongClickListener {
                     showItemMenu(it, i)
                     true
+                }
+                // ★ 2026-12-05：按下的即时反馈。
+                //   原来点图标在启动成功之前**没有任何视觉反应**（要等 Activity 起来），
+                //   小屏上会让人觉得"没点中"。按下缩到 0.88 并压暗一档，松手弹回 ——
+                //   这就是 iOS 图标"变暗提示被点击"那一步，成本极低但手感差一个档。
+                setOnTouchListener { v, e ->
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> v.animate()
+                            .scaleX(0.88f).scaleY(0.88f).alpha(0.72f)
+                            .setDuration(90L).start()
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate()
+                            .scaleX(1f).scaleY(1f).alpha(1f)
+                            .setDuration(150L).start()
+                    }
+                    false   // 不消费：click / longClick 仍然由 View 自己处理
                 }
             }
             val icon = ImageView(a)
@@ -290,9 +315,10 @@ private const val TAG = "MIMUPro/Sidebar"
             val cell = FrameLayout(a).apply { isClickable = false }
             cell.addView(wrap, FrameLayout.LayoutParams(dp(a, ICON_DP), dp(a, ICON_DP), Gravity.CENTER))
             row?.addView(cell, LinearLayout.LayoutParams(0, cellH, 1f))
+            iconCells.add(wrap)
         }
 
-        // ★ 2026-12-05 需求：末尾一个「＋」，点它打开 MIMU Pro 的侧边栏设置去挑应用。
+        // ★ 2026-12-05 需求：末尾一个「＋」。点它**就地浮出应用列表**，选一个直接加入。
         //   两列布局，所以先补到偶数位，让「＋」单独占最后一格。
         if (pkgs.size % 2 == 0 || pkgs.isEmpty()) {
             row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -300,7 +326,7 @@ private const val TAG = "MIMUPro/Sidebar"
         }
         val addCell = FrameLayout(a).apply {
             isClickable = true
-            setOnClickListener { launchSidebarSettings() }
+            setOnClickListener { showAppPicker() }
         }
         val addCircle = FrameLayout(a).apply {
             background = GradientDrawable().apply {
@@ -348,14 +374,31 @@ private const val TAG = "MIMUPro/Sidebar"
         }
     }
 
+    /**
+     * 收起面板。
+     *
+     * ★ 2026-12-05：原来是直接 removeView —— 面板是"瞬间消失"的，没有任何过渡。
+     *   改成淡出 + 轻微内收，和 [launch] 的退场用同一套时长与曲线，
+     *   这样"点空白收起"和"点应用收起"看起来是同一个动作。
+     */
     private fun closePanel() {
         val p = panel ?: return
         if (!panelAttached) return
-        try {
-            wm?.removeView(p)
-        } catch (_: Throwable) {
-        }
         panelAttached = false
+        p.animate()
+            .alpha(0f).scaleX(0.97f).scaleY(0.97f)
+            .setDuration(130L)
+            .withEndAction {
+                // 130ms 内又被重新打开的话，这里不能把刚挂回去的面板摘掉
+                if (!panelAttached) {
+                    try {
+                        wm?.removeView(p)
+                    } catch (_: Throwable) {
+                    }
+                }
+                p.alpha = 1f; p.scaleX = 1f; p.scaleY = 1f
+            }
+            .start()
     }
 
     /** 打开 MIMU Pro 自己（AI 胶囊用）。 */
@@ -376,19 +419,279 @@ private const val TAG = "MIMUPro/Sidebar"
         }
     }
 
-    private fun launch(pkg: String) {
+    /**
+     * 启动一个应用，并给面板一段"有始有终"的退场。
+     *
+     * ★ 2026-12-05 需求「打开应用的时候要有动画，不要生硬」。
+     *
+     *   原来的顺序是 startActivity 然后 removeView —— 两个动作**同一帧**发生：
+     *   面板是被系统的新 Activity 直接盖掉的，眼睛看到的是"画面突然换了"，
+     *   既没有图标的启动反馈，也没有面板退场。
+     *
+     *   现在的顺序参考 iOS SpringBoard 与 MIUI 的实际做法：
+     *     ① 被点的那枚图标：继续放大到 1.08 并淡到透明（承接按下时的 0.88）
+     *     ② 其余图标：一起放大到 1.04 并淡出（不是"啪"一下消失）
+     *     ③ 面板本体：淡出 + 轻微缩小到 0.96
+     *     ④ 以上 170ms 走完后，才真正 startActivity
+     *
+     *   为什么是 170ms：SpringBoard 从图标开到全屏是 0.24s（阻尼比 1，不回弹），
+     *   但它那一段包含应用窗口从 0 长到全屏；我们这里只做"退场"，不承担窗口生长，
+     *   所以取它的一半多一些。再长就会让人觉得"点完等了半天"。
+     *
+     *   为什么最后才 startActivity（而不是先起再动画）：Activity 一旦起来会立刻
+     *   抢占窗口，我们这层 overlay 的动画会被直接截断 —— 动画再写也看不到。
+     */
+    private fun launch(pkg: String, tapped: View, siblings: List<View>) {
         val a = app ?: return
+        val intent = try {
+            a.packageManager.getLaunchIntentForPackage(pkg)
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+
+        val p = panel
+        if (p == null || !panelAttached) {
+            // 面板已经不在（理论上不会），直接起，别让点击落空
+            runCatching { a.startActivity(intent) }
+            return
+        }
+
+        val OUT_MS = 170L
+        // ① 被点的图标：从按下态继续放大、淡出
+        tapped.animate()
+            .scaleX(1.08f).scaleY(1.08f).alpha(0f)
+            .setDuration(OUT_MS).start()
+        // ② 其余图标：反向一点点放大后淡出 —— 「整块一起收」比逐枚消失更像一次整体动作
+        siblings.filter { it !== tapped }.forEach { v ->
+            v.animate().scaleX(1.04f).scaleY(1.04f).alpha(0f)
+                .setDuration(OUT_MS).start()
+        }
+        // ③ 面板：淡出 + 轻微内收
+        p.animate()
+            .alpha(0f).scaleX(0.96f).scaleY(0.96f)
+            .setDuration(OUT_MS)
+            .withEndAction {
+                try {
+                    wm?.removeView(p)
+                } catch (_: Throwable) {
+                }
+                panelAttached = false
+                // 还原属性，下次挂回来还是干净的（这个 View 是复用的）
+                p.alpha = 1f; p.scaleX = 1f; p.scaleY = 1f
+                siblings.forEach { v ->
+                    v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f
+                }
+                runCatching { a.startActivity(intent) }
+            }
+            .start()
+    }
+
+    /**
+     * 「＋」：就地浮出应用列表，点一个直接加进侧边栏。
+     *
+     * ★ 2026-12-05 需求：**不要跳去侧边栏设置页**，就地浮一层列表出来选。
+     *   原来那条路（startActivity 带 route=sidebar）有两个硬伤：
+     *     ① 手表屏上要离开当前场景、再找回来，绕；
+     *     ② MainActivity 没实现 onNewIntent，App 已在后台时这次跳转的 route 会**丢**，
+     *        表现就是"点了＋只把 App 调到前台，没进侧边栏"。
+     *   现在整件事在 SystemUI 里完成，不切场景、不依赖 Activity 生命周期。
+     */
+    private fun showAppPicker() {
+        val a = app ?: return
+        if (picker != null) return
+
+        val dm = a.resources.displayMetrics
+        val panelW = (dm.widthPixels * 0.56f).toInt()
+        val already = readList().toHashSet()
+
+        // 系统里所有「有启动图标」的应用，去掉自己、去掉已经加过的
+        val pm = a.packageManager
+        val items = runCatching {
+            pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+            ).mapNotNull { ri ->
+                val ai = ri.activityInfo?.applicationInfo ?: return@mapNotNull null
+                val pkg = ai.packageName
+                if (pkg == SELF_PKG || pkg in already) return@mapNotNull null
+                Triple(pkg, pm.getApplicationLabel(ai).toString(), ai)
+            }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        }.getOrDefault(emptyList())
+
+        // 点空白关闭用的蒙层（很淡 —— 面板本身已经盖住大半屏，不需要重手遮罩）
+        val root = FrameLayout(a).apply {
+            setOnClickListener { dismissPicker() }
+        }
+
+        val card = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadii = floatArrayOf(
+                    dp(a, 28f).toFloat(), dp(a, 28f).toFloat(), 0f, 0f,
+                    0f, 0f, dp(a, 28f).toFloat(), dp(a, 28f).toFloat()
+                )
+                setColor(0xFAFFFFFF.toInt())
+                setStroke(dp(a, 1f), 0x33000000)
+            }
+            setPadding(dp(a, 12f), dp(a, 10f), dp(a, 12f), dp(a, 8f))
+            setOnClickListener { /* 吃掉点击，别传给蒙层 */ }
+        }
+
+        // 标题行：说明 + 关闭
+        val head = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(TextView(a).apply {
+            text = "选择要添加的应用"
+            setTextColor(0xFF0F0F10.toInt())
+            textSize = 12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(TextView(a).apply {
+            text = "✕"
+            setTextColor(0xFF9A9AA0.toInt())
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(dp(a, 8f), dp(a, 2f), dp(a, 4f), dp(a, 2f))
+            isClickable = true
+            setOnClickListener { dismissPicker() }
+        }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(head, LinearLayout.LayoutParams(-1, -2))
+
+        val list = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(a, 4f), 0, 0)
+        }
+
+        if (items.isEmpty()) {
+            list.addView(TextView(a).apply {
+                text = if (already.isEmpty()) "系统里没有可添加的应用"
+                else "能加的都加进来了\n长按图标可以移除"
+                setTextColor(0xFF8A8A8E.toInt())
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setPadding(dp(a, 6f), dp(a, 18f), dp(a, 6f), dp(a, 18f))
+            }, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            items.forEach { (pkg, label, ai) ->
+                val line = LinearLayout(a).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(a, 2f), dp(a, 5f), dp(a, 2f), dp(a, 5f))
+                    isClickable = true
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(a, 12f).toFloat()
+                        setColor(0x00000000)
+                    }
+                    setOnTouchListener { v, e ->
+                        if (e.actionMasked == MotionEvent.ACTION_DOWN)
+                            v.animate().alpha(0.6f).setDuration(70L).start()
+                        else v.animate().alpha(1f).setDuration(120L).start()
+                        false
+                    }
+                    setOnClickListener {
+                        val next = readList().toMutableList()
+                        if (pkg !in next) {
+                            next.add(pkg)
+                            writeList(next)
+                        }
+                        dismissPicker()
+                        refreshPanel()
+                        android.widget.Toast.makeText(a, "已添加「$label」", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val iv = ImageView(a)
+                runCatching { iv.setImageDrawable(pm.getApplicationIcon(ai)) }
+                iv.scaleType = ImageView.ScaleType.CENTER_CROP
+                val box = FrameLayout(a).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(0x12000000)
+                    }
+                    clipToOutline = true
+                }
+                box.addView(iv, FrameLayout.LayoutParams(-1, -1))
+                line.addView(box, LinearLayout.LayoutParams(dp(a, 30f), dp(a, 30f)))
+                line.addView(TextView(a).apply {
+                    text = label
+                    setTextColor(0xFF0F0F10.toInt())
+                    textSize = 11f
+                    isSingleLine = true
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(a, 9f), 0, 0, 0)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+
+                list.addView(line, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
+
+        val scroll = ScrollView(a).apply {
+            isVerticalScrollBarEnabled = false
+            addView(list, ViewGroup.LayoutParams(-1, -2))
+        }
+        card.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(card, FrameLayout.LayoutParams(panelW, -1, Gravity.END).apply {
+            topMargin = dp(a, 8f)
+            bottomMargin = dp(a, 8f)
+        })
+
+        val lp = WindowManager.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, TYPE_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            android.graphics.PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            x = 0
+        }
         try {
-            val i = a.packageManager.getLaunchIntentForPackage(pkg) ?: return
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            a.startActivity(i)
-            closePanel()
+            wm?.addView(root, lp)
+            picker = root
+            // 入场：比面板更"浮"一点 —— 从右侧 20dp 滑入 + 淡入
+            root.alpha = 0f
+            root.translationX = dp(a, 20f).toFloat()
+            root.animate().alpha(1f).translationX(0f).setDuration(190L).start()
         } catch (t: Throwable) {
-            Log.w(TAG, "launch $pkg: ${t.message}")
+            Log.w(TAG, "showAppPicker fail: ${t.message}")
+            picker = null
         }
     }
 
+    /** 收起应用选择浮层。 */
+    private fun dismissPicker() {
+        val p = picker ?: return
+        picker = null
+        try {
+            wm?.removeView(p)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * 增删之后重建面板。
+     *
+     * ★ 为什么整棵重建而不是局部刷新：这里跑在 SystemUI 里，没有 Compose 的状态树，
+     *   网格是手工拼的 View 层级，改一项要连带重排"每行两格、末尾补＋"的布局。
+     *   重建一棵十几枚图标的树在这个尺寸上是毫秒级，比维护局部刷新可靠得多。
+     */
+    private fun refreshPanel() {
+        val p = panel
+        if (p != null) {
+            if (panelAttached) {
+                try {
+                    wm?.removeView(p)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        panel = null
+        panelAttached = false
+        if (prop(PROP_ON) == "1") openPanel()
+    }
+
     private fun removeAll() {
+        dismissPicker()
         closePanel()
         strip?.let {
             try {
@@ -519,20 +822,12 @@ private const val TAG = "MIMUPro/Sidebar"
         }
     }
 
-    /** 「＋」：打开 App 的侧边栏设置页去挑应用。 */
-    private fun launchSidebarSettings() {
-        val ctx = app ?: return
-        try {
-            closePanel()
-            ctx.startActivity(
-                android.content.Intent()
-                    .setClassName("com.mimu.ui.pro", "com.mimu.ui.pro.MainActivity")
-                    .putExtra("route", "sidebar")
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (_: Throwable) {
-        }
-    }
+    /*
+     * ★ 2026-12-05：原来的 launchSidebarSettings()「跳去 App 的侧边栏设置挑应用」已删除。
+     *   它要 startActivity 带 route=sidebar，而 MainActivity 没有 onNewIntent ——
+     *   App 已在后台时 route 会丢，点了「＋」只把 App 调到前台，不进设置页。
+     *   现在「＋」由 showAppPicker() 就地弹列表完成，不需要跨进程跳转。
+     */
 
     private fun prop(key: String): String? = try {
         val cls = Class.forName("android.os.SystemProperties")

@@ -59,33 +59,48 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { pull() }
     val list = remember(ver) { PluginManager.installed(ctx) }
-    // ★ 2026-11-29：**应用内直接安装插件** —— 选一个 manifest.json 就装进去，
-    //   不用再去网页上传/下载。真实插件包里 manifest 与资源放同一目录即可。
-    val pickPlugin = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val n = PluginManager.installFromUri(ctx, uri)
+
+    // ══════════════════════════════════════════════════════════════════
+    //  上传入口（2026-12-05 重做）
+    // ══════════════════════════════════════════════════════════════════
+    //  ★ 为什么原来是"点了没反应"：
+    //    ① 用的是系统选择器 ActivityResultContracts.GetContent()。这块表上装的文件
+    //       管理器很少，拉起后常常什么都不显示，直接回到原页面 —— 看起来就是没反应。
+    //       主题导入早就踩过同一个坑，所以那边改成了内置浏览器，这里却没跟上。
+    //    ② 「上传应用」更隐蔽：它把 APK 写到 cacheDir **根目录**，而 FileProvider
+    //       只声明了 cache/update —— getUriForFile 抛 IllegalArgumentException，
+    //       被 runCatching 吞掉，最后只剩一句"这个文件装不了"。
+    //  现在两处都走**内置文件浏览器**，路径与 file_paths.xml 对齐。
+    var browsing by remember { mutableStateOf("") }   // ""=不在浏览 / "plugin" / "apk"
+
+    /** 插件包：单个 manifest.json，或带资源的 .zip。 */
+    fun installPluginFrom(path: String) {
+        val local = com.mimu.ui.pro.core.FileBrowser.copyToCache(
+            ctx, path, if (path.endsWith(".zip", true)) "picked_plugin.zip" else "picked_plugin.json"
+        )
+        if (local == null) {
+            msg = "读不到这个文件（没权限也没有 root）"
+            return
+        }
+        val n = PluginManager.installFromFile(ctx, local)
         ver++
-        msg = if (n == null) "安装失败：manifest 解析不出来"
-        else "已安装：$n"
+        msg = if (n == null) "安装失败：包里找不到可用的 manifest.json" else "已安装：$n"
     }
 
-    // ★ 2026-12-04 需求：支持上传 APP。
-    //   这里的"上传"= 从本机选一个 APK 交给系统安装器（不是传到云端仓库）——
-    //   插件与应用的安装在这个 App 里都是本机行为，不需要账号也不需要网络。
-    //   Android 7+ 禁止 file:// 直传，所以先落一份到 cacheDir，再用 FileProvider 出 URI。
-    val pickApk = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    /** 应用包：拷进 cache/upload 再交给系统安装器（目录必须与 file_paths.xml 一致）。 */
+    fun installApkFrom(path: String) {
         val ok = runCatching {
-            val tmp = java.io.File(ctx.cacheDir, "upload_app.apk")
-            ctx.contentResolver.openInputStream(uri)?.use { ins ->
-                tmp.outputStream().use { outs -> ins.copyTo(outs) }
-            } ?: return@runCatching false
+            val local = com.mimu.ui.pro.core.FileBrowser.copyToCache(ctx, path, "picked.apk")
+                ?: return@runCatching false
+            // 移到 FileProvider 声明过的子目录，否则取 URI 会直接抛异常
+            val dir = java.io.File(ctx.cacheDir, "upload").apply { mkdirs() }
+            val dst = java.io.File(dir, "upload_app.apk")
+            if (!local.renameTo(dst)) {
+                local.inputStream().use { ins -> dst.outputStream().use { outs -> ins.copyTo(outs) } }
+            }
+            if (!dst.isFile || dst.length() == 0L) return@runCatching false
             val share = androidx.core.content.FileProvider.getUriForFile(
-                ctx, "${ctx.packageName}.fileprovider", tmp
+                ctx, "${ctx.packageName}.fileprovider", dst
             )
             ctx.startActivity(
                 android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
@@ -97,6 +112,25 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
             true
         }.getOrDefault(false)
         msg = if (ok) "已交给系统安装器" else "这个文件装不了，换一个 APK 试试"
+    }
+
+    if (browsing.isNotEmpty()) {
+        if (browsing == "plugin") {
+            FileBrowserScreen(
+                filterSuffixes = listOf(".json", ".zip"),
+                hint = "选 manifest.json，或选打包好的 .zip 插件包",
+                onBack = { browsing = "" },
+                onPick = { p -> browsing = ""; installPluginFrom(p) }
+            )
+        } else {
+            FileBrowserScreen(
+                filterSuffix = ".apk",
+                hint = "选一个 APK，选完会拉起系统安装器",
+                onBack = { browsing = "" },
+                onPick = { p -> browsing = ""; installApkFrom(p) }
+            )
+        }
+        return
     }
 
     Scaffold { pad ->
@@ -123,13 +157,13 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
                     BasicComponent(
                         title = "上传插件",
                         summary = "选一个插件包（manifest.json 或 zip）",
-                        onClick = { pickPlugin.launch("*/*") }
+                        onClick = { browsing = "plugin" }
                     )
                     HorizontalDivider()
                     BasicComponent(
                         title = "上传应用",
                         summary = "选一个 APK，交给系统安装器",
-                        onClick = { pickApk.launch("*/*") }
+                        onClick = { browsing = "apk" }
                     )
                 }
             }
@@ -277,16 +311,16 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
                     BasicComponent(
                         title = "从文件安装",
                         summary = "选一个 manifest.json 直接装进来",
-                        onClick = { pickPlugin.launch("application/json") }
+                        onClick = { browsing = "plugin" }
                     )
                     HorizontalDivider()
+                    // ★ 2026-12-05 需求：插件中心原来只有一句"manifest.json 的 actions：
+                    //   settings / prop / shell"，等于没写 —— 看到这句还是不知道从哪下手。
+                    //   现在给一整页说明（应用内可读，不用联网）。
                     BasicComponent(
-                        title = "插件格式说明",
-                        summary = "manifest.json 的 actions：settings / prop / shell",
-                        onClick = {
-                            msg = "示例：{\"type\":\"settings\",\"ns\":\"system\"," +
-                                    "\"key\":\"screen_off_timeout\",\"value\":\"2147483647\"}"
-                        }
+                        title = "插件开发指南",
+                        summary = "字段、示例、能做什么、注意事项",
+                        onClick = { onOpen(R_PLUGIN_GUIDE) }
                     )
                 }
             }

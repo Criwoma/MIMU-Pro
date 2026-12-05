@@ -114,7 +114,7 @@ object Market {
     const val SRC_BUILTIN = SRC_GITHUB
     const val SRC_REMOTE = SRC_CUSTOM
 
-    // ── GitHub 仓库与清单路径（与开源仓库保持一致）──
+    // ── GitHub 仓库与清单路径 ──
     private const val GH_OWNER = "Criwoma"
     private const val GH_REPO = "MIMU-Pro"
     private const val GH_BRANCH = "main"
@@ -122,6 +122,24 @@ object Market {
 
     private const val RAW_BASE = "https://raw.githubusercontent.com/$GH_OWNER/$GH_REPO/$GH_BRANCH/"
     private const val RELEASE_BASE = "https://github.com/$GH_OWNER/$GH_REPO/releases/download/"
+
+    /**
+     * 官方清单的**中转地址**（2026-12-05 引入）。
+     *
+     * ★ 为什么要中转：清单从此放在私有仓库（MIMU-Pro-Upload），
+     *   而私有仓库的 raw 地址需要 token —— 把 token 打进公开 APK 等于公开。
+     *   正确做法是由 Cloudflare Worker 持有 token，对外只暴露一个只读地址。
+     *   Worker 源码在私有仓库 MIMU-Backend/worker/worker.js，路由 `/market`。
+     *
+     * ★ 留空时回落公网 raw：这样即使 Worker 还没部署（或临时挂掉），
+     *   市场也不会整个不可用 —— 只是读到的是旧的公开清单。
+     *   部署完把地址填进来（形如 https://xxx.workers.dev，不带结尾斜杠）。
+     */
+    private const val WORKER_BASE = ""
+
+    /** 官方源的实际地址：优先 Worker，没配就回退公开 raw。 */
+    private fun officialUrl(): String =
+        if (WORKER_BASE.isNotBlank()) WORKER_BASE + "/market" else RAW_BASE + MARKET_PATH
 
     /**
      * GitHub 镜像加速前缀（2026-11 实测可用）。
@@ -138,7 +156,7 @@ object Market {
     fun resolvedUrl(c: Context): String = when (source(c)) {
         SRC_MIRROR -> MIRRORS[0] + RAW_BASE + MARKET_PATH
         SRC_CUSTOM -> remoteUrl(c)
-        else -> RAW_BASE + MARKET_PATH
+        else -> officialUrl()
     }
 
     /** 把任意 GitHub 链接套上镜像前缀（市场里的 APK 下载链接也用它）。 */
@@ -292,9 +310,11 @@ object Market {
         val src = source(c)
         val candidates: List<String> = when (src) {
             SRC_GITHUB -> listOf(
-                RAW_BASE + MARKET_PATH,
+                // ★ 2026-12-05：官方源先走 Worker（读私有仓库），
+                //   Worker 未配置或不可用时才回退到公开 raw / 镜像。
+                officialUrl(),
                 MIRRORS[0] + RAW_BASE + MARKET_PATH
-            )
+            ).filter { it.isNotBlank() }.distinct()
             SRC_MIRROR -> listOf(
                 MIRRORS[0] + RAW_BASE + MARKET_PATH,
                 MIRRORS.getOrNull(1)?.plus(RAW_BASE + MARKET_PATH) ?: "",

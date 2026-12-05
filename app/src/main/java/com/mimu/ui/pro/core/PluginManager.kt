@@ -121,14 +121,70 @@ object PluginManager {
      */
     fun installFromUri(c: Context, uri: android.net.Uri): String? = try {
         val text = c.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+        installFromText(c, text)
+    } catch (t: Throwable) {
+        Log.w(TAG, "installFromUri: ${t.message}")
+        null
+    }
+
+    /**
+     * 从本地文件安装插件（2026-12-05 新增）。
+     *
+     * ★ 为什么需要它：插件中心改为走**内置文件浏览器**（FileBrowserScreen），
+     *   拿到的是一条真实路径而不是 content:// URI —— 公开目录 App 没权限读时
+     *   由 FileBrowser.copyToCache 用 root 拷进缓存，所以这里接的是 File。
+     *
+     * ★ 支持两种形态：
+     *   · 单个 manifest.json —— 只有动作，没有附带资源；
+     *   · .zip 插件包     —— manifest.json + 图标/脚本等一起解到插件目录。
+     *     压缩包里 manifest 允许在根，也允许在单层子目录里
+     *     （GitHub「Download ZIP」默认就带一层 `<repo>-main/`）。
+     */
+    fun installFromFile(c: Context, file: File): String? = try {
+        val isZip = file.name.endsWith(".zip", true) ||
+                runCatching { java.util.zip.ZipFile(file).close() }.isSuccess
+        if (isZip) installFromZip(c, file) else installFromText(c, file.readText())
+    } catch (t: Throwable) {
+        Log.w(TAG, "installFromFile: ${t.message}")
+        null
+    }
+
+    /** 纯文本 manifest 安装（同时支持 URI 与本地文件两条入口）。 */
+    private fun installFromText(c: Context, text: String): String? = try {
         val o = JSONObject(text)
         val id = o.optString("id").ifBlank { "plugin_" + System.currentTimeMillis() }
         val dir = File(home(c), id).apply { mkdirs() }
         File(dir, "manifest.json").writeText(text)
         parse(dir)?.name ?: id
     } catch (t: Throwable) {
-        Log.w(TAG, "installFromUri: ${t.message}")
+        Log.w(TAG, "installFromText: ${t.message}")
         null
+    }
+
+    /** 解压插件包：找到层级最浅的 manifest.json，按它的目录为根解出全部文件。 */
+    private fun installFromZip(c: Context, zip: File): String? {
+        java.util.zip.ZipFile(zip).use { zf ->
+            val entries = java.util.Collections.list(zf.entries())
+            val mf = entries
+                .filter { !it.isDirectory && it.name.substringAfterLast('/') == "manifest.json" }
+                .minByOrNull { e -> e.name.count { it == '/' } } ?: return null
+            val text = zf.getInputStream(mf).bufferedReader().readText()
+            val o = JSONObject(text)
+            val id = o.optString("id").ifBlank { "plugin_" + System.currentTimeMillis() }
+            val dir = File(home(c), id).apply { mkdirs() }
+            // manifest 所在的目录视为包根，剥掉这层前缀后再落地
+            val prefix = mf.name.substringBeforeLast('/', "")
+            entries.forEach { e ->
+                if (e.isDirectory) return@forEach
+                val rel = if (prefix.isEmpty()) e.name else e.name.removePrefix("$prefix/")
+                // 防路径穿越：包里写 ../ 也不能落到插件目录之外
+                if (rel.isBlank() || rel.contains("..")) return@forEach
+                val dst = File(dir, rel)
+                dst.parentFile?.mkdirs()
+                zf.getInputStream(e).use { ins -> dst.outputStream().use { outs -> ins.copyTo(outs) } }
+            }
+            return parse(dir)?.name ?: id
+        }
     }
 
     /** 执行历史：最近 5 条，重启后还在（共享偏好里存纯文本，不涉及隐私）。 */

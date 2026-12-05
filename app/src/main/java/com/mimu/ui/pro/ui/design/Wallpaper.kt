@@ -170,6 +170,20 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
     // 默认「跟随主题」：按当前主题生成一层同色系渐变 + 主色光斑，
     // 让背景和主题"看起来是一套"，而不是单纯回到灰色底。
     if (!Wallpaper.usePreset(ctx) && !Wallpaper.useCustom(ctx)) {
+        // ★ 2026-12-05：毛玻璃关闭时，这一整层装饰底（渐变 + 主色光斑 + 主题背景图）
+        //   **全部不画**，直接铺主题底色。
+        //   为什么改这里而不是改页面底色：页面底色 `glassBackdrop()` 被这一层完全盖住，
+        //   改它等于没改 —— 这才是「关了跟没关一样」的真正原因。
+        //   使用者明确选过的壁纸（内置 / 自选图）不走这个分支，仍然保留：
+        //   那是「背景」这个开关的事，不该被「毛玻璃」顺手关掉。
+        val glassOn = remember(com.mimu.ui.pro.ui.GlassState.version) { Glass.isOn(ctx) }
+        if (!glassOn) {
+            androidx.compose.foundation.layout.Box(
+                modifier.fillMaxSize()
+                    .background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.background)
+            )
+            return
+        }
         val th = com.mimu.ui.pro.center.ThemeCenter.current(ctx)
 
         // ★ 2026-11-29：主题包可以自带背景图（.mimu-theme 里的 bg.png）。

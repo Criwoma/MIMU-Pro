@@ -153,6 +153,9 @@ internal object GlassState {
 const val R_THEME = "theme-center"
 const val R_PLUGIN = "plugin-center"
 
+/** 插件开发指南（2026-12-05）。纯说明页，不联网。 */
+const val R_PLUGIN_GUIDE = "plugin-guide"
+
 /** 主题制作器（插件）的目标页面。插件只声明这个路由名，页面代码留在 App 里。 */
 const val R_THEME_MAKER = "theme-maker"
 
@@ -210,6 +213,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_MARKET -> "市场"
     R_THEME -> "主题中心"
     R_PLUGIN -> "插件中心"
+    R_PLUGIN_GUIDE -> "插件开发指南"
     R_THEME_MAKER -> "主题制作器"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
@@ -289,13 +293,21 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     //   原来这里是一块纯色底 —— 纯色底上的半透明卡片和实心卡片看起来一模一样，
     //   玻璃感根本立不住。换成同色系纵向渐变后，卡片/底栏/浮层的透明度才有意义。
     CompositionLocalProvider(LocalGlassAlpha provides Glass.read(a)) {
+    // ★ 2026-12-05：底色也跟随毛玻璃总开关。
+    //   关掉时不再铺"染色渐变 + 光斑"，否则壁纸层若在某次重组里没铺满，
+    //   会从缝里透出一块淡紫 —— 那就不叫"实色"了。
+    val glassOnNow = remember(GlassState.version) { Glass.isOn(a) }
     Box(
         Modifier
             .fillMaxSize()
-            .background(glassBackdrop())
-            // ★ 2026-11-29：底色之上再压两团淡色光斑。玻璃要"有东西可透"才像玻璃 ——
-            //   纯色渐变透出来还是一片白，卡片就会显得实心。
-            .glassBlobs()
+            .then(
+                if (glassOnNow) {
+                    // 半透明卡片能透出什么，取决于背后有什么颜色（见 glassBackdrop 注释）
+                    Modifier.background(glassBackdrop()).glassBlobs()
+                } else {
+                    Modifier.background(MiuixTheme.colorScheme.background)
+                }
+            )
     ) {
     // ★ 2026-11-29：**壁纸层**（外观 → 背景）。铺在最底下，
     //   玻璃卡片透过去看到的就是它 —— 没有这一层，通透只是"发灰"。
@@ -436,6 +448,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         // ★ Beta2.4：主题中心 / 插件中心
                         R_THEME -> ThemeCenterScreen(a)
                         R_PLUGIN -> PluginCenterScreen(a) { r -> route = r }
+                        R_PLUGIN_GUIDE -> PluginGuideScreen(a) { navBack() }
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
                         // ★ 2026-12-04 修复：接住「界面风格」这个路由。
                         //   手表版 / AI 版把外观发成 route="appearance"，MIMUX 原来没有这一项，
@@ -801,7 +814,15 @@ fun GlassSurface(
         ctx.getSharedPreferences("mimu_settings", 0).getBoolean("glass_on", true)
     }
     if (!glassOn) {
-        Box(modifier.clip(actual).background(MiuixTheme.colorScheme.surface)) {
+        // ★ 2026-12-05：实色形态。
+        //   只铺 surface 的话，实色栏压在实色底上会「消失」——看不出这里有一层浮起来的东西。
+        //   所以补一条 6% 的极细分隔线，既保持"实色"又保留这一层的边界。
+        Box(
+            modifier
+                .clip(actual)
+                .background(MiuixTheme.colorScheme.surface)
+                .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f), actual)
+        ) {
             content()
         }
         return

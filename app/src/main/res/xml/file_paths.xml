@@ -6,8 +6,14 @@
   Android 7.0+ 禁止直接用 file:// 传递文件，必须走 FileProvider，
   否则会抛 FileUriExposedException。
 
-  这里只暴露 cache/update 目录 —— 只够装更新包用，不把整个缓存目录暴露出去。
+  这里只暴露 cache/update 与 cache/upload 两个子目录 —— 只够装包用，
+不把整个缓存目录暴露出去。
 -->
 <paths>
     <cache-path name="update" path="update/" />
+    <!-- 2026-12-05 修：插件中心「上传应用」把 APK 落到 cache/upload/。
+         原来它写在缓存**根目录**，而这里只声明了 update/ ——
+         getUriForFile 会抛 IllegalArgumentException，被 runCatching 吞掉之后
+         界面上只剩一句"这个文件装不了"，看起来像功能没做。 -->
+    <cache-path name="upload" path="upload/" />
 </paths>

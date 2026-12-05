@@ -47,7 +47,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 object Glass {
 
     private const val PREF = "mimu_settings"
-    private const val KEY = "glass_alpha"
+    private const val KEY_ALPHA = "glass_alpha"
+    /** 毛玻璃总开关（外观 → 毛玻璃）。true = 保留玻璃质感，false = 全程序实色。 */
+    private const val KEY_ON = "glass_on"
 
     /** 默认 82%：既能看出背后有东西，又不影响正文对比度。 */
     // ★ 2026-11-29 调整：默认从 0.82 降到 0.62 —— 0.82 叠在浅色渐变上几乎不透，
@@ -57,19 +59,42 @@ object Glass {
     const val MIN = 0.25f
     const val MAX = 0.95f
 
+    /** 浓度以百分数（Int）落盘，与外观页那根滑杆共用同一份数据。 */
+    private const val DEF_PCT = 62
+
     fun read(c: Context): Float = try {
-        c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .getFloat(KEY, DEF).coerceIn(MIN, MAX)
+        // ★ 2026-12-05 修：外观页写的是 putInt(30..100)，这里原本用 getFloat 读。
+        //   同一个 key 用两种类型读写会在取值时抛 ClassCastException，
+        //   被 catch 吃掉之后**永远返回默认值** —— 滑杆拖了也等于没拖。
+        //   现在统一按 Int 读写，再换算成 0~1 的比例。
+        val pct = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .getInt(KEY_ALPHA, DEF_PCT)
+        (pct / 100f).coerceIn(MIN, MAX)
     } catch (_: Throwable) {
         DEF
     }
 
     fun write(c: Context, v: Float) {
         try {
+            val pct = (v.coerceIn(MIN, MAX) * 100).toInt()
             c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                .edit().putFloat(KEY, v.coerceIn(MIN, MAX)).apply()
+                .edit().putInt(KEY_ALPHA, pct).apply()
         } catch (_: Throwable) {
         }
+    }
+
+    /**
+     * 毛玻璃总开关。
+     *
+     * ★ 2026-12-05：这个开关必须**被所有玻璃图层读到**才有意义。
+     *   之前只有底栏那一处 GlassSurface 读它，而页面真正看得见的背景
+     *   是 WallpaperLayer 的渐变 + 光斑 —— 关掉开关只让底栏从半透明变实色，
+     *   肉眼几乎分不出来，表现就是"关了跟没关一样"。
+     */
+    fun isOn(c: Context): Boolean = try {
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(KEY_ON, true)
+    } catch (_: Throwable) {
+        true
     }
 }
 

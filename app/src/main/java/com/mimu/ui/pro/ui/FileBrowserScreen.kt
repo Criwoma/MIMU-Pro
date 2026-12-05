@@ -38,6 +38,13 @@ fun FileBrowserScreen(
     startPath: String = FileBrowser.startDir(),
     /** 只列出该后缀的文件（null = 全部列出）。目录永远可进。 */
     filterSuffix: String? = null,
+    /**
+     * 多个可接受后缀（任一命中即可）。
+     *
+     * ★ 2026-12-05 新增：插件包既可能是单个 manifest.json，也可能是 .zip，
+     *   单一后缀表达不了；APK 与主题包则继续用 [filterSuffix] 那条老路，不必改调用点。
+     */
+    filterSuffixes: List<String> = emptyList(),
     hint: String = "",
     onPick: (String) -> Unit,
     onBack: () -> Unit
@@ -45,6 +52,17 @@ fun FileBrowserScreen(
     val c = MiuixTheme.colorScheme
     var path by remember { mutableStateOf(startPath) }
     val entries = remember(path) { FileBrowser.list(path) }
+
+    // 后缀判定收在一处：目录永远可进，文件按白名单放行
+    val accept: (String) -> Boolean = remember(filterSuffix, filterSuffixes) {
+        val suffixes = ArrayList<String>(2)
+        filterSuffix?.let { suffixes.add(it) }
+        suffixes.addAll(filterSuffixes)
+        val fn: (String) -> Boolean = { name ->
+            suffixes.isEmpty() || suffixes.any { name.endsWith(it, true) }
+        }
+        fn
+    }
 
     Scaffold { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -105,7 +123,7 @@ fun FileBrowserScreen(
                                     .clickable {
                                         if (e.dir) {
                                             path = e.path
-                                        } else if (filterSuffix == null || e.name.endsWith(filterSuffix, true)) {
+                                        } else if (accept(e.name)) {
                                             onPick(e.path)
                                         }
                                     }
