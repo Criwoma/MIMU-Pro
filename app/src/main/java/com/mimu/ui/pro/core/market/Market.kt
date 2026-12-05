@@ -114,30 +114,49 @@ object Market {
     const val SRC_BUILTIN = SRC_GITHUB
     const val SRC_REMOTE = SRC_CUSTOM
 
-    // ── GitHub 仓库与清单路径 ──
+    // ── 仓库与清单路径 ──
     private const val GH_OWNER = "Criwoma"
     private const val GH_REPO = "MIMU-Pro"
     private const val GH_BRANCH = "main"
+
+    /**
+     * 市场清单放在**独立公开仓库**（2026-12-05 迁出）。
+     *
+     * ★ 为什么拆出去：
+     *   ① 清单是运营数据，跟代码发布节奏无关 —— 混在主仓库里，加一个条目就要动
+     *      主仓库历史，应用还得等发版；
+     *   ② 想做到「外人能投稿、但不能删除」，GitHub 的 Write 权限做不到
+     *      （上传与删除是同一个开关），只能靠一个只写的中间层代写。
+     *      清单独立成一个仓库后，主仓库完全不用对这个中间层开放任何权限。
+     *
+     * ★ 公开仓库的好处：读取就是普通 raw，不需要 token，也不依赖任何服务在跑。
+     *   上传才需要中间层（见 Worker 的 /upload）。
+     */
+    private const val MARKET_REPO = "MIMU-Market"
     private const val MARKET_PATH = "market/market.json"
 
-    private const val RAW_BASE = "https://raw.githubusercontent.com/$GH_OWNER/$GH_REPO/$GH_BRANCH/"
+    /** 清单仓库的 raw 根（相对链接按这个解析）。 */
+    private const val RAW_BASE =
+        "https://raw.githubusercontent.com/$GH_OWNER/$MARKET_REPO/$GH_BRANCH/"
+
+    /** 旧位置：清单迁移前的地址，仅作为最后一道兜底。 */
+    private const val LEGACY_RAW_BASE =
+        "https://raw.githubusercontent.com/$GH_OWNER/$GH_REPO/$GH_BRANCH/"
+
+    /** 应用自身发行版的下载根（仍在主仓库的 releases 上，不随清单迁走）。 */
     private const val RELEASE_BASE = "https://github.com/$GH_OWNER/$GH_REPO/releases/download/"
 
     /**
-     * 官方清单的**中转地址**（2026-12-05 引入）。
+     * 官方清单的中转地址（可选）。
      *
-     * ★ 为什么要中转：清单从此放在私有仓库（MIMU-Pro-Upload），
-     *   而私有仓库的 raw 地址需要 token —— 把 token 打进公开 APK 等于公开。
-     *   正确做法是由 Cloudflare Worker 持有 token，对外只暴露一个只读地址。
-     *   Worker 源码在私有仓库 MIMU-Backend/worker/worker.js，路由 `/market`。
-     *
-     * ★ 留空时回落公网 raw：这样即使 Worker 还没部署（或临时挂掉），
-     *   市场也不会整个不可用 —— 只是读到的是旧的公开清单。
-     *   部署完把地址填进来（形如 https://xxx.workers.dev，不带结尾斜杠）。
+     * ★ 现在清单仓库是公开的，直连 raw 就能读到，**这个中转不再是必需品**，
+     *   留空即可。保留它是因为它顺便提供了 KV 缓存 —— 访问量上来之后
+     *   可以把地址填上，减少对 raw 的请求。
+     *   部署方式见私有仓库 MIMU-Backend 的 README。
      */
     private const val WORKER_BASE = ""
 
-    /** 官方源的实际地址：优先 Worker，没配就回退公开 raw。 */
+    /** 官方源的实际地址：优先中转，没配就直连 raw。 */
     private fun officialUrl(): String =
         if (WORKER_BASE.isNotBlank()) WORKER_BASE + "/market" else RAW_BASE + MARKET_PATH
 
@@ -310,10 +329,11 @@ object Market {
         val src = source(c)
         val candidates: List<String> = when (src) {
             SRC_GITHUB -> listOf(
-                // ★ 2026-12-05：官方源先走 Worker（读私有仓库），
-                //   Worker 未配置或不可用时才回退到公开 raw / 镜像。
+                // ★ 2026-12-05：官方源 = 独立市场仓库（公开，直连 raw）。
+                //   后面两条是兜底：中转（若配了）、旧位置（清单迁走前那份）。
                 officialUrl(),
-                MIRRORS[0] + RAW_BASE + MARKET_PATH
+                MIRRORS[0] + RAW_BASE + MARKET_PATH,
+                LEGACY_RAW_BASE + MARKET_PATH
             ).filter { it.isNotBlank() }.distinct()
             SRC_MIRROR -> listOf(
                 MIRRORS[0] + RAW_BASE + MARKET_PATH,
