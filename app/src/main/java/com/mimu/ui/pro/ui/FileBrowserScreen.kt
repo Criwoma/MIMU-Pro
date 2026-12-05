@@ -90,7 +90,7 @@ fun FileBrowserScreen(
 
             item { SmallTitle("当前目录") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     if (entries.isEmpty()) {
                         Text(
                             text = "这个目录是空的（或没有读取权限）",

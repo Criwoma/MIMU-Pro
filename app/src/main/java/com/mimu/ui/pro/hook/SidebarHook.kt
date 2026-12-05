@@ -43,7 +43,10 @@ import android.widget.TextView
  */
 object SidebarHook {
 
-    private const val TAG = "MIMUPro/Sidebar"
+    /** 图标直径（2026-12-05：42 → 56，使用者反馈"太小，摸不准"）。 */
+private const val ICON_DP = 56f
+
+private const val TAG = "MIMUPro/Sidebar"
     private const val PROP_ON = "persist.mimupro.sidebar"
     private const val PROP_COUNT = "persist.mimupro.sb.count"
     private const val PROP_ITEM = "persist.mimupro.sb."
@@ -195,40 +198,10 @@ object SidebarHook {
             setOnClickListener { /* 吃掉点击，避免传给 root 关闭 */ }
         }
 
-        // ★ 2026-12-04 按截图重做顶部：一枚蓝色胶囊（图标 + AI）。
-        //   图里的侧边栏没有标题也没有叉，最上面就是这条蓝色入口 ——
-        //   它既是"打开 MIMU Pro"的快捷方式，也是整块面板的视觉锚点。
-        //   关闭仍然可用：点面板外的空白区域即可（root 的 OnClickListener），
-        //   面板底部也保留一条文字式的「关闭侧边栏」，避免表盘上点不准空白处。
-        val aiPill = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dp(a, 17f).toFloat()
-                setColor(0xFF1187FF.toInt())
-            }
-            setPadding(dp(a, 12f), dp(a, 7f), dp(a, 12f), dp(a, 7f))
-            isClickable = true
-            setOnClickListener { launchSelf() }
-        }
-        aiPill.addView(TextView(a).apply {
-            text = "✦"
-            textSize = 13f
-            setTextColor(0xFFFFFFFF.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 0, dp(a, 6f), 0)
-        }, LinearLayout.LayoutParams(-2, -2))
-        aiPill.addView(TextView(a).apply {
-            text = "AI"
-            textSize = 12.5f
-            setTextColor(0xFFFFFFFF.toInt())
-            gravity = Gravity.CENTER
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            letterSpacing = 0.06f
-        }, LinearLayout.LayoutParams(-2, -2))
-        card.addView(aiPill, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(a, 10f)
-        })
+        // ★ 2026-12-05 需求：去掉顶部那枚 AI 胶囊。
+        //   它当初是照着参考图加的"视觉锚点"，但实际用起来只是一块占高度的蓝色条 ——
+        //   侧边栏本来就窄，少一行就多一行图标。关闭仍然有两条路：
+        //   点面板外的空白处，或点底部那条「关闭侧边栏」。
 
         val grid = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(a).apply {
@@ -276,7 +249,7 @@ object SidebarHook {
         //   图里是一枚枚 40dp 的圆，两列三行，上下留白均匀 ——
         //   名字那条文字会把圆挤扁，也让面板看起来像设置列表而不是"应用栏"。
         //   代价是认不出冷门应用：所以长按不取名，只在无障碍描述里保留应用名。
-        val cellH = dp(a, 56f)
+        val cellH = dp(a, 70f)
         var row: LinearLayout? = null
         pkgs.forEachIndexed { i, pkg ->
             if (i % 2 == 0) {
@@ -299,6 +272,12 @@ object SidebarHook {
                 isClickable = true
                 contentDescription = label
                 setOnClickListener { launch(pkg) }
+                // ★ 2026-12-05 需求：侧边栏里直接增删排序，不必回 App 操作。
+                //   长按弹出三个动作（上移 / 下移 / 移除）—— 短按仍然是启动应用。
+                setOnLongClickListener {
+                    showItemMenu(it, i)
+                    true
+                }
             }
             val icon = ImageView(a)
             try {
@@ -309,9 +288,38 @@ object SidebarHook {
             icon.scaleType = ImageView.ScaleType.CENTER_CROP
             wrap.addView(icon, FrameLayout.LayoutParams(-1, -1))
             val cell = FrameLayout(a).apply { isClickable = false }
-            cell.addView(wrap, FrameLayout.LayoutParams(dp(a, 42f), dp(a, 42f), Gravity.CENTER))
+            cell.addView(wrap, FrameLayout.LayoutParams(dp(a, ICON_DP), dp(a, ICON_DP), Gravity.CENTER))
             row?.addView(cell, LinearLayout.LayoutParams(0, cellH, 1f))
         }
+
+        // ★ 2026-12-05 需求：末尾一个「＋」，点它打开 MIMU Pro 的侧边栏设置去挑应用。
+        //   两列布局，所以先补到偶数位，让「＋」单独占最后一格。
+        if (pkgs.size % 2 == 0 || pkgs.isEmpty()) {
+            row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            grid.addView(row, LinearLayout.LayoutParams(-1, cellH))
+        }
+        val addCell = FrameLayout(a).apply {
+            isClickable = true
+            setOnClickListener { launchSidebarSettings() }
+        }
+        val addCircle = FrameLayout(a).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x1A1187FF)
+            }
+            clipToOutline = true
+        }
+        addCircle.addView(TextView(a).apply {
+            text = "＋"
+            textSize = 20f
+            setTextColor(0xFF1187FF.toInt())
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(-1, -1))
+        addCell.addView(
+            addCircle,
+            FrameLayout.LayoutParams(dp(a, ICON_DP), dp(a, ICON_DP), Gravity.CENTER)
+        )
+        row?.addView(addCell, LinearLayout.LayoutParams(0, cellH, 1f))
 
         root.addView(card, FrameLayout.LayoutParams(panelW, -1, Gravity.END).apply {
             topMargin = dp(a, 8f)
@@ -395,6 +403,136 @@ object SidebarHook {
 
     private fun dp(c: Context, v: Float): Int =
         (v * c.resources.displayMetrics.density + 0.5f).toInt()
+
+    /** 写系统属性（SystemUI 有 system 权限，可直接写）。 */
+    private fun setProp(key: String, value: String) {
+        try {
+            val cls = Class.forName("android.os.SystemProperties")
+            val m = cls.getMethod("set", String::class.java, String::class.java)
+            m.invoke(null, key, value)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 读当前侧边栏应用列表（按属性顺序）。 */
+    private fun readList(): MutableList<String> {
+        val count = prop(PROP_COUNT)?.toIntOrNull() ?: 0
+        return (0 until count.coerceIn(0, 12))
+            .mapNotNull { prop(PROP_ITEM + it)?.takeIf { p -> p.isNotBlank() } }
+            .toMutableList()
+    }
+
+    /**
+     * 写回应用列表。
+     *
+     * ★ 关键：先把旧的多余槽位清成空串，再写 count ——
+     *   否则删掉一项之后，旧的第 N 个属性还留着包名，
+     *   下次读 count 变小时虽然读不到它，但一旦再添加就会"复活"。
+     */
+    private fun writeList(list: List<String>) {
+        val oldCount = prop(PROP_COUNT)?.toIntOrNull() ?: 0
+        val maxSlot = maxOf(oldCount, list.size, 12)
+        for (i in 0 until maxSlot) {
+            setProp(PROP_ITEM + i, list.getOrElse(i) { "" })
+        }
+        setProp(PROP_COUNT, list.size.toString())
+    }
+
+    /** 长按图标弹出的就地菜单：上移 / 下移 / 移除。 */
+    private fun showItemMenu(anchor: View, index: Int) {
+        // ★ 这里是**类级方法**，不在 buildPanel 的作用域里，
+        //   所以拿不到那边叫 `a` 的局部 Context —— 只能走类成员 app。
+        val a = app ?: return
+        val list = readList()
+        if (index !in list.indices) return
+
+        val menu = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(a, 14f).toFloat()
+                setColor(0xF7FFFFFF.toInt())
+                setStroke(dp(a, 1f), 0x1A000000)
+            }
+            setPadding(dp(a, 4f), dp(a, 4f), dp(a, 4f), dp(a, 4f))
+        }
+
+        fun row(label: String, danger: Boolean, act: () -> Unit) {
+            menu.addView(TextView(a).apply {
+                text = label
+                textSize = 11.5f
+                gravity = Gravity.CENTER
+                setTextColor(if (danger) 0xFFDC2626.toInt() else 0xFF0F0F10.toInt())
+                setPadding(dp(a, 16f), dp(a, 8f), dp(a, 16f), dp(a, 8f))
+                isClickable = true
+                setOnClickListener { act() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        val popup = android.widget.PopupWindow(
+            menu, dp(a, 84f), ViewGroup.LayoutParams.WRAP_CONTENT, true
+        ).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(null)
+        }
+
+        fun apply(newList: List<String>, tip: String) {
+            writeList(newList)
+            popup.dismiss()
+            // 属性变了，但已经画好的 View 不会自己更新 —— 直接关掉让使用者重新呼出，
+            // 比在 SystemUI 里做一套局部刷新逻辑可靠得多（这里没有 Compose 的状态树）。
+            closePanel()
+            android.widget.Toast.makeText(a, tip, android.widget.Toast.LENGTH_SHORT).show()
+        }
+
+        row("上移", false) {
+            if (index == 0) {
+                popup.dismiss()
+            } else {
+                val m = list.toMutableList()
+                val tmp = m[index]
+                m[index] = m[index - 1]
+                m[index - 1] = tmp
+                apply(m, "已上移")
+            }
+        }
+        row("下移", false) {
+            if (index >= list.size - 1) {
+                popup.dismiss()
+            } else {
+                val m = list.toMutableList()
+                val tmp = m[index]
+                m[index] = m[index + 1]
+                m[index + 1] = tmp
+                apply(m, "已下移")
+            }
+        }
+        row("移除", true) {
+            val m = list.toMutableList()
+            m.removeAt(index)
+            apply(m, "已移除")
+        }
+
+        try {
+            popup.showAsDropDown(anchor, -dp(a, 8f), -dp(a, ICON_DP))
+        } catch (_: Throwable) {
+            popup.dismiss()
+        }
+    }
+
+    /** 「＋」：打开 App 的侧边栏设置页去挑应用。 */
+    private fun launchSidebarSettings() {
+        val ctx = app ?: return
+        try {
+            closePanel()
+            ctx.startActivity(
+                android.content.Intent()
+                    .setClassName("com.mimu.ui.pro", "com.mimu.ui.pro.MainActivity")
+                    .putExtra("route", "sidebar")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Throwable) {
+        }
+    }
 
     private fun prop(key: String): String? = try {
         val cls = Class.forName("android.os.SystemProperties")

@@ -96,7 +96,7 @@ fun RootConsoleScreen(a: Context) {
         LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
             item { SmallTitle("状态") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Text(
                         text = when (rooted) {
                             true -> "Root 已授权（uid 0 可用）"
@@ -132,7 +132,7 @@ fun RootConsoleScreen(a: Context) {
 
             item { SmallTitle("命令") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         BasicTextField(
                             value = cmd,
@@ -164,7 +164,7 @@ fun RootConsoleScreen(a: Context) {
 
             item { SmallTitle("常用") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     listOf(
                         "id" to "看 su 是否真的给了 uid 0",
                         "getprop persist.mimupro.sc.count" to "设置捷径：已注入条目数",
@@ -200,7 +200,7 @@ fun RootConsoleScreen(a: Context) {
 
             item { SmallTitle("输出") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Text(
                         text = out.ifBlank { "还没有执行任何命令" },
                         modifier = Modifier

@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -106,14 +107,19 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
         androidx.compose.foundation.layout.Box(Modifier.padding(pad)) {
         top.yukonga.miuix.kmp.basic.PullToRefresh(
             isRefreshing = loading,
-            onRefresh = { pull() }
+            onRefresh = { pull() },
+            // ★ 2026-12-05 需求：只要那个加载动画，不要文字。
+            //   PullToRefresh 默认带 "Pull to refresh / Release to refresh / Refreshing"
+            //   三行英文（库内建文案），在这个界面上既多余又不统一。
+            //   传三个空串就等于"只留环形指示器"。
+            refreshTexts = listOf("", "", "")
         ) {
         LazyColumn {
             // ★ 2026-12-04 需求：上传插件与 APP 的入口，放在最上面 ——
             //   这是"往里加东西"的动作，应该比"看已装了什么"更早看到。
             item { SmallTitle("上传") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp)) {
+                Card(Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = "上传插件",
                         summary = "选一个插件包（manifest.json 或 zip）",
@@ -129,7 +135,7 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
             }
             item { SmallTitle("已安装") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp)) {
+                Card(Modifier.fillMaxWidth()) {
                     if (list.isEmpty()) {
                         BasicComponent(
                             title = "还没有插件",
@@ -195,7 +201,7 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
             // ★ 2026-11-29：执行历史（最近 5 条），重开应用也还在
             item { SmallTitle("最近执行") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp)) {
+                Card(Modifier.fillMaxWidth()) {
                     val his = PluginManager.history(ctx)
                     if (his.isEmpty()) {
                         BasicComponent(title = "还没有记录", summary = "执行一次插件就会出现在这里", onClick = { })
@@ -210,7 +216,7 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
 
             item { SmallTitle("在线插件") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp)) {
+                Card(Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = if (loading) "正在拉取…" else "刷新在线清单",
                         summary = storeMsg.ifBlank {
@@ -257,7 +263,7 @@ fun PluginCenterScreen(a: Context, onOpen: (String) -> Unit = {}) {
 
             item { SmallTitle("获取插件") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp)) {
+                Card(Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = "安装示例插件",
                         summary = "屏幕常亮 · 省电模式（内置，无需联网）",

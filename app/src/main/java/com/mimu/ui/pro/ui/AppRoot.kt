@@ -570,17 +570,19 @@ private fun BottomBar(
     if (official) {
         val icons = Catalog.groups.map { it.icon }
         if (floating) {
-            // ★ 2026-12-05 修复「官方底栏太大、把空间全占了、点不了」：
-            //   FloatingNavigationBar 在不给高度时会把可用空间整个吃掉 ——
-            //   它在手机上是"浮在内容之上的窄条"，默认按父容器撑开；
-            //   而这里它是 Column 的最后一个子项，父容器没给它高度上限，
-            //   于是它一口气占满剩余空间，四个 tab 被拉得又高又空，摸哪都不准。
-            //   显式给 6x dp 的高度，并压掉多余留白，尺寸就回到"一条栏"的身段。
+            // ★ 2026-12-05 二轮修复（反馈「悬浮起来一大片、还是半透明」）：
+            //   官方 FloatingNavigationBar 的默认外观就是"大块半透明浮层" ——
+            //   它是给手机设计的，那层半透光晕在 368px 的表盘上会把整屏压花。
+            //   两件事一起改：
+            //     ① 传不透明的 surface 色，背景不再透上来；
+            //     ② 高度压到 54dp、四周留白收到最小，只保留"一条栏"的体积。
             top.yukonga.miuix.kmp.basic.FloatingNavigationBar(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 5.dp)
-                    .height(56.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .height(54.dp),
+                color = MiuixTheme.colorScheme.surface,
+                cornerRadius = 18.dp
             ) {
                 labels.forEachIndexed { i, label ->
                     FloatingNavigationBarItem(
@@ -592,11 +594,12 @@ private fun BottomBar(
                 }
             }
         } else {
+            // 贴底形态的官方控件：NavigationBar 本身就是"贴着底边的一整条"，
+            // 只压高度，不改配色（它默认就用 surface）。
             top.yukonga.miuix.kmp.basic.NavigationBar(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // ★ 同理：贴底形态也不给它无上限的高度
-                    .height(60.dp)
+                    .height(58.dp)
             ) {
                 labels.forEachIndexed { i, label ->
                     NavigationBarItem(
@@ -731,6 +734,19 @@ fun GlassSurface(
     //   表现为"松手没反应，要退出重进"。现在跟随 GlassState.version 重新取值。
     val userPct = remember(GlassState.version) {
         ctx.getSharedPreferences("mimu_settings", 0).getInt("glass_alpha", 82)
+    }
+    // ★ 2026-12-05 需求：外观里新增「毛玻璃效果」总开关。
+    //   关掉时整个程序不再有任何玻璃质感 —— 不走 frostedGlass（颗粒 + 高光 + 半透），
+    //   直接用主题的 surface 实色铺满。这样"想清爽"的人一眼就看得见变化，
+    //   而不是拖了滑杆还得猜有没有生效。
+    val glassOn = remember(GlassState.version) {
+        ctx.getSharedPreferences("mimu_settings", 0).getBoolean("glass_on", true)
+    }
+    if (!glassOn) {
+        Box(modifier.clip(actual).background(MiuixTheme.colorScheme.surface)) {
+            content()
+        }
+        return
     }
     val eff = (alpha * (userPct / 82f)).coerceIn(0.35f, 0.99f)
     // ★ 2026-11-29：不再只是"半透明白 + 描边"，改成统一的磨砂玻璃：
@@ -1526,8 +1542,28 @@ private fun AppearanceScreen(
         //   而且 steps=5 让 40–100 只剩 6 档，手感是"一格一格跳"。
         //   现在：连续滑块 30–100，去掉那个会自己变的开关，数值直接显示在卡片里。
         var glass by remember { mutableStateOf(a.prefs().getInt("glass_alpha", 82)) }
-        SectionTitleMx("毛玻璃浓度")
-        Card(Modifier.fillMaxWidth()) {
+        var glassOn by remember { mutableStateOf(a.prefs().getBoolean("glass_on", true)) }
+
+        // ★ 2026-12-05 需求：外观里新增「毛玻璃效果」总开关。
+        //   关掉 = 整个程序都改吃实色（GlassSurface 直接铺 surface，不再走颗粒/高光/半透），
+        //   开 = 恢复现在的玻璃质感。浓度滑杆只在开启时才出现 ——
+        //   关着还摆一根不能生效的滑杆，是最容易让人以为"调了没用"的那种设计。
+        SectionTitleMx("毛玻璃")
+        HxSwitch(
+            title = "毛玻璃效果",
+            summary = if (glassOn) {
+                "已开启 · 卡片、底栏、搜索条都带玻璃质感"
+            } else {
+                "已关闭 · 全部改为实色，不再有半透明与颗粒"
+            },
+            checked = glassOn,
+            onCheckedChange = { v ->
+                glassOn = v
+                a.prefs().edit().putBoolean("glass_on", v).commit()
+                GlassState.version++
+            }
+        )
+        if (glassOn) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(

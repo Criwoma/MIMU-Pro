@@ -144,7 +144,7 @@ fun ThemeCenterScreen(a: Context) {
         LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
             item { SmallTitle("内置主题") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     ThemeCenter.builtIns.forEachIndexed { i, t ->
                         if (i > 0) HorizontalDivider()
                         ThemeRow(
@@ -161,7 +161,7 @@ fun ThemeCenterScreen(a: Context) {
 
             item { SmallTitle("第三方主题") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     if (installed.isEmpty()) {
                         BasicComponent(
                             title = "还没有第三方主题",
@@ -207,7 +207,7 @@ fun ThemeCenterScreen(a: Context) {
 
             item { SmallTitle("导入") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = if (importing) "正在安装…" else "导入主题包",
                         summary = "选一个 .mimu-theme 文件（本质是 zip）",

@@ -180,7 +180,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 底板 ─────────────────────────────────────────────────
             item { SmallTitle("底板") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     bases.forEachIndexed { i, b ->
                         if (i > 0) HorizontalDivider()
                         Row(
@@ -214,7 +214,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 主色 ─────────────────────────────────────────────────
             item { SmallTitle("主色") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -242,7 +242,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 圆角 ─────────────────────────────────────────────────
             item { SmallTitle("圆角") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Slider(
                             value = radius.toFloat(),
@@ -265,7 +265,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             //   放太大按钮会互相挤在一起。
             item { SmallTitle("字号与尺寸") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(
                             text = "字号 $fontPct%",
@@ -307,7 +307,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             //   两个滑杆让人自己找平衡点，而不是我们替他定死一个值。
             item { SmallTitle("通透感") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(
                             text = "卡片不透明度 $cardAlpha%",
@@ -347,7 +347,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 按钮图片 ─────────────────────────────────────────────
             item { SmallTitle("按钮图片") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     MakerRow("返回键图片", "选一张 png/jpg 替换界面里的返回箭头") {
                         pickBack.launch("image/*")
                     }
@@ -367,7 +367,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 操作 ─────────────────────────────────────────────────
             item { SmallTitle("保存与分享") }
             item {
-                Card(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth()) {
                     MakerRow("保存并启用", "存成「我的主题」，立刻全局生效") {
                         val t = ThemeCenter.saveCustom(
                             ctx,
