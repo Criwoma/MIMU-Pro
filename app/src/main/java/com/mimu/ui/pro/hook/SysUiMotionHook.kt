@@ -41,19 +41,23 @@ object SysUiMotionHook {
 
     private var applied = 0
 
+    /**
+     * 进程归属：0 = 还没判出来，1 = 就是系统界面，2 = 别的注入进程。
+     *
+     * ★ 为什么不在安装时判：SystemUI 启动早期 `/proc/self/cmdline` 的值是
+     *   `<pre-initialized>`（进程名还没被真正写上），按名字判断会当场退出 ——
+     *   第一次真机验证就是这样"装上了但一次都没生效"。
+     *   改成**第一次真正被调用时**才判定：那时动画已经在跑了，进程名必然就绪。
+     */
+    private var gate = 0
+
     fun installAll() {
         if (!enabled()) return
-        // 进程名判定失败时直接不装：这类 hook 宁可不生效，也不要在别的进程里乱改动画
-        val proc = processName()
-        if (proc != TARGET) {
-            Hook.log("$TAG skip in '$proc'")
-            return
-        }
-
         try {
             val cls = Hook.findClass("android.view.ViewPropertyAnimator", null)
             Hook.hookAllMethods(cls, "setDuration", object : MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!shouldRun()) return
                     val d = (param.args.firstOrNull() as? Long) ?: return
                     val fixed = normalize(d)
                     if (fixed != d) {
@@ -64,6 +68,7 @@ object SysUiMotionHook {
             })
             Hook.hookAllMethods(cls, "setInterpolator", object : MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!shouldRun()) return
                     val src = param.args.firstOrNull() as? Interpolator ?: return
                     // 只替换系统默认那两种：弹簧/自定义曲线是界面作者故意写的，别覆盖
                     if (src is LinearInterpolator || src is AccelerateDecelerateInterpolator) {
@@ -72,9 +77,29 @@ object SysUiMotionHook {
                     }
                 }
             })
-            Hook.log("$TAG installed")
+            Hook.log("$TAG installed (gate deferred)")
         } catch (t: Throwable) {
             Hook.log("$TAG install failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** 是否该在这套动画上动手。判定一次就缓存，未判出来时先放行（下次还会再判）。 */
+    private fun shouldRun(): Boolean {
+        if (gate != 0) return gate == 1
+        val p = processName()
+        return when {
+            p == TARGET -> {
+                gate = 1
+                Hook.log("$TAG active in '$p'")
+                true
+            }
+            // 名字还没就绪：先按"是"处理，等它变成真名再落定
+            p.isEmpty() || p == "<pre-initialized>" -> true
+            else -> {
+                gate = 2
+                Hook.log("$TAG skip in '$p'")
+                false
+            }
         }
     }
 

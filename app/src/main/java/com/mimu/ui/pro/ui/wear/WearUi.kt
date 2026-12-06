@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -237,15 +238,22 @@ fun WPage(
     }
 }
 
-/** 固定顶栏（AI 自绘版）：返回键缩放下沉，标题淡入切换，不随页面转场横移。 */
+/**
+ * 固定顶栏（AI 自绘版）。
+ *
+ * ★ 2026-12-06：标题改为**居中**并去掉切换动画。
+ *   原来是 Row：返回键 + 标题依次排开，于是标题永远贴左 ——
+ *   在这块圆角屏上贴着左边缘，长标题还会伸进弧面里被切掉。
+ *   现在返回键单独浮在左侧（只看位置，不参与标题排版），标题在整宽里居中，
+ *   两侧各留 40dp，保证任何标题都不会压到圆角。
+ *   另外去掉了 Crossfade：宽度不同的标题交叠淡入，看着像整页在漂。
+ */
 @Composable
 fun AiHeader(title: String, onBack: (() -> Unit)?) {
-    Row(
+    Box(
         Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
             val src = remember { MutableInteractionSource() }
@@ -253,29 +261,37 @@ fun AiHeader(title: String, onBack: (() -> Unit)?) {
             val sc by animateFloatAsState(if (pressed) 0.9f else 1f, UiMotion.still(), label = "aiBack")
             Box(
                 Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
                     .size(30.dp)
                     .graphicsLayer { scaleX = sc; scaleY = sc }
                     .clip(CircleShape)
-                    .background(Color(0x22FFFFFF))
+                    .background(WC.cardHi)
                     .clickable(interactionSource = src, indication = null, onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
-                BasicText("‹", style = TextStyle(fontSize = 20.sp, color = Color.White))
+                // ★ 箭头颜色跟随明暗：原来写死白色，浅色主题下浅底上的白箭头等于没有
+                BasicText("‹", style = TextStyle(fontSize = 20.sp, color = WC.text))
             }
-            Spacer(Modifier.width(8.dp))
         }
-        Crossfade(targetState = title, label = "aiTitle") { t ->
-            // ★ 2026-12-04 Apple 风格：分类页（没有返回键）用"大标题"，
-            //   功能页保持 16sp 的 inline 标题。iOS 的大标题是版式的骨架，
-            //   一眼能看出"我在第几层"；大小一样的话层次全平了。
-            //   22sp 是 368 宽屏上的上限 —— 再大字就要换行了。
-            BasicText(
-                text = t,
-                style = if (onBack == null) T_TITLE.copy(fontSize = 22.sp) else T_HEAD,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        // ★ 2026-12-04 Apple 风格：分类页（没有返回键）用"大标题"，
+        //   功能页保持 16sp 的 inline 标题。iOS 的大标题是版式的骨架，
+        //   一眼能看出"我在第几层"；大小一样的话层次全平了。
+        //   22sp 是 368 宽屏上的上限 —— 再大字就要换行了。
+        BasicText(
+            text = title,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 44.dp),
+            // ★ 对齐写进 style：BasicText 没有 textAlign 参数（那是 Text 才有的写法）
+            style = if (onBack == null) {
+                T_TITLE.copy(fontSize = 22.sp, textAlign = TextAlign.Center)
+            } else {
+                T_HEAD.copy(textAlign = TextAlign.Center)
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -58,9 +58,15 @@ import com.mimu.ui.pro.ui.watch.LocalWatchDark
 private val CapsulePrimary: Color
     @Composable get() = if (LocalWatchDark.current) Color(0xFF3F8CFF) else Color(0xFF0A84FF)
 
-/** 次按钮底：深色用比卡片高一档的深灰，浅色用很淡的蓝灰（不能纯白，会和卡片糊一起）。 */
+/**
+ * 次按钮底。
+ *
+ * ★ 2026-12-06：浅色取值从 #E8EEF7 压深到 #DCE6F5。
+ *   原来那个色和浅色背景（#F2F4F8）只差一档明度，截图里"提交到市场 / 我的投稿"
+ *   看着像两行没有按钮的纯文字 —— 次要按钮可以不抢眼，但不能看不出是个按钮。
+ */
 private val CapsuleSecondary: Color
-    @Composable get() = if (LocalWatchDark.current) Color(0xFF272D3A) else Color(0xFFE8EEF7)
+    @Composable get() = if (LocalWatchDark.current) Color(0xFF272D3A) else Color(0xFFDCE6F5)
 
 /** 次按钮字色。 */
 private val CapsuleSecondaryText: Color

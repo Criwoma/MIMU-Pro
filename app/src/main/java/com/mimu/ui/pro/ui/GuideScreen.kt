@@ -1,9 +1,21 @@
 package com.mimu.ui.pro.ui
 
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,10 +105,25 @@ private val GUIDE_STEPS = listOf(
 fun GuideScreen(a: Context, onDone: () -> Unit) {
     val theme = remember { ThemeCenter.current(a) }
     var step by remember { mutableStateOf(0) }
+    // 翻页方向：1 = 往后翻（新内容从右进），-1 = 往前进（从左边回来）。
+    // 方向感来自"内容往哪边滑"，不是按钮往哪边点 —— 这一条决定动画像不像物理世界。
+    var forward by remember { mutableStateOf(true) }
     val last = step == GUIDE_STEPS.lastIndex
 
     fun next() {
-        if (last) onDone() else step++
+        if (last) {
+            onDone()
+        } else {
+            forward = true
+            step++
+        }
+    }
+
+    fun prev() {
+        if (step > 0) {
+            forward = false
+            step--
+        }
     }
 
     Box(
@@ -116,64 +144,104 @@ fun GuideScreen(a: Context, onDone: () -> Unit) {
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     GUIDE_STEPS.indices.forEach { i ->
+                        // 当前那一颗拉长成小胶囊：比单纯变色更容易在余光里读到"走到第几步"
+                        val on = i == step
+                        val w by animateDpAsState(
+                            targetValue = if (on) 14.dp else 6.dp,
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            label = "dotW$i"
+                        )
+                        val c by animateColorAsState(
+                            targetValue = if (on) theme.primary else theme.onSurface.copy(alpha = 0.18f),
+                            animationSpec = tween(durationMillis = 220),
+                            label = "dotC$i"
+                        )
                         Box(
                             Modifier
-                                .size(6.dp)
+                                .size(w, 6.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (i == step) theme.primary
-                                    else theme.onSurface.copy(alpha = 0.18f)
-                                )
+                                .background(c)
                         )
                     }
                 }
             }
 
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Spacer(Modifier.height(12.dp))
-                BasicText(
-                    text = GUIDE_STEPS[step].title,
-                    style = TextStyle(
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = theme.onSurface
+            // ★ 翻页用 AnimatedContent：新页从侧边滑入 + 淡入，旧页往反方向走一小段淡出。
+            //   之前是直接换内容 —— 一块文字瞬间变成另一块，看着像"闪了一下"。
+            //   滑距只给 36dp：整屏横移在这块小屏上太夸张，短距离位移才像"翻卡片"。
+            AnimatedContent(
+                targetState = step,
+                transitionSpec = {
+                    val dir = if (forward) 1 else -1
+                    (
+                        slideInHorizontally(
+                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            initialOffsetX = { it / 6 * dir }
+                        ) + fadeIn(tween(220))
+                        ).togetherWith(
+                        slideOutHorizontally(
+                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                            targetOffsetX = { -it / 8 * dir }
+                        ) + fadeOut(tween(160))
                     )
-                )
-                Spacer(Modifier.height(10.dp))
-                GUIDE_STEPS[step].lines.forEach { line ->
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(theme.surface)
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    ) {
-                        BasicText(
-                            text = line,
-                            style = TextStyle(
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                color = theme.onSurface.copy(alpha = 0.82f)
-                            )
+                },
+                modifier = Modifier.weight(1f),
+                label = "guideStep"
+            ) { s ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Spacer(Modifier.height(12.dp))
+                    BasicText(
+                        text = GUIDE_STEPS[s].title,
+                        style = TextStyle(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = theme.onSurface
                         )
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    GUIDE_STEPS[s].lines.forEach { line ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(theme.surface)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            BasicText(
+                                text = line,
+                                style = TextStyle(
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.sp,
+                                    color = theme.onSurface.copy(alpha = 0.82f)
+                                )
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(4.dp))
                 }
-                Spacer(Modifier.height(4.dp))
             }
 
-            // 底部两个动作：跳过（次要）与 下一步/完成（主要）
+            // 底部动作：上一页（第 1 页不显示，用跳过代替）、跳过、下一步/完成
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (step > 0) {
+                    Capsule(
+                        text = "上一步",
+                        background = theme.surface,
+                        textColor = theme.onSurface.copy(alpha = 0.7f),
+                        modifier = Modifier.weight(0.8f),
+                        onClick = { prev() }
+                    )
+                }
                 if (!last) {
                     Capsule(
                         text = "跳过",
@@ -195,7 +263,13 @@ fun GuideScreen(a: Context, onDone: () -> Unit) {
     }
 }
 
-/** 胶囊按钮：34dp 高、半径等于半高，和另外两套界面的按压手感一致。 */
+/**
+ * 胶囊按钮：34dp 高、半径等于半高，和另外两套界面的按压手感一致。
+ *
+ * ★ 按压反馈用缩放而不是涟漪：这块屏幕小、按压面积也小，
+ *   涟漪刚散开就已经抬手了，看起来像"没反应"；缩小 4% 立刻就有"按下去"的实感。
+ *   140ms 是短于系统默认 200ms 的：手表上的动作都在一瞥之内完成。
+ */
 @Composable
 private fun Capsule(
     text: String,
@@ -205,9 +279,16 @@ private fun Capsule(
     onClick: () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+        label = "capsuleScale"
+    )
     Box(
         modifier
             .height(34.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(17.dp))
             .background(background)
             .clickable(interactionSource = source, indication = null, onClick = onClick),

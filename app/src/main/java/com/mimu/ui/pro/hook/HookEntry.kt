@@ -74,6 +74,10 @@ class HookEntry : IYukiHookXposedInit {
             safe("Privacy") { PrivacyBagHook.installAll() }
             // 系统界面动效：统一时长与缓动曲线（默认关闭，开关是系统属性）
             safe("SysUiMotion") { SysUiMotionHook.installAll() }
+            // 权限询问窗换皮：黑底 + 整宽胶囊（所有应用的权限窗都在同一个进程里）
+            safe("PermSheet") { PermissionDialogHook.installAll() }
+            // 系统设置列表的入场动画：给 RecyclerView 挂布局动画，不接管滚动
+            safe("SettingsList") { SettingsListAnimHook.installAll() }
 
 
 
