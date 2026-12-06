@@ -95,6 +95,7 @@ import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.GuideScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.ScopeScreen
+import com.mimu.ui.pro.ui.WenKaiScreen
 import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.UiTransitions
@@ -193,6 +194,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
                             r == "theme-center" -> WThemeCenter(a, back) { route = it }
                             r == "theme-maker" -> WThemeMaker(a, back)
+                            r == "wenkai" -> WenKaiScreen(a)
                             r == "scope" -> ScopeScreen(a)
                             r == "walk-steps" -> WalkStepsScreen(a)
                             r == "guide" -> GuideScreen(a) {
@@ -336,9 +338,14 @@ internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
             .height(46.dp),
         contentAlignment = Alignment.Center
     ) {
+        // 楷体：下载好就用它（标题是唯一值得换字体的地方，正文用 BasicText 逐处改不划算）
+        val kai = com.mimu.ui.pro.core.WenKaiFont.familyOrNull(
+            androidx.compose.ui.platform.LocalContext.current
+        )
         Text(
             text = title,
-            style = MaterialTheme.typography.title3,
+            style = kai?.let { MaterialTheme.typography.title3.copy(fontFamily = it) }
+                ?: MaterialTheme.typography.title3,
             // ★ 标题色必须跟随明暗：写死 Color.White 的话，浅色主题下「MIMU Pro」
             //   在浅蓝底上几乎看不见（真机截图确认）。
             color = WearTitle,

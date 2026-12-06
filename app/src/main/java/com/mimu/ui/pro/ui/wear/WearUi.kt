@@ -278,17 +278,20 @@ fun AiHeader(title: String, onBack: (() -> Unit)?) {
         //   功能页保持 16sp 的 inline 标题。iOS 的大标题是版式的骨架，
         //   一眼能看出"我在第几层"；大小一样的话层次全平了。
         //   22sp 是 368 宽屏上的上限 —— 再大字就要换行了。
+        val kai = com.mimu.ui.pro.core.WenKaiFont.familyOrNull(
+            androidx.compose.ui.platform.LocalContext.current
+        )
         BasicText(
             text = title,
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 44.dp),
             // ★ 对齐写进 style：BasicText 没有 textAlign 参数（那是 Text 才有的写法）
-            style = if (onBack == null) {
+            style = (if (onBack == null) {
                 T_TITLE.copy(fontSize = 22.sp, textAlign = TextAlign.Center)
             } else {
                 T_HEAD.copy(textAlign = TextAlign.Center)
-            },
+            }).let { st -> kai?.let { st.copy(fontFamily = it) } ?: st },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

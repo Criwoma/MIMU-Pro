@@ -140,6 +140,9 @@ class MainActivity : ComponentActivity() {
         // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
+        // 楷体：已下好就换上全局字族；没有就在后台下一份（下不到不影响任何功能）
+        com.mimu.ui.pro.core.WenKaiFont.ensure(this)
+        com.mimu.ui.pro.core.KaiTypeface.apply(this)
 
         // 从文件管理器/市场「打开」一个 .mimu-theme 进来：装好后自动启用。
         // ★ 安装是异步的（要解压 + 校验图片），所以界面会先按当前主题渲染，
@@ -252,8 +255,6 @@ class MainActivity : ComponentActivity() {
                             //   走 LocalDensity 一次性影响全局所有 fontSize 与 dp ——
                             //   不必逐处改 TextStyle，也不会漏掉哪个页面。
                             //   范围在 ThemeCenter 里收窄到 0.92-1.08：手表屏太小，放大会溢出。
-                            //   （字体族 font 字段暂不全局应用：界面用 BasicText，
-                            //    它不读 LocalTextStyle，要换字体得逐处改样式，留作后续。）
                             val skinTheme = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
                             val skinDensity = LocalDensity.current
                             CompositionLocalProvider(

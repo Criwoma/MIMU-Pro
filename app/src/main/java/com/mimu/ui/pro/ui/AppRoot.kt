@@ -168,6 +168,9 @@ const val R_WALK_STEPS = "walk-steps"
 /** 作用域说明与一键前往（2026-12-06）。 */
 const val R_SCOPE = "scope"
 
+/** 楷体下载与保存（2026-12-06）。 */
+const val R_WENKAI = "wenkai"
+
 /**
  * 「界面风格」的跳转路由（2026-12-04 补）。
  *
@@ -227,6 +230,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_GUIDE -> "使用向导"
     R_WALK_STEPS -> "步数改写"
     R_SCOPE -> "作用域"
+    R_WENKAI -> "楷体字体"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -464,6 +468,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
+                        R_WENKAI -> WenKaiScreen(a)
                         R_SCOPE -> ScopeScreen(a)
                         R_WALK_STEPS -> WalkStepsScreen(a)
                         R_GUIDE -> GuideScreen(a) {

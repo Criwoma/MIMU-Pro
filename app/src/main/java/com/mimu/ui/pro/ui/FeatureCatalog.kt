@@ -171,6 +171,8 @@ object Catalog {
             Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh),
             // 2026-12-06 新增：四页向导，讲清界面 / 权限 / 常用入口 / 市场投稿
             Feature("guide", "使用向导", "四页讲清怎么用", Icons.Rounded.Info),
+            // 2026-12-06：楷体（霞鹜文楷）的下载与保存
+            Feature("wenkai", "楷体字体", "霞鹜文楷 · 下载与保存", Icons.Rounded.Build),
             // 2026-12-06：作用域说明（模块要进哪些进程、为什么）
             Feature("scope", "作用域", "哪些进程要勾选 · 一键前往", Icons.Rounded.Info),
             // 2026-12-06：计步步数改写（实验），入口放在设置组
