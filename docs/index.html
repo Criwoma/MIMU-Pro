@@ -4,609 +4,675 @@
 <meta charset="utf-8">
 <script>document.documentElement.className += ' js';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MIMU Pro · 把锁死的手表系统重新打开</title>
-<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI 的插卡智能手表的本地增强工具集：三套界面、性能调度、快充加速、护眼、投屏、灵动通知、主题与市场、权限询问窗与步数改写等。开源，GPL-3.0。">
-<meta property="og:title" content="MIMU Pro · 把锁死的手表系统重新打开">
-<meta property="og:description" content="面向搭载 MIMU UI 的插卡智能手表的本地增强工具集：三套界面、性能调度、灵动通知、市场与主题。开源，GPL-3.0。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- 英数主字体：Inter（可变字重，加载一次覆盖 400-700） -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<!-- 等宽：JetBrains Mono（代码/版本号） -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
-<!-- 中文：霞鹜文楷（楷体，SIL OFL 授权，免费可商用）；Noto Sans SC 作为回退，镜像加载 -->
+<title>MIMU Pro — 让这块表更称手</title>
+<meta name="description" content="MIMU Pro：面向搭载 MIMU UI 的插卡智能手表的本地增强工具集。三套界面、性能调度、灵动通知、主题与市场。开源，GPL-3.0。">
+<meta name="theme-color" content="#f5f6f8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232b5ce6'/><path d='M9 22V10.5l7 7 7-7V22' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
-<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%232563eb'/><path d='M9 22V10.5l7 7 7-7V22' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
+/* ═════════════════════════════════════════════════════════════════
+   设计系统
+   ─────────────────────────────────────────────────────────────────
+   浅灰画布 + 白卡片 + 细线 + 单色蓝，取中后台组件库那套语言：
+   页面克制，产品在前。唯一的例外是字体 —— 标题与正文用楷体，
+   这是这块表自己的性格。
+   ═════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#f5f6f8; --card:#fff; --card-2:#fafbfc;
+  --line:#e6e8ec; --line-2:#eef0f4;
+  --t1:#1b1f26; --t2:#5a6270; --t3:#8a93a3; --t-inv:#fff;
+  --p:#2b5ce6; --p-hover:#1f4ed0; --p-soft:#eef3ff;
+  --ok:#16a34a; --warn:#d97706;
+  --r-sm:6px; --r:10px; --r-lg:14px;
+  --shadow-1:0 1px 2px rgba(16,24,40,.05);
+  --shadow-2:0 1px 2px rgba(16,24,40,.05),0 10px 28px -16px rgba(16,24,40,.28);
+  --kai:"LXGW WenKai","Kaiti SC","STKaiti","KaiTi",serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.25,1);
+}
+@media (prefers-color-scheme:dark){
   :root{
-    --text:#e8eef6; --text2:#a5b3c4; --dim:#64748b;
-    --glass:rgba(255,255,255,.055); --glass-line:rgba(255,255,255,.1);
-    --accent:#5b8dff; --accent2:#a78bfa;
-    --r:18px;
-    --blur:saturate(160%) blur(18px);
+    --bg:#15171b; --card:#1c1f25; --card-2:#20242b;
+    --line:#2a2f38; --line-2:#242931;
+    --t1:#e8ebf0; --t2:#a9b1bf; --t3:#78828f;
+    --p:#6b93ff; --p-hover:#84a6ff; --p-soft:#1d2537;
+    --shadow-1:0 1px 2px rgba(0,0,0,.4);
+    --shadow-2:0 1px 2px rgba(0,0,0,.4),0 12px 30px -18px rgba(0,0,0,.8);
   }
-  @media (prefers-color-scheme:light){
-    :root{
-      --text:#0f172a; --text2:#475569; --dim:#94a3b8;
-      --glass:rgba(255,255,255,.6); --glass-line:rgba(255,255,255,.75);
-      --accent:#2563eb; --accent2:#7c3aed;
-    }
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{
-    color:var(--text);
-    font:15px/1.75 "Inter","LXGW WenKai","Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
-    -webkit-font-smoothing:antialiased;background:#080b10;overflow-x:hidden;
-  }
-  @media (prefers-color-scheme:light){ body{background:#eef2f8} }
-  a{color:inherit;text-decoration:none}
-  .wrap{max-width:1100px;margin:0 auto;padding:0 22px}
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--kai);font-size:16px;line-height:1.8;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+code,kbd{font-family:var(--mono);font-size:.86em}
+.wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}
 
-  /* 背景光斑 */
-  .bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-  /* ★ 2026-11-28：背景改成"活着"的 —— 三团光斑各自漂浮，周期错开，
-     用 transform + GPU 合成，不触发重排，比 Canvas 粒子省电得多。 */
-  .bg span{position:absolute;border-radius:50%;filter:blur(90px);will-change:transform}
-  .bg .b1{width:620px;height:620px;left:-12%;top:-18%;background:#2d5cff;opacity:.34;
-          animation:drift1 26s ease-in-out infinite}
-  .bg .b2{width:520px;height:520px;right:-10%;top:2%;background:#8b5cf6;opacity:.28;
-          animation:drift2 32s ease-in-out infinite}
-  .bg .b3{width:560px;height:560px;left:22%;bottom:-24%;background:#06b6d4;opacity:.2;
-          animation:drift3 38s ease-in-out infinite}
-  @keyframes drift1{
-    0%,100%{transform:translate3d(0,0,0) scale(1)}
-    33%{transform:translate3d(70px,50px,0) scale(1.12)}
-    66%{transform:translate3d(-40px,80px,0) scale(.94)}
-  }
-  @keyframes drift2{
-    0%,100%{transform:translate3d(0,0,0) scale(1)}
-    40%{transform:translate3d(-90px,60px,0) scale(1.08)}
-    70%{transform:translate3d(30px,-50px,0) scale(.96)}
-  }
-  @keyframes drift3{
-    0%,100%{transform:translate3d(0,0,0) scale(1)}
-    50%{transform:translate3d(60px,-70px,0) scale(1.1)}
-  }
-  @media (prefers-reduced-motion:reduce){
-    .bg span{animation:none!important}
-  }
-  @media (prefers-color-scheme:light){ .bg span{opacity:.3} }
+/* ── 阅读进度 ─────────────────────────────────────────────── */
+.progress{position:fixed;top:0;left:0;height:2px;width:0;background:var(--p);z-index:60;
+  transition:width .08s linear;border-radius:0 2px 2px 0}
 
-  /* 导航 */
-  nav{position:sticky;top:0;z-index:50;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
-      background:color-mix(in srgb, #080b10 66%, transparent);border-bottom:1px solid var(--glass-line)}
-  @media (prefers-color-scheme:light){ nav{background:color-mix(in srgb, #eef2f8 70%, transparent)} }
-  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
-  .logo{display:flex;align-items:center;gap:10px;font-weight:660;font-size:15.5px}
-  .logo-mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));
-    display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700}
-  .navlinks{display:flex;gap:24px;font-size:13.5px;color:var(--text2)}
-  .navlinks a{transition:color .15s}
-  .navlinks a:hover{color:var(--text)}
-  @media(max-width:760px){.navlinks{display:none}}
+/* ── 顶栏 ─────────────────────────────────────────────────── */
+.top{position:sticky;top:0;z-index:50;height:56px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(12px)}
+.top .wrap{height:100%;display:flex;align-items:center;gap:24px}
+.logo{display:flex;align-items:center;gap:9px;font-size:15px}
+.logo svg{width:24px;height:24px;flex:none}
+.logo b{font-weight:400}
+.tag{font-family:var(--mono);font-size:11.5px;padding:2px 7px;border-radius:999px;
+  background:var(--p-soft);color:var(--p);border:1px solid color-mix(in srgb,var(--p) 22%,transparent)}
+.nav{margin-left:auto;display:flex;gap:24px;font-size:14px;color:var(--t2)}
+.nav a{position:relative;padding:2px 0;transition:color .18s var(--ease)}
+.nav a::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;border-radius:2px;
+  background:var(--p);transform:scaleX(0);transform-origin:left;transition:transform .26s var(--ease)}
+.nav a:hover{color:var(--t1)} .nav a:hover::after,.nav a.on::after{transform:scaleX(1)}
+.nav a.on{color:var(--p)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 14px;
+  border-radius:var(--r-sm);font-size:14px;border:1px solid transparent;cursor:pointer;font-family:var(--kai);
+  transition:background .18s var(--ease),border-color .18s var(--ease),transform .14s var(--ease),box-shadow .2s var(--ease)}
+.btn:active{transform:translateY(1px)}
+.btn-p{background:var(--p);color:var(--t-inv);box-shadow:0 1px 2px rgba(43,92,230,.28)}
+.btn-p:hover{background:var(--p-hover)}
+.btn-g{background:var(--card);color:var(--t1);border-color:var(--line)}
+.btn-g:hover{border-color:color-mix(in srgb,var(--p) 45%,var(--line));color:var(--p)}
+.top .btn{margin-left:4px}
 
-  /* Hero */
-  .hero{padding:96px 0 76px;text-align:center;position:relative}
-  .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:99px;
-    font-size:12.5px;background:rgba(91,141,255,.1);border:1px solid rgba(91,141,255,.28);color:var(--accent)}
-  .dot{width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399}
-  h1{margin:24px 0 16px;font-size:clamp(34px,6.4vw,58px);line-height:1.12;font-weight:800;letter-spacing:-.028em}
-  .grad{background:linear-gradient(120deg,var(--accent),var(--accent2) 72%);
-    -webkit-background-clip:text;background-clip:text;color:transparent}
-  .lead{max-width:660px;margin:0 auto;color:var(--text2);font-size:16.5px}
-  .cta{display:flex;gap:12px;justify-content:center;margin-top:34px;flex-wrap:wrap}
-  .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:13px;
-    font-weight:600;font-size:14.5px;transition:transform .16s, filter .16s}
-  .btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
-  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
-    box-shadow:0 10px 30px rgba(91,141,255,.3)}
-  .btn-ghost{background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:var(--blur)}
-  .meta{display:flex;gap:10px;justify-content:center;margin-top:28px;font-size:12.5px;color:var(--dim);flex-wrap:wrap}
+/* ── 头屏 ─────────────────────────────────────────────────── */
+.hero{padding:60px 0 52px;position:relative;overflow:hidden}
+.hero::before{ /* 一层极淡的蓝雾，给白底一点纵深，不抢字 */
+  content:"";position:absolute;right:-160px;top:-180px;width:520px;height:520px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--p) 13%,transparent),transparent 68%);
+  pointer-events:none;
+}
+.hero .wrap{display:grid;gap:44px;grid-template-columns:1fr;position:relative}
+@media (min-width:900px){.hero .wrap{grid-template-columns:1.1fr .9fr;align-items:start}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--t2);
+  background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 6px;box-shadow:var(--shadow-1)}
+.eyebrow i{width:16px;height:16px;border-radius:50%;background:var(--p-soft);display:grid;place-items:center;
+  font-style:normal;font-size:10px;color:var(--p)}
+h1{margin:20px 0 0;font-weight:400;font-size:clamp(30px,4.4vw,46px);line-height:1.42}
+h1 em{font-style:normal;color:var(--p)}
+.lead{margin:16px 0 0;color:var(--t2);font-size:16.5px;line-height:1.95;max-width:34em}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:26px}
+.cta .btn{height:38px;padding:0 18px}
+.cta .meta{font-size:12.5px;color:var(--t3);font-family:var(--mono)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:34px;background:var(--line);
+  border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stats div{background:var(--card);padding:12px 14px}
+.stats b{display:block;font-family:var(--mono);font-size:18px;font-weight:500}
+.stats span{font-size:12px;color:var(--t3)}
 
-  /* 区块 */
-  section{padding:76px 0}
-  .sec-head{text-align:center;margin-bottom:44px}
-  .sec-head .kicker{font-size:12px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;font-weight:600}
-  .sec-head h2{font-size:clamp(24px,3.6vw,33px);font-weight:690;letter-spacing:-.02em;margin-top:10px}
-  .sec-head p{color:var(--text2);margin-top:11px;font-size:15px}
+/* 右侧：表盘 + 档案 */
+.side{display:grid;gap:14px}
+.watch{position:relative;height:186px;border:1px solid var(--line);border-radius:var(--r-lg);
+  background:var(--card);overflow:hidden;display:grid;place-items:center}
+.watch .face{width:104px;height:104px;border-radius:50%;position:relative;
+  background:conic-gradient(from 0deg,var(--p) 0 42%,var(--line) 42% 100%);
+  animation:spin 14s linear infinite}
+.watch .face::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--card)}
+.watch .hand{position:absolute;left:50%;top:calc(50% - 30px);width:2px;height:30px;background:var(--p);
+  transform-origin:bottom center;animation:spin 6s linear infinite;border-radius:2px}
+.watch .cap{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:var(--p);
+  transform:translate(-50%,-50%)}
+.watch .lbl{position:absolute;left:14px;bottom:12px;font-family:var(--mono);font-size:11px;color:var(--t3)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-1);overflow:hidden}
+.panel-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line-2);
+  font-size:13px;color:var(--t2)}
+.panel-h .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.panel table{width:100%;border-collapse:collapse;font-size:14px}
+.panel td{padding:11px 14px;border-bottom:1px solid var(--line-2)}
+.panel tr:last-child td{border-bottom:0}
+.panel td:first-child{color:var(--t2);width:40%;font-size:13.5px}
+.panel td:last-child{text-align:right;font-family:var(--mono);font-size:12.5px}
 
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(252px,1fr));gap:14px}
-  .card{
-    background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r);
-    padding:22px;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
-    transition:border-color .2s, transform .2s, background .2s;
-  }
-  .card:hover{border-color:rgba(91,141,255,.4);transform:translateY(-3px);background:rgba(255,255,255,.075)}
-  @media (prefers-color-scheme:light){ .card:hover{background:rgba(255,255,255,.8)} }
-  .card .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
-    background:rgba(91,141,255,.13);font-size:18px;margin-bottom:14px}
-  .card h3{font-size:15px;font-weight:640;margin-bottom:7px}
-  .card p{color:var(--text2);font-size:13.5px;line-height:1.65}
+/* ── 章节 ─────────────────────────────────────────────────── */
+section{padding:56px 0}
+section.alt{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.quote{margin:0 0 18px;font-size:clamp(19px,2.5vw,28px);line-height:1.7;color:var(--t1);max-width:24em}
+.quote em{font-style:normal;color:var(--p)}
+@media (min-width:960px){ .grid .wide{grid-column:span 2} }
+.sec-h{display:flex;align-items:flex-end;gap:14px;margin-bottom:26px}
+.sec-h .k{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--p);
+  background:var(--p-soft);padding:3px 8px;border-radius:var(--r-sm)}
+.sec-h h2{margin:0;font-weight:400;font-size:clamp(21px,2.6vw,27px);line-height:1.5}
+.sec-h .d{margin-left:auto;color:var(--t3);font-size:13.5px;text-align:right;max-width:26em}
+.hr{height:1px;background:var(--line);border:0;margin:0}
 
-  /* 界面 */
-  .styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-  .style-card{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r);
-    padding:26px;backdrop-filter:var(--blur)}
-  .style-card .tag{display:inline-block;font-size:11.5px;padding:2px 10px;border-radius:99px;
-    background:rgba(167,139,250,.14);color:var(--accent2);margin-bottom:12px;font-weight:550}
-  .style-card h3{font-size:16.5px;margin-bottom:9px}
-  .style-card p{color:var(--text2);font-size:13.5px}
-  .style-card ul{margin-top:13px;padding-left:18px;color:var(--text2);font-size:13px;line-height:1.85}
+/* ── 为什么 ───────────────────────────────────────────────── */
+.why{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:860px){.why{grid-template-columns:repeat(3,1fr)}}
+.why .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;
+  box-shadow:var(--shadow-1);transition:transform .24s var(--ease),box-shadow .24s var(--ease),border-color .2s var(--ease)}
+.why .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--p) 26%,var(--line))}
+.why h3{margin:0 0 6px;font-weight:400;font-size:16px}
+.why p{margin:0;color:var(--t2);font-size:13.5px;line-height:1.8}
+.kva{margin-top:16px;display:grid;gap:8px}
+.kva div{display:flex;gap:10px;font-size:13px;color:var(--t2)}
+.kva b{color:var(--p);font-weight:400;font-family:var(--mono);font-size:12px;padding-top:2px}
 
-  /* 安装 */
-  .steps{counter-reset:s;display:grid;gap:11px;max-width:740px;margin:0 auto}
-  .step{counter-increment:s;position:relative;padding:17px 20px 17px 58px;
-    background:var(--glass);border:1px solid var(--glass-line);border-radius:14px;font-size:14px;
-    backdrop-filter:var(--blur)}
-  .step::before{content:counter(s);position:absolute;left:19px;top:16px;width:25px;height:25px;
-    border-radius:8px;display:grid;place-items:center;background:rgba(91,141,255,.15);
-    color:var(--accent);font-size:12.5px;font-weight:700}
-  .step code{background:rgba(91,141,255,.12);color:var(--accent);padding:1px 7px;border-radius:5px;
-    font-size:12.5px;font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+/* ── 能力 ─────────────────────────────────────────────────── */
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media (min-width:960px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;
+  box-shadow:var(--shadow-1);transition:transform .24s var(--ease),box-shadow .24s var(--ease),border-color .2s var(--ease)}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--p) 30%,var(--line))}
+.card .ico{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--p-soft);
+  color:var(--p);font-size:16px;margin-bottom:12px;transition:transform .3s var(--ease)}
+.card:hover .ico{transform:rotate(-6deg) scale(1.06)}
+.card h3{margin:0 0 6px;font-weight:400;font-size:15.5px}
+.card p{margin:0;color:var(--t2);font-size:13.5px;line-height:1.75}
+.flag{display:inline-block;margin-top:10px;font-size:11.5px;color:var(--warn);
+  border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);
+  background:color-mix(in srgb,var(--warn) 8%,transparent);border-radius:4px;padding:1px 6px}
 
-  /* 日志 */
-  .log-list{max-width:820px;margin:0 auto;display:grid;gap:2px}
-  .log-item{display:grid;grid-template-columns:110px 1fr;gap:18px;padding:16px 0;
-    border-bottom:1px solid var(--glass-line)}
-  .log-item:last-child{border-bottom:0}
-  .log-ver{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--accent);padding-top:2px}
-  .log-body{font-size:13.5px;color:var(--text2);line-height:1.7}
-  .log-body b{color:var(--text);font-weight:620}
+/* ── 三套界面 ─────────────────────────────────────────────── */
+.faces{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:760px){.faces{grid-template-columns:repeat(3,1fr)}}
+.face{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;
+  transition:transform .26s var(--ease),box-shadow .26s var(--ease),border-color .2s var(--ease)}
+.face:hover{transform:translateY(-3px);box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--p) 30%,var(--line))}
+.screen{height:154px;border-radius:var(--r);border:1px solid var(--line-2);background:var(--card-2);
+  padding:12px;display:grid;gap:7px;align-content:start;position:relative;overflow:hidden}
+.screen i{display:block;height:6px;border-radius:3px;background:var(--t3);opacity:.22}
+.screen i.t{height:9px;width:52%;opacity:.42;background:var(--t1)}
+.screen i.w70{width:70%} .screen i.w45{width:45%}
+.screen .chip{height:20px;border-radius:5px;background:var(--p);opacity:.14;margin-top:4px}
+.screen.v2 i{height:22px;border-radius:6px;opacity:.16;background:var(--t1)}
+.screen.v3{place-items:center;align-content:center}
+.screen.v3 .ring{width:72px;height:72px;border-radius:50%;border:5px solid var(--p);
+  border-right-color:transparent;border-bottom-color:transparent;opacity:.5;transform:rotate(30deg);margin-bottom:4px}
+.face h4{margin:12px 0 4px;font-weight:400;font-size:15px}
+.face p{margin:0;color:var(--t2);font-size:13px;line-height:1.75}
+.face .who{display:inline-block;margin-top:8px;font-size:11.5px;color:var(--t3);font-family:var(--mono)}
 
-  footer{border-top:1px solid var(--glass-line);padding:40px 0;color:var(--dim);font-size:13px}
-  footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
-  footer .links{display:flex;gap:20px}
-  footer a:hover{color:var(--text)}
-  .disclaimer{margin-top:24px;padding:16px 20px;border-radius:14px;background:var(--glass);
-    border:1px solid var(--glass-line);color:var(--text2);font-size:12.5px;line-height:1.75;text-align:center}
+/* ── 实现方式 ─────────────────────────────────────────────── */
+.tech{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:860px){.tech{grid-template-columns:1fr 1fr}}
+.tech-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px}
+.tech-box h3{margin:0 0 10px;font-weight:400;font-size:15.5px;display:flex;align-items:center;gap:8px}
+.tech-box ul{margin:0;padding:0;list-style:none}
+.tech-box li{padding:8px 0;border-bottom:1px dashed var(--line-2);font-size:13.5px;color:var(--t2)}
+.tech-box li:last-child{border-bottom:0}
+.tech-box li b{color:var(--t1);font-weight:400}
 
-  /* 入场动画 */
-  html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.2,.7,.3,1), transform .6s cubic-bezier(.2,.7,.3,1)}
-  .reveal.in{opacity:1;transform:none}
+/* ── 安装 ─────────────────────────────────────────────────── */
+.install{display:grid;gap:18px;grid-template-columns:1fr}
+@media (min-width:900px){.install{grid-template-columns:1.05fr .95fr;align-items:start}}
+.steps{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.step{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line-2)}
+.step:last-child{border-bottom:0}
+.step .n{width:24px;height:24px;border-radius:50%;background:var(--p-soft);color:var(--p);
+  display:grid;place-items:center;font-family:var(--mono);font-size:12px;margin-top:2px}
+.step h4{margin:0 0 4px;font-weight:400;font-size:14.5px}
+.step p{margin:0;color:var(--t2);font-size:13px;line-height:1.75}
+.codewrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.codewrap .ch{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line-2);
+  font-size:12.5px;color:var(--t2);font-family:var(--mono)}
+pre{margin:0;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.9;
+  color:var(--t2);background:var(--card-2)}
+pre b{color:var(--t1);font-weight:400} pre .c{color:var(--t3)} pre .s{color:var(--ok)}
 
-  /* ================= 动效基调（2026-12-05） =================
-     一期只做三件事：进场更连贯、交互有手感、尊重系统的"减少动态效果"。
-     曲线统一用强 ease-out；所有过渡只动 transform / opacity（GPU 合成，不触发重排）。 */
-  :root{
-    --ease-out:cubic-bezier(.23,1,.32,1);
-    --ease-in-out:cubic-bezier(.77,0,.175,1);
-    --dur-1:140ms;   /* 按压、颜色 */
-    --dur-2:220ms;   /* 小元素进出 */
-    --dur-3:300ms;   /* 卡片、区块 */
-  }
+/* ── FAQ ──────────────────────────────────────────────────── */
+.faq{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+details{border-bottom:1px solid var(--line-2)}
+details:last-child{border-bottom:0}
+summary{list-style:none;cursor:pointer;padding:15px 18px;font-size:14.5px;display:flex;align-items:center;gap:10px;
+  transition:color .18s var(--ease)}
+summary::-webkit-details-marker{display:none}
+summary .q{width:22px;height:22px;border-radius:6px;background:var(--p-soft);color:var(--p);
+  display:grid;place-items:center;font-size:11px;font-family:var(--mono);flex:none}
+summary .arw{margin-left:auto;color:var(--t3);transition:transform .26s var(--ease);font-size:12px}
+details[open] summary .arw{transform:rotate(90deg)}
+details[open] summary{color:var(--p)}
+details p{margin:0;padding:0 18px 16px 50px;color:var(--t2);font-size:13.5px;line-height:1.85}
 
-  /* 进场：从略微下方 + 轻微缩小浮上来，比纯位移更有"落位"感 */
-  html.js .reveal{opacity:0;transform:translate3d(0,16px,0) scale(.985);
-          transition:opacity var(--dur-3) var(--ease-out),transform var(--dur-3) var(--ease-out)}
-  .reveal.in{opacity:1;transform:none}
+/* ── 记录 ─────────────────────────────────────────────────── */
+.logs{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.log{padding:16px 18px;border-bottom:1px solid var(--line-2)}
+.log:last-child{border-bottom:0}
+.log .head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.log .ver{font-family:var(--mono);font-size:12px;color:var(--p);background:var(--p-soft);border-radius:4px;padding:2px 7px}
+.log time{font-family:var(--mono);font-size:11.5px;color:var(--t3);margin-left:auto}
+.log .body{color:var(--t2);font-size:13.5px;line-height:1.85;white-space:pre-wrap}
 
-  @media (prefers-reduced-motion: reduce){
-    html.js .reveal{opacity:1!important;transform:none!important}
-  }
+/* ── 收尾 ─────────────────────────────────────────────────── */
+.tail{padding:44px 0 36px;border-top:1px solid var(--line);background:var(--card)}
+.notice{border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:var(--r);
+  background:var(--card-2);padding:14px 16px;color:var(--t2);font-size:13px;line-height:1.85}
+.notice b{color:var(--t1);font-weight:400}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:18px;font-size:12.5px;color:var(--t3)}
+.foot a{color:var(--t2);border-bottom:1px solid var(--line)}
+.foot a:hover{color:var(--p);border-color:var(--p)}
+.foot .sp{margin-left:auto}
 
-  /* 卡片与按钮：悬停微抬、按压回缩 —— 手指/指针必须得到响应 */
-  .card,.feat,.log-item,.btn,a.btn{
-    transition:transform var(--dur-2) var(--ease-out),
-               box-shadow var(--dur-2) var(--ease-out),
-               background-color var(--dur-1) linear;
-  }
-  @media (hover:hover) and (pointer:fine){
-    .card:hover,.feat:hover{transform:translateY(-3px)}
-    .btn:hover{transform:translateY(-1px)}
-  }
-  .card:active,.feat:active,.btn:active{transform:scale(.97)}
-
-  /* 顶部导航里的链接：下划线用 scaleX 展开，不动布局 */
-  .links a{position:relative}
-  .links a::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;
-    background:currentColor;transform:scaleX(0);transform-origin:left;
-    transition:transform var(--dur-2) var(--ease-out)}
-  .links a:hover::after{transform:scaleX(1)}
-
-  /* 尊重系统设置：不追求"关掉动画"，而是换成更柔和的淡入淡出 */
-  @media (prefers-reduced-motion:reduce){
-    .reveal{transform:none;transition:opacity 180ms linear}
-    .card:hover,.feat:hover,.btn:hover,.card:active,.feat:active,.btn:active{transform:none}
-    .bg span{animation:none}
-    .links a::after{transition:none}
-  }
-
-
-  .thanks-note{margin-top:18px;font-size:13px;color:var(--dim)}
-
-<noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
+/* ── 入场：只做位移，不做透明度 ─────────────────────────────
+   透明度入场一旦依赖脚本（IntersectionObserver / 加类），脚本没跑或被拦，
+   内容就永久停在 opacity:0 —— 表现就是"只有开头结尾能看见"。
+   这里改成纯 CSS 的位移动画：元素任何时刻都是可见的，最差也只是不动。 */
+@keyframes rise{from{transform:translateY(10px)}to{transform:none}}
+.up{animation:rise .55s var(--ease) both}
+@media (prefers-reduced-motion:reduce){
+  .up{animation:none!important}
+  .watch .face,.watch .hand{animation:none!important}
+  html{scroll-behavior:auto}
+}
+@media (max-width:640px){
+  body{font-size:15.5px}.nav{display:none}.hero{padding:36px 0 32px}
+  .sec-h{flex-wrap:wrap}.sec-h .d{margin-left:0;text-align:left}
+  section{padding:38px 0}.stats{grid-template-columns:1fr 1fr}
+}
+</style>
 </head>
 <body>
+<div class="progress" id="prog"></div>
 
-<div class="bg"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
-
-<nav>
+<header class="top">
   <div class="wrap">
-    <div class="logo"><span class="logo-mark">M</span><span>MIMU Pro</span></div>
-    <div class="navlinks">
-      <a href="#features">功能</a>
-      <a href="#styles">界面</a>
+    <a class="logo" href="#top">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--p)"/><path d="M9 22V10.5l7 7 7-7V22" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <b>MIMU Pro</b>
+    </a>
+    <span class="tag" id="verTag">3.0.1</span>
+    <nav class="nav" id="nav">
+      <a href="#why">缘起</a>
+      <a href="#ability">能力</a>
+      <a href="#faces">界面</a>
       <a href="#install">安装</a>
-      <a href="#changelog">更新</a>
-      <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
-    </div>
-  </div>
-</nav>
-
-<header class="hero">
-  <div class="wrap">
-    <span class="pill"><span class="dot"></span><span id="verPill">正在获取最新版本…</span></span>
-    <h1>把锁死的<br><span class="grad">手表系统重新打开</span></h1>
-    <p class="lead">
-      面向搭载 MIMU UI 的插卡智能手表的本地增强工具集。
-      性能调度、快充加速、护眼、投屏、设置注入、无障碍守护 ——
-      所有能力都在设备本地完成，不依赖任何云端服务。
-    </p>
-    <div class="cta">
-      <a class="btn btn-primary" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">↓ 下载最新版</a>
-      <a class="btn btn-ghost" href="https://github.com/Criwoma/MIMU-Pro">★ 查看源码</a>
-    </div>
-    <div class="meta">
-      <span>Android 8.1+</span><span>·</span>
-      <!-- ★ 2026-11-29：原来这里写着 "Kotlin / Compose"，属于技术栈名（项目铁律 5 禁止），已去掉 -->
-      <span>368×448 圆屏适配</span><span>·</span>
-      <span id="metaSize">APK 约 2.9 MB</span><span>·</span>
-      <span>需 Root + 模块框架</span>
-    </div>
+      <a href="#faq">问答</a>
+      <a href="#logs">记录</a>
+    </nav>
+    <a class="btn btn-p" id="dlTop" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">下载</a>
   </div>
 </header>
 
-<section id="features">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div class="kicker">Capabilities</div>
-      <h2>该有的都有</h2>
-      <p>每一项都针对小屏手表的使用场景做过取舍</p>
-    </div>
-    <div class="grid">
+<main id="top">
 
-      <div class="card reveal">
-        <div class="ico">🎛️</div><h3>三套界面</h3>
-        <p>MIMUX、手表适配、AI 自绘三套风格随时切换，功能清单共用一份，不会出现“这套有、那套没有”。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">⚡</div><h3>性能调度</h3>
-        <p>节能 / 均衡 / 高性能三档，按本机实际最高频率自适应计算，按负载升降，不锁死频率。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🔋</div><h3>快充加速</h3>
-        <p>通过充电 IC 节点提升目标电流，4 档可选；设备不支持可写节点时明确置灰。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🌙</div><h3>护眼模式</h3>
-        <p>全屏琥珀色遮罩，不依赖 HAL 色彩矩阵即可生效，6 档浓度可调。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">📡</div><h3>无线投屏</h3>
-        <p>读取系统 WFD 状态与已发现设备，连接交由系统投屏页完成，兼容 Miracast。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">💊</div><h3>灵动通知</h3>
-        <p>通知以胶囊形态浮在状态栏，支持媒体进度与自定义背景，可设定最多显示条数。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">📱</div><h3>侧边栏</h3>
-        <p>屏幕边缘热区唤出应用快捷栏，两组可切换，不占桌面空间。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🎨</div><h3>主题中心</h3>
-        <p>内置与已装主题点选即生效，可导入主题包；深浅色、壁纸、玻璃与底栏一并跟随。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🛍️</div><h3>市场</h3>
-        <p>应用与主题统一下载；可刷新清单、提交自己的作品，投稿经审核后才会上架。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🧭</div><h3>使用向导</h3>
-        <p>四页讲清界面风格、两项权限、常用入口与投稿流程；首次启动自动打开，之后可随时重看。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🔐</div><h3>权限询问窗</h3>
-        <p>把系统的授权弹窗换成黑底卡片与整宽胶囊按钮，授权逻辑仍走系统原路径。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">👟</div><h3>步数改写</h3>
-        <p>把计步应用最近七天的记录改写为指定值（预设或自定义），目标步数不变，圆环随之变化。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🛡️</div><h3>无障碍守护</h3>
-        <p>系统十几秒后自动关闭无障碍？在写入点同步拦截并写回，附完整调用栈。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🧩</div><h3>设置注入</h3>
-        <p>在系统设置里注入 MIMU Pro 入口，不用单独找图标。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🔍</div><h3>诊断工具</h3>
-        <p>注入自检、无障碍抓栈、通知测试、一键导出报告。</p>
+  <!-- ══ 头屏 ══ -->
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><i>◍</i>模块化增强 · 开源 · GPL-3.0</span>
+        <h1>让这块手表，<br>再<em>称手</em>一点。</h1>
+        <p class="lead">
+          它只有 368×448，圆角还吃掉四个角。系统能做的事很多，界面却只给了一小半。
+          MIMU Pro 把性能、快充、护眼、通知、主题与市场收进一处，并按这块屏重排了三套界面；
+          功能清单共用一份，换来换去也不会丢东西。
+        </p>
+        <div class="cta">
+          <a class="btn btn-p" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">下载最新版</a>
+          <a class="btn btn-g" href="https://github.com/Criwoma/MIMU-Pro">查看源码</a>
+          <span class="meta" id="verMeta">正在获取版本…</span>
+        </div>
+
+        <div class="stats">
+          <div><b>14</b><span>项能力</span></div>
+          <div><b>3</b><span>套界面</span></div>
+          <div><b>0</b><span>采集行为</span></div>
+          <div><b>GPL</b><span>开源许可</span></div>
+        </div>
       </div>
 
-    </div>
-  </div>
-</section>
-
-<section id="styles">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div class="kicker">Interface</div>
-      <h2>三套界面，随时切换</h2>
-      <p>同一份功能，三种操作感受</p>
-    </div>
-    <div class="styles">
-
-      <div class="style-card reveal">
-        <span class="tag">默认</span>
-        <h3>手表适配版</h3>
-        <p>面向小圆屏与大表冠操作优化，滚动列表沿弧线排列。</p>
-        <ul>
-          <li>ScalingLazyColumn 弧形滚动</li>
-          <li>Chip 分类导航</li>
-          <li>滚动有"贴着手腕转"的手感</li>
-        </ul>
-      </div>
-
-      <div class="style-card reveal">
-        <span class="tag">表单友好</span>
-        <h3>MIMUX</h3>
-        <p>基于系统级组件，适合伪装、投屏、控制台这类完整表单。</p>
-        <ul>
-          <li>SuperSwitch / SuperArrow 官方组装件</li>
-          <li>分组卡片 + 分隔线结构</li>
-          <li>与系统设置一致的操作习惯</li>
-        </ul>
-      </div>
-
-      <div class="style-card reveal">
-        <span class="tag">高密度</span>
-        <h3>AI 风格</h3>
-        <p>自绘布局，信息密度更高，支持深色与浅色。</p>
-        <ul>
-          <li>深色：深蓝渐变 / 浅色：近白灰蓝</li>
-          <li>紫色强调色，卡片式排布</li>
-          <li>设置 → 外观 可随时切换</li>
-        </ul>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<section id="install">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div class="kicker">Getting started</div>
-      <h2>安装</h2>
-      <p>需要 Root 与模块框架（已在主流框架上验证）</p>
-    </div>
-    <div class="steps">
-      <!-- ★ 2026-11-29：APK 名改成动态读取；框架名按铁律 5 换成通用说法 -->
-      <div class="step reveal">下载并安装 APK（<code id="apkName">最新发行版</code>）</div>
-      <div class="step reveal">授予<strong>通知使用权</strong>；<strong>悬浮窗</strong>会由 Root 自动授权，不用手动去设置里开</div>
-      <div class="step reveal">安装模块框架（已在主流框架上验证）并在其中启用 MIMU Pro 模块</div>
-      <div class="step reveal">作用域勾选：<code>com.android.settings</code>、<code>com.android.systemui</code></div>
-      <div class="step reveal">重启设备，让系统进程中的 Hook 生效</div>
-    </div>
-  </div>
-</section>
-
-<section id="changelog">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div class="kicker">Changelog</div>
-      <h2>版本记录</h2>
-      <p>按批次发布，每个版本的改动都记录在这里</p>
-    </div>
-    <div class="log-list" id="logList">
-      <div class="log-item reveal">
-        <div class="log-ver">Beta1</div>
-        <div class="log-body">
-          <b>首个公开发行版本。</b>包含性能调度、快充加速、护眼、投屏、系统伪装、
-          WebView 切换、无障碍守护、设置注入、侧边栏、Root 控制台、应用市场。
-          三套可切换界面；市场与更新通过 GitHub 分发；上传的内容会先进行审核，
-          通过后才会上架；GPL-3.0 开源。
+      <div class="side">
+        <div class="watch">
+          <div class="face"><div class="hand"></div><div class="cap"></div></div>
+          <span class="lbl">368×448 · 184dpi</span>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span class="dot"></span>设备档案</div>
+          <table>
+            <tr><td>系统</td><td>MIMU UI 2.1.1</td></tr>
+            <tr><td>内核</td><td>Android 8.1</td></tr>
+            <tr><td>权限</td><td>需 Root 与框架</td></tr>
+            <tr><td>安装包</td><td id="apkName">—</td></tr>
+          </table>
         </div>
       </div>
     </div>
   </div>
-</section>
 
+  <hr class="hr">
 
-<section id="thanks">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div class="kicker">Thanks</div>
-      <h2>致谢</h2>
-      <p>这个项目站在很多人的肩膀上</p>
-    </div>
-    <div class="feats">
-      <div class="card reveal"><h3>界面基础</h3>
-        <p>miuix for Compose —— 配色、圆角与组件的视觉语言来源。</p></div>
-      <div class="card reveal"><h3>动效与编排</h3>
-        <p>Compose Animation、Haze 的毛玻璃实现，以及大量写动效的开源实践。</p></div>
-      <div class="card reveal"><h3>字体</h3>
-        <p>霞鹜文楷（LXGW WenKai，SIL OFL）：本站与推荐的中文阅读字体。</p></div>
-      <div class="card reveal"><h3>框架与工具</h3>
-        <p>YukiHookAPI、AndroidX、JetBrains 工具链，以及所有提交过代码的人。</p></div>
-    </div>
-    <p class="thanks-note reveal">完整的第三方清单（含版本与许可证）收录在应用的「关于 · 致谢」里。</p>
-  </div>
-</section>
+  <!-- ══ 缘起 ══ -->
+  <section id="why">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">01 / 缘起</span>
+        <h2>不是重做系统，是把它欠的几件补上</h2>
+        <span class="d">模块只在需要的地方注入，退出应用即回到原样。</span>
+      </div>
 
-<footer>
-  <div class="wrap">
-    <div>© 2026 MIMU Pro Contributors · GPL-3.0</div>
-    <div class="links">
-      <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
-      <a href="https://github.com/Criwoma/MIMU-Pro/releases">发行版</a>
-      <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/CHANGELOG.md">变更记录</a>
+      <div class="why">
+        <div class="card up">
+          <h3>系统给了，但没有开关</h3>
+          <p>性能档、充电电流、护眼色温，底层都有节点可写，界面里却没有入口。我们把这些节点接到一处，
+             能写就写，写不动就明确置灰 —— 不假装成功。</p>
+        </div>
+        <div class="card up">
+          <h3>368 宽的屏幕，装不下手机的排法</h3>
+          <p>圆角吃掉四角、一行只放得下五六个字。三套界面都是按这块屏重新排的，
+             不是把手机布局缩一缩 —— 缩出来的东西，字会糊、按钮会点不中。</p>
+        </div>
+        <div class="card up">
+          <h3>散落的功能，收进一处</h3>
+          <p>通知、主题、市场、投稿、向导，原本各在各的角落。现在共用一份功能清单，
+             三套界面互为镜像：不会出现"这套有、换过去就找不到"。</p>
+        </div>
+      </div>
+
+      <div class="kva up">
+        <div><b>01</b><span>不采集：没有统计 SDK，没有上报接口，联网只用于更新、市场与字体下载。</span></div>
+        <div><b>02</b><span>不改分区：所有改动都是运行时注入或写节点，重启即恢复。</span></div>
+        <div><b>03</b><span>可关可退：每一项能力都有开关，关掉后进程里不再安装对应钩子。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="hr">
+
+  <!-- ══ 能力 ══ -->
+  <section id="ability">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">02 / 能力</span>
+        <h2>十四项，分四类</h2>
+        <span class="d">标「实验」的是这两版新加的，首次使用建议先读页面上的说明。</span>
+      </div>
+
+      <p class="quote up">同一份清单，三种排法。<em>切过去，不会少一格。</em></p>
+
+      <div class="grid">
+        <div class="card up wide"><div class="ico">◍</div><h3>三套界面</h3>
+          <p>MIMUX、手表适配、AI 自绘；功能项共用一份清单，谁都不会少一格。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>主题中心</h3>
+          <p>内置与已装主题点选即生效，可导入主题包；深浅色、壁纸、玻璃一并跟随。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>灵动通知</h3>
+          <p>通知以胶囊浮在状态栏，支持媒体进度与自定义背景，可限条数。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>侧边栏</h3>
+          <p>屏幕边缘热区唤出快捷栏，两组可切换，不占桌面。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>性能三档</h3>
+          <p>节能、均衡、高性能；按本机实际最高频自适应，按负载升降，不锁频。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>快充加速</h3>
+          <p>经充电 IC 节点提升目标电流，四档可选；节点不可写时明确置灰。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>护眼模式</h3>
+          <p>全屏琥珀遮罩，不依赖 HAL 色彩矩阵，六档浓度。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>无线投屏</h3>
+          <p>读 WFD 状态与已发现设备，连接交给系统投屏页，兼容 Miracast。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>市场</h3>
+          <p>应用与主题统一下载；可刷新清单、提交作品，投稿经审核才上架。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>使用向导</h3>
+          <p>四页讲清界面、权限、常用入口与投稿；首启自动打开，之后可重看。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>权限询问窗</h3>
+          <p>把系统授权弹窗换成黑底卡片与整宽胶囊；授权逻辑仍走系统原路径。</p>
+          <span class="flag">实验</span></div>
+        <div class="card up"><div class="ico">◍</div><h3>步数改写</h3>
+          <p>改写计步应用最近七天的记录，目标步数不动，圆环随之变化。</p>
+          <span class="flag">实验</span></div>
+        <div class="card up"><div class="ico">◍</div><h3>无障碍守护</h3>
+          <p>系统自动关闭无障碍时，在写入点拦下并写回，附完整调用栈。</p></div>
+        <div class="card up"><div class="ico">◍</div><h3>诊断与作用域</h3>
+          <p>注入自检、抓栈、通知测试；作用域页列清要进哪些进程，可一键跳框架。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="hr">
+
+  <!-- ══ 界面 ══ -->
+  <section id="faces" class="alt">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">03 / 界面</span>
+        <h2>同一台表，三种脾气</h2>
+        <span class="d">随时切换、不用重启；三套的功能项由同一份清单保证一致。</span>
+      </div>
+
+      <div class="faces">
+        <div class="face up">
+          <div class="screen"><i class="t"></i><i class="w70"></i><i></i><i class="w45"></i><i class="w70"></i><div class="chip"></div></div>
+          <h4>MIMUX</h4>
+          <p>基于开源的 Miuix 组件库搭出来的界面：分组卡片、大开关、单色强调。
+             它不是系统自带那套，而是把手机上熟悉的操作搬过来 —— 组件来自开源仓库，
+             我们只按这块屏重排。</p>
+          <span class="who">Miuix · 默认</span>
+        </div>
+        <div class="face up">
+          <div class="screen v2"><i></i><i></i><i></i><i></i></div>
+          <h4>手表适配</h4>
+          <p>深色大行、圆角卡片，字号与行高按 368×448 重排过。
+             手指在弧面上划，目标比像素更该被考虑。</p>
+          <span class="who">深色 · 单手</span>
+        </div>
+        <div class="face up">
+          <div class="screen v3"><div class="ring"></div><i class="w45"></i></div>
+          <h4>AI 自绘</h4>
+          <p>浅底、大标题、底部浮栏。留白多、层级靠字号拉开，
+             更像"设计稿自己活过来"，也更适合看信息。</p>
+          <span class="who">浅色 · 阅读</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="hr">
+
+  <!-- ══ 实现方式 ══ -->
+  <section id="tech">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">04 / 实现</span>
+        <h2>它到底改了什么，以及不做什么</h2>
+        <span class="d">开源仓库里每一处注入都有注释说明原因，包括踩过的坑。</span>
+      </div>
+
+      <div class="tech">
+        <div class="tech-box up">
+          <h3>会注入的地方</h3>
+          <ul>
+            <li><b>系统设置</b>　注入入口卡片与捷径，让工具像系统功能一样待在设置里。</li>
+            <li><b>系统界面</b>　灵动通知与侧边栏挂在状态栏窗口；权限窗换皮在包安装器里。</li>
+            <li><b>system_server</b>　只在无障碍被关闭的写入点拦截，异常一律放行原逻辑。</li>
+            <li><b>计步应用</b>　用它自己的偏好接口改写记录（从外部改文件会被 SELinux 挡下）。</li>
+          </ul>
+        </div>
+        <div class="tech-box up">
+          <h3>明确不做的</h3>
+          <ul>
+            <li><b>不常驻后台</b>　没有自启服务，没有守护进程，退出即结束。</li>
+            <li><b>不上传</b>　不带统计与崩溃上报；联网仅用于检查更新、市场与字体。</li>
+            <li><b>不改系统分区</b>　全部运行时生效，卸载后系统回到原样。</li>
+            <li><b>不绕过授权</b>　权限窗只换外观，点「允许」仍由系统自己写权限状态。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="hr">
+
+  <!-- ══ 安装 ══ -->
+  <section id="install">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">05 / 安装</span>
+        <h2>四步，然后重启一次</h2>
+        <span class="d">需要已 Root 并装有框架；没有的话，装上也只会是一个空壳。</span>
+      </div>
+
+      <div class="install">
+        <div class="steps">
+          <div class="step up"><span class="n">1</span><div><h4>下载 APK</h4><p>从 Releases 取最新包；发行页同时列出这一版的改动。</p></div></div>
+          <div class="step up"><span class="n">2</span><div><h4>安装并打开</h4><p>首启会走四页向导：界面怎么切、给了哪两项权限、常用入口在哪。</p></div></div>
+          <div class="step up"><span class="n">3</span><div><h4>在框架里启用模块</h4><p>推荐作用域已写进模块声明，启用时预先勾选；没生效就去「作用域」页看清单。</p></div></div>
+          <div class="step up"><span class="n">4</span><div><h4>重启一次</h4><p>系统界面与设置这类进程在开机时加载模块，重启后才全部生效。</p></div></div>
+        </div>
+
+        <div class="codewrap up">
+          <div class="ch">检查注入是否成功</div>
+          <pre><span class="c"># 有 MIMUPro 的行 = 已注入</span>
+<b>adb</b> shell logcat -d | <b>grep</b> MIMUPro
+
+<span class="c"># 期望输出（节选）</span>
+MIMUPro: engine=..., entry=...
+<span class="s">MIMUPro/WalkSteps</span> installed
+<span class="s">MIMUPro/SettingsList</span> installed</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="hr">
+
+  <!-- ══ 问答 ══ -->
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">06 / 问答</span>
+        <h2>常被问到的几件事</h2>
+        <span class="d">答不上来的，去仓库的 Issues 里问，通常比猜快。</span>
+      </div>
+
+      <div class="faq up">
+        <details>
+          <summary><span class="q">Q1</span>一定要 Root 吗？<span class="arw">›</span></summary>
+          <p>是。模块要注入系统进程，没有 Root 与框架就只能在应用内看到界面，功能不会生效。
+             如果只是想看界面长什么样，装上也能翻，但那不是它的用法。</p>
+        </details>
+        <details>
+          <summary><span class="q">Q2</span>启用模块后哪些功能没生效？<span class="arw">›</span></summary>
+          <p>八成都出在作用域：权限窗要进包安装器、步数改写要进计步应用、灵动通知要进系统界面。
+             「设置 → 作用域」里列了完整清单，也能一键跳到框架里勾选。勾完建议重启一次。</p>
+        </details>
+        <details>
+          <summary><span class="q">Q3</span>步数改写会改坏我原来的记录吗？<span class="arw">›</span></summary>
+          <p>会。它把最近七天的记录整体写成设定值，原始数据不做备份，关掉改写也不会自动还原。
+             目标步数（4600）保持不动，所以圆环完成度会跟着新数字变 —— 这是刻意的，为的是观感自洽。</p>
+        </details>
+        <details>
+          <summary><span class="q">Q4</span>三套界面能混着用吗？<span class="arw">›</span></summary>
+          <p>可以，随时切、即时生效。三套共用同一份功能清单与同一套页面实现，
+             不会出现"这套有、那套没有"；差别只在排版与配色。</p>
+        </details>
+        <details>
+          <summary><span class="q">Q5</span>楷体是哪来的？<span class="arw">›</span></summary>
+          <p>霞鹜文楷（LXGW WenKai），SIL OFL 授权，可自由使用。安装包没有内置这份字体（单文件约 26 MB），
+             而是联网时在后台下载一份存在应用私有目录，供标题使用；下不到就回落到系统字体，不影响任何功能。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <hr class="hr">
+
+  <!-- ══ 记录 ══ -->
+  <section id="logs" class="alt">
+    <div class="wrap">
+      <div class="sec-h up">
+        <span class="k">07 / 记录</span>
+        <h2>版本记录</h2>
+        <span class="d">顶部那条由 GitHub Releases 实时拉取；拉不到就显示这里的手写记录。</span>
+      </div>
+      <div class="logs" id="logList">
+        <div class="log up">
+          <div class="head"><span class="ver">Beta3.0</span><time>2026-12-05</time></div>
+          <div class="body">第三轮大改：三套界面统一到同一份功能清单，切过去不再缺页；
+主题中心、市场与使用向导成形；性能档恢复节能 / 均衡 / 高性能三档，并修正取档方向。
+底栏与设置页按这块屏重排。</div>
+        </div>
+        <div class="log up">
+          <div class="head"><span class="ver">Beta2.8.1</span><time>2026-11-29</time></div>
+          <div class="body">修复轮：不新增功能，集中处理上一版留下的边角问题
+（版本比较、设置搜索、灵动通知的显示条件）。</div>
+        </div>
+        <div class="log up">
+          <div class="head"><span class="ver">Beta2.2</span><time>2026-11-29</time></div>
+          <div class="body">更新识别修复与设置搜索重做；把「关于」与「诊断」合并成一页，
+避免同一类信息散在多个入口。</div>
+        </div>
+        <div class="log up">
+          <div class="head"><span class="ver">Beta1</span><time>2026-11-29</time></div>
+          <div class="body">首个公开发行版本（v1.0-beta1）：性能调度、快充加速、护眼、投屏、
+无障碍守护、设置注入、侧边栏与市场；三套可切换界面自此起步。GPL-3.0 开源，
+仅限学习与技术研究。</div>
+        </div>
+    </div>
+  </section>
+
+  <div class="tail">
+    <div class="wrap">
+      <div class="notice up">
+        <b>许可与风险。</b>本项目以 GPL-3.0 发布，仅供学习与技术研究，禁止任何形式的商业盈利行为。
+        模块会注入系统进程，请自行评估风险；出问题先看「作用域」页与运行日志，
+        反馈时带上设备型号与模块版本会快很多。
+      </div>
+      <div class="foot">
+        <span>© 2026 MIMU Pro Contributors</span>
+        <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
+        <a href="https://github.com/Criwoma/MIMU-Pro/releases">Releases</a>
+        <span class="sp">GPL-3.0 · 仅限学习研究</span>
+      </div>
     </div>
   </div>
-  <div class="wrap">
-    <div class="disclaimer">
-      MIMU Pro 会修改系统属性并注入系统进程，存在导致设备异常的风险，使用前请自行评估并做好备份。<br>
-      本项目仅供学习与技术研究，禁止任何形式的商业盈利行为。
-    </div>
-  </div>
-</footer>
+
+</main>
 
 <script>
-/* 滚动入场：轻量 IntersectionObserver，不引任何库 */
+/* 阅读进度 + 当前章节高亮 */
 (function () {
-  var els = document.querySelectorAll('.reveal');
-  if (!('IntersectionObserver' in window)) {
-    els.forEach(function (e) { e.classList.add('in'); });
-    return;
+  var prog = document.getElementById('prog');
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+
+  function onScroll() {
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var p = max > 0 ? (h.scrollTop || document.body.scrollTop) / max : 0;
+    if (prog) prog.style.width = (p * 100).toFixed(2) + '%';
+
+    var idx = -1, y = (h.scrollTop || 0) + 90;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) idx = i; });
+    links.forEach(function (a, i) { a.classList.toggle('on', i === idx); });
   }
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (en) {
-      if (en.isIntersecting) {
-        en.target.classList.add('in');
-        io.unobserve(en.target);
-      }
-    });
-  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-  els.forEach(function (e, i) {
-    e.style.transitionDelay = (i % 4) * 60 + 'ms';
-    io.observe(e);
-  });
-  /* 保险：某些内嵌浏览器里 observe 不回调，超过 1.2 秒还没显形的直接放出来 */
-  setTimeout(function () {
-    var left = document.querySelectorAll('.reveal:not(.in)');
-    for (var i = 0; i < left.length; i++) left[i].classList.add('in');
-  }, 1200);
+  document.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 })();
 </script>
 
 <script>
-/* ===============================================================
-   首页数据驱动（2026-11-29 升级）
-   ---------------------------------------------------------------
-   以前版本号、APK 大小、下载按钮文案全是手写死的，发新版忘了改就一直
-   显示 "Beta1 / 2.6 MB"。现在直接从 GitHub 读最新发行版：
-     · 版本号、APK 名、大小、下载直链、最新一条更新日志 全部实时联动；
-     · 结果缓存 10 分钟（匿名接口每小时 60 次，刷新页面不至于打满）；
-     · 接口失败就退回页面里写死的默认值 —— 静态站不能因为网络挂了变空白。
-   =============================================================== */
+/* 版本 / 大小 / 下载 / 最新日志：失败就保留写死文案 */
 (function () {
-  var REPO = 'Criwoma/MIMU-Pro';
-  var CACHE_KEY = 'mimu_latest_rel';
-  var TTL = 10 * 60 * 1000;
+  var tag = document.getElementById('verTag');
+  var meta = document.getElementById('verMeta');
+  var name = document.getElementById('apkName');
+  var btn = document.getElementById('dlBtn');
+  var top = document.getElementById('dlTop');
 
-  /* 版本比较：与 App 里的 core/Version.kt 同一套规则
-     ------------------------------------------------------------
-     1) 先比数字段，从头一位一位比，**按数值**（10 > 9，不是按字符）；
-     2) 数字全一样时，不带 beta 的正式版更大；
-     3) 都带 beta 时逐段比标记（数字段 < 字母段）；
-     4) 段少了更小（1.0-alpha < 1.0-alpha.1）。
-     例：Beta2.1 < Beta2.2 < Beta2.10 < 2.2 */
-  var TAG_PREFIX = /^(alpha|beta|rc|pre|preview|dev|snapshot|canary|nightly)/i;
+  fetch('https://api.github.com/repos/Criwoma/MIMU-Pro/releases/latest', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (rel) {
+      if (!rel) { if (meta) meta.textContent = '开源 · GPL-3.0'; return; }
+      var t = rel.tag_name || rel.name || '';
+      var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
+      if (tag) tag.textContent = t;
+      if (meta) meta.textContent = t + (apk ? ' · ' + (apk.size / 1048576).toFixed(1) + ' MB' : '');
+      if (name) name.textContent = apk ? apk.name : t;
+      if (btn) { btn.textContent = '下载 ' + t; if (apk) btn.href = apk.browser_download_url; }
+      if (top && apk) top.href = apk.browser_download_url;
 
-  function parseVer(raw) {
-    var s = String(raw || '').trim().replace(/^[vV]/, '').replace(/^(release|rel)[-_]?/i, '');
-    var pre = [];
-    var m = TAG_PREFIX.exec(s);
-    if (m) { pre.push(m[0].toLowerCase()); s = s.slice(m[0].length); }
-    s = s.replace(/^[-_. +]+/, '');
-    var core = s, tail = '';
-    var cut = s.search(/[-+_]/);
-    if (cut >= 0) { core = s.slice(0, cut); tail = s.slice(cut + 1); }
-    var nums = [];
-    core.split('.').forEach(function (part) {
-      var d = (part.match(/^\d+/) || [''])[0];
-      var rest = part.slice(d.length);
-      if (d) nums.push(parseInt(d, 10) || 0);
-      if (rest) rest.split(/[.\-_]/).forEach(function (x) { if (x) pre.push(x.toLowerCase()); });
-    });
-    if (tail) tail.split(/[.\-_]/).forEach(function (x) { if (x) pre.push(x.toLowerCase()); });
-    return { nums: nums, pre: pre };
-  }
-
-  function cmpVer(a, b) {
-    var x = parseVer(a), y = parseVer(b);
-    var n = Math.max(x.nums.length, y.nums.length);
-    for (var i = 0; i < n; i++) {
-      var p1 = x.nums[i] || 0, q = y.nums[i] || 0;
-      if (p1 !== q) return p1 > q ? 1 : -1;
-    }
-    if (!x.pre.length && y.pre.length) return 1;
-    if (x.pre.length && !y.pre.length) return -1;
-    if (!x.pre.length && !y.pre.length) return 0;
-    var m = Math.max(x.pre.length, y.pre.length);
-    for (var j = 0; j < m; j++) {
-      if (j >= x.pre.length) return -1;
-      if (j >= y.pre.length) return 1;
-      var s1 = x.pre[j], s2 = y.pre[j];
-      var n1 = /^\d+$/.test(s1) ? parseInt(s1, 10) : null;
-      var n2 = /^\d+$/.test(s2) ? parseInt(s2, 10) : null;
-      if (n1 !== null && n2 !== null) { if (n1 !== n2) return n1 > n2 ? 1 : -1; }
-      else if (n1 !== null && n2 === null) return -1;
-      else if (n1 === null && n2 !== null) return 1;
-      else if (s1 !== s2) return s1 > s2 ? 1 : -1;
-    }
-    return 0;
-  }
-
-  function newer(a, b) { return cmpVer(b, a) > 0; }
-
-  function apply(rel) {
-    if (!rel) return;
-    var tag = rel.tag_name || rel.name || '';
-    var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-    var pill = document.getElementById('verPill');
-    if (pill) pill.textContent = tag + ' · 已开源 · GPL-3.0';
-    var btn = document.getElementById('dlBtn');
-    if (btn) {
-      btn.textContent = '↓ 下载 ' + tag;
-      if (apk) btn.href = apk.browser_download_url;
-    }
-    var size = document.getElementById('metaSize');
-    if (size && apk) size.textContent = 'APK ' + (apk.size / 1048576).toFixed(1) + ' MB';
-    var name = document.getElementById('apkName');
-    if (name) name.textContent = apk ? apk.name : tag;
-
-    var list = document.getElementById('logList');
-    if (list && rel.body && !document.getElementById('dynLog')) {
-      var d = document.createElement('div');
-      d.className = 'log-item';
-      d.id = 'dynLog';
-      d.innerHTML = '<div class="log-ver">' + tag + '</div>' +
-        '<div class="log-body"><pre style="white-space:pre-wrap;font:inherit;margin:0">' +
-        rel.body.replace(/[<>&]/g, function (c) {
-          return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
-        }) + '</pre></div>';
-      list.insertBefore(d, list.firstChild);
-    }
-  }
-
-  function fromCache() {
-    try {
-      var raw = localStorage.getItem(CACHE_KEY);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      if (Date.now() - o.t > TTL) return null;
-      return o.v;
-    } catch (e) { return null; }
-  }
-
-  var cached = fromCache();
-  if (cached) { apply(cached); return; }
-
-  fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=100', {
-    headers: { 'Accept': 'application/vnd.github+json' }
-  }).then(function (r) { return r.json(); }).then(function (list) {
-    if (!Array.isArray(list) || !list.length) return;
-    var best = list[0];
-    list.forEach(function (r) { if (newer(best.tag_name, r.tag_name)) best = r; });
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), v: best }));
-    apply(best);
-  }).catch(function () { /* 网络失败：保持页面里写死的默认值 */ });
+      if (rel.body) {
+        var list = document.getElementById('logList');
+        var d = document.createElement('div');
+        d.className = 'log in';
+        d.innerHTML = '<div class="head"><span class="ver"></span><time></time></div><div class="body"></div>';
+        d.querySelector('.ver').textContent = t;
+        d.querySelector('time').textContent = (rel.published_at || '').slice(0, 10);
+        d.querySelector('.body').textContent = rel.body;
+        list.insertBefore(d, list.firstChild);
+      }
+    })
+    .catch(function () { if (meta) meta.textContent = '开源 · GPL-3.0'; });
 })();
 </script>
 </body>
