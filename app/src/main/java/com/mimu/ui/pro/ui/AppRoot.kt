@@ -162,6 +162,9 @@ const val R_THEME_MAKER = "theme-maker"
 /** 使用向导（2026-12-06）。三套界面共用同一份页面实现。 */
 const val R_GUIDE = "guide"
 
+/** 计步步数改写（2026-12-06）。实验能力，三套界面共用同一份实现。 */
+const val R_WALK_STEPS = "walk-steps"
+
 /**
  * 「界面风格」的跳转路由（2026-12-04 补）。
  *
@@ -219,6 +222,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_PLUGIN_GUIDE -> "插件开发指南"
     R_THEME_MAKER -> "主题制作器"
     R_GUIDE -> "使用向导"
+    R_WALK_STEPS -> "步数改写"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -456,6 +460,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
+                        R_WALK_STEPS -> WalkStepsScreen(a)
                         R_GUIDE -> GuideScreen(a) {
                             com.mimu.ui.pro.core.Onboarding.markDone(a)
                             route = ""
@@ -494,6 +499,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                                 },
                                 go = { navTo(it) }
                             )
+                        } else if (cur.direct == "market") {
+                            // 市场这一格没有列表，点进来就是市场页本身
+                            MarketScreen(a)
                         } else if (cur.key == "settings") {
                             SettingsScreen(
                                 a = a,
@@ -1542,21 +1550,6 @@ private fun AppearanceScreen(
             title = "主题中心",
             summary = "选一套皮 · 全局换色与背景",
             onClick = { go(R_THEME) }
-        )
-        HxDivider()
-
-        // ★ 2026-12-06：系统界面（下拉栏 / 面板）的过渡也纳入外观。
-        //   这是实验能力：注入系统界面，改的是时长与缓动，默认关闭，
-        //   打开后立刻重启一次系统界面让它生效（拔掉开关随时可以复位）。
-        var sysMotion by remember { mutableStateOf(com.mimu.ui.pro.core.SysUiMotion.isOn()) }
-        SuperSwitch(
-            title = "系统界面动效",
-            summary = "统一过渡时长与缓动 · 实验 · 开启后重启一次系统界面",
-            checked = sysMotion,
-            onCheckedChange = { v ->
-                sysMotion = com.mimu.ui.pro.core.SysUiMotion.set(v)
-                if (sysMotion) com.mimu.ui.pro.core.SysUiMotion.restart()
-            }
         )
         HxDivider()
 

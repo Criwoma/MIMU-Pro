@@ -93,6 +93,7 @@ import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.GuideScreen
+import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.UiTransitions
@@ -191,6 +192,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
                             r == "theme-center" -> WThemeCenter(a, back) { route = it }
                             r == "theme-maker" -> WThemeMaker(a, back)
+                            r == "walk-steps" -> WalkStepsScreen(a)
                             r == "guide" -> GuideScreen(a) {
                                 com.mimu.ui.pro.core.Onboarding.markDone(a)
                                 route = ""
@@ -540,7 +542,10 @@ private fun WHome(a: MainActivity, go: (String) -> Unit) {
         // 一级 = 分类。点进去才是功能列表 —— 手表上一屏只放 5 行，绝不能堆 15 个功能。
         Catalog.groups.forEachIndexed { i, g ->
             enter(i) {
-                WNav(i, g.title, g.summary, g.icon) { go(Catalog.catRoute(g.key)) }
+                WNav(i, g.title, g.summary, g.icon) {
+                    // 有 direct 的分类（市场）直接落到页面本身，不再进一层列表
+                    go(g.direct ?: Catalog.catRoute(g.key))
+                }
             }
         }
         item {
@@ -606,8 +611,6 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
     // ★ 2026-11-28：AI 版的浅色开关在这里也能调 —— 三套界面的「外观」页面对齐：
     //   以前只有 MIMUX 的设置页有它，切到手表版/AI 版之后就再也找不到。
     var aiLight by remember { mutableStateOf(AiTheme.light) }
-    // 系统界面动效的开关状态（改属性后要重启系统界面才生效，所以这里只是显示）
-    var sysMotion by remember { mutableStateOf(com.mimu.ui.pro.core.SysUiMotion.isOn()) }
 
     WearPage("外观", "当前：${cur.label}", back) {
         // ★ 三套界面**全部可选**（以前这里只有「官方 Wear 界面」和「MIMUX」两项，
@@ -662,18 +665,6 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                 summary = "内置与已装主题 · 点选即生效",
                 icon = Icons.Rounded.Build
             ) { go("theme-center") }
-        }
-        // 系统界面动效：高风险能力，先在页面上讲清代价，再让人自己决定
-        enter(6) {
-            WToggle(
-                title = "系统界面动效",
-                summary = if (sysMotion) "已开启 · 需重启系统界面生效" else "统一过渡时长与缓动（实验）",
-                icon = Icons.Rounded.Visibility,
-                checked = sysMotion
-            ) { v ->
-                sysMotion = com.mimu.ui.pro.core.SysUiMotion.set(v)
-                if (sysMotion) com.mimu.ui.pro.core.SysUiMotion.restart()
-            }
         }
         item {
             Text(

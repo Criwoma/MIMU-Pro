@@ -68,6 +68,7 @@ import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.GuideScreen
+import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.UiTransitions
 import com.mimu.ui.pro.ui.FeatureGroup
 // —— 底栏（AiDock）用到的手绘原语 ——
@@ -154,7 +155,9 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) { key ->
             if (key.startsWith("tab:")) {
-                AiCatPage(a, cur, showBadges = tab == 0) { route = it }
+                // 有 direct 的分类直接渲染目标页（市场），其余仍走分类页
+                if (cur.direct == "market") AMarket(a, back)
+                else AiCatPage(a, cur, showBadges = tab == 0) { route = it }
             } else {
                 when (route) {
                     "appearance" -> WAppearance(a, back) { route = it }
@@ -194,6 +197,7 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   看起来像"这个界面还没做"。
                     "theme-center" -> AThemeCenter(a, back) { route = it }
                     "theme-maker" -> AThemeMaker(a, back)
+                    "walk-steps" -> WalkStepsScreen(a)
                     "guide" -> GuideScreen(a) {
                         com.mimu.ui.pro.core.Onboarding.markDone(a)
                         route = ""
@@ -399,8 +403,6 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
     // ★ 2026-11-28：AI 版自己的深浅色开关搬到这里（以前只在 MIMUX 的设置页里，
     //   切到 AI 版之后就找不到"怎么变浅"了）。三套界面的外观页现在一一对齐。
     var aiLight by remember { mutableStateOf(AiTheme.light) }
-    // 系统界面动效（实验能力，默认关；改完要重启系统界面才生效）
-    var sysMotion by remember { mutableStateOf(com.mimu.ui.pro.core.SysUiMotion.isOn()) }
 
     WPage(title = "外观", onBack = back) {
         WCard {
@@ -459,18 +461,6 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                 reduced = v
                 p.edit().putBoolean("reduced_motion", v).apply()
                 Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
-            }
-            WDivider()
-            WSwitchRow(
-                title = "系统界面动效",
-                icon = Icons.Rounded.Visibility,
-                tint = WC.orange,
-                sub = if (sysMotion) "已开启 · 需重启系统界面生效" else "统一过渡时长与缓动（实验）",
-                checked = sysMotion
-            ) { v ->
-                sysMotion = com.mimu.ui.pro.core.SysUiMotion.set(v)
-                // 开启后立刻重启一次系统界面，否则要等下次开机才生效
-                if (sysMotion) com.mimu.ui.pro.core.SysUiMotion.restart()
             }
         }
         WHint("三套界面彼此独立，切换即时生效，不用重启。")

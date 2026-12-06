@@ -56,6 +56,14 @@ data class FeatureGroup(
     /** 分类页 / 分组标题下的一句话说明。 */
     val summary: String,
     val icon: ImageVector,
+    /**
+     * 这一格"点进去直接是什么页面"。
+     *
+     * ★ 市场只有一个入口，以前是"标签 → 一行「市场」→ 再点一次"两层，
+     *   等于让人多点一次；把页面直接挂在这一格上，标签本身就是入口。
+     *   为空的分类照旧走「分类页 → 功能列表」。
+     */
+    val direct: String? = null,
     val items: List<Feature>
 )
 
@@ -135,18 +143,17 @@ object Catalog {
      * 为什么单独一格：「市场 / 主题 / 插件」是三个会持续生长的东西，
      * 塞进「系统增强」里会被日常设置淹没。底栏多一格换来的直达，划算。
      */
+    /**
+     * 市场：底栏单独一格，点进去就是市场页本身（不是"一行入口再点一次"）。
+     */
     private val MARKET = FeatureGroup(
         key = "market",
         title = "市场",
         short = "市场",
         summary = "应用 · 主题 · 用户上传",
         icon = Icons.Rounded.Link,
-        items = listOf(
-            Feature("market", "市场", "应用 / 主题 统一下载", Icons.Rounded.Link)
-            // ★ 2026-12-06：插件入口暂时撤下（功能代码保留，只是不再露出）。
-            //   从这里移除后，三套界面的首页都不再出现「插件」，
-            //   路由本身仍能通过深链进入，方便后续自己验证。
-        )
+        direct = "market",
+        items = emptyList()
     )
 
     private val SETTINGS = FeatureGroup(
@@ -163,12 +170,16 @@ object Catalog {
             // 2026-11-20 新增：GitHub Releases 更新检查
             Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh),
             // 2026-12-06 新增：四页向导，讲清界面 / 权限 / 常用入口 / 市场投稿
-            Feature("guide", "使用向导", "四页讲清怎么用", Icons.Rounded.Info)
+            Feature("guide", "使用向导", "四页讲清怎么用", Icons.Rounded.Info),
+            // 2026-12-06：计步步数改写（实验），入口放在设置组
+            Feature("walk-steps", "步数改写", "改写计步应用的记录（实验）", Icons.Rounded.Build)
         )
     )
 
     // ★ 2026-12-04：APPS 组已删（WebView 锁定 / 系统伪装移除，投屏并入系统增强）。
-    //   底栏回到四格：系统 / 外观 / 市场 / 设置。
+    // ★ 2026-12-06：市场保留独立一格，但那一格里不再放"市场"这个条目 ——
+    //   点标签直接进市场页（见 FeatureGroup.direct），少一次跳转。
+    //   底栏仍是四格：系统 / 外观 / 市场 / 设置。
     val groups: List<FeatureGroup> = listOf(SYSTEM, LOOK, MARKET, SETTINGS)
 
     /** 扁平的全部功能项（AI 版网格 / 搜索用）。 */

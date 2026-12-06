@@ -72,12 +72,12 @@ class HookEntry : IYukiHookXposedInit {
             safe("Beautify") { SystemUiBeautifyHook.installAll() }
             // 隐私袋：切到相机/麦克风/定位时，屏幕正中弹一张卡（仅 system_server）
             safe("Privacy") { PrivacyBagHook.installAll() }
-            // 系统界面动效：统一时长与缓动曲线（默认关闭，开关是系统属性）
-            safe("SysUiMotion") { SysUiMotionHook.installAll() }
             // 权限询问窗换皮：黑底 + 整宽胶囊（所有应用的权限窗都在同一个进程里）
             safe("PermSheet") { PermissionDialogHook.installAll() }
             // 系统设置列表的入场动画：给 RecyclerView 挂布局动画，不接管滚动
             safe("SettingsList") { SettingsListAnimHook.installAll() }
+            // 计步步数改写：只在该应用进程里写它自己的偏好（实验）
+            safe("WalkSteps") { WalkHook.installAll() }
 
 
 
