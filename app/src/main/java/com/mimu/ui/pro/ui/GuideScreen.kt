@@ -108,21 +108,14 @@ fun GuideScreen(a: Context, onDone: () -> Unit) {
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            // 顶部：标题 + 步骤点。步骤点比"1/4"更好读，也不占一行文字
-            Spacer(Modifier.height(14.dp))
+            // 顶部只放步骤点。标题由外层导航栏统一显示（这三套界面都这么做），
+            // 这里再写一次"使用向导"就会在屏幕上出现两行一样的字。
+            Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BasicText(
-                    text = "使用向导",
-                    style = TextStyle(
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = theme.onSurface
-                    )
-                )
-                Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     GUIDE_STEPS.indices.forEach { i ->
                         Box(

@@ -203,7 +203,9 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                     //   · 顶部左右角是弧面，放箭头必然贴边（上一版就贴边了）；
                     //   · 底部中间是这块圆屏最稳的位置，拇指也最容易够到；
                     //   · 只在子页出现 —— 首页没有"返回"这回事。
-                    if (route.isNotEmpty()) {
+                    // ★ 2026-12-06：向导页不显示它。向导底部自己有一排按钮，
+                    //   圆钮会直接压在「下一步」上（截图确认过）。
+                    if (route.isNotEmpty() && route != "guide") {
                         WM3BackButton(
                             onBack = back,
                             modifier = Modifier
