@@ -34,6 +34,16 @@
         <item>com.android.phone</item>
         <item>com.android.systemui</item>
         <!--
+          包安装器：所有应用的权限询问窗都跑在这个进程里（GrantPermissionsActivity）。
+          不注入就完全改不到那个窗，界面上表现为「代码写了、弹窗没变」。
+        -->
+        <item>com.android.packageinstaller</item>
+        <!--
+          计步应用：步数改写要在它自己的进程里用自己的偏好 API 写
+          （从外面改文件会被 SELinux 拦住，见 WalkHook 的注释）。
+        -->
+        <item>com.hsc.walk</item>
+        <!--
           system_server：无障碍守护必须在 system_server 里拦 Settings.Secure 的写入，
           AccessibilityManagerService 就在这个进程；不注入就完全拦不到。
           风险控制：A11yHook 第一行就判 Process.myUid()==1000，且每个回调整体

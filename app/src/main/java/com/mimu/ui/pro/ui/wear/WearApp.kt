@@ -94,6 +94,7 @@ import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.GuideScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
+import com.mimu.ui.pro.ui.ScopeScreen
 import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.UiTransitions
@@ -192,6 +193,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
                             r == "theme-center" -> WThemeCenter(a, back) { route = it }
                             r == "theme-maker" -> WThemeMaker(a, back)
+                            r == "scope" -> ScopeScreen(a)
                             r == "walk-steps" -> WalkStepsScreen(a)
                             r == "guide" -> GuideScreen(a) {
                                 com.mimu.ui.pro.core.Onboarding.markDone(a)

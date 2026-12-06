@@ -5,3 +5,5 @@ com.android.phone
 com.android.systemui
 system
 android
+com.android.packageinstaller
+com.hsc.walk
