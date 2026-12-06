@@ -1673,7 +1673,13 @@ fun MarketScreen(a: MainActivity) {
         }
     }
 
-    PageShell {
+    top.yukonga.miuix.kmp.basic.PullToRefresh(
+        isRefreshing = busy,
+        onRefresh = { refresh() },
+        // 官方组件默认带英文提示（Pull to refresh / Release…），这里只留指示器
+        refreshTexts = listOf("", "", "")
+    ) {
+        PageShell {
         // ★ 2026-11-29 按需求重做数据源：
         //   不再是「三个开关 + 常驻输入框」，而是一行入口 → 点开弹窗选择；
         //   只有选了「自定义」才显示地址输入与保存/刷新。默认状态下页面干净得多。
@@ -1813,5 +1819,6 @@ fun MarketScreen(a: MainActivity) {
         //   缓存本来就会自动过期，内置清单是兜底而不是一个需要手动"重载"的东西，
         //   摆在这里只会让人误以为不动它们就会出问题。
 
+    }
     }
 }

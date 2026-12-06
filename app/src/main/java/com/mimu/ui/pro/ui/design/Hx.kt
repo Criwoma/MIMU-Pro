@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -229,11 +236,27 @@ fun MxButton(
     onClick: () -> Unit
 ) {
     val colors = if (primary) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors()
+
+    // ★ 2026-12-05：按下时轻微缩小。
+    //   按钮最要紧的是"手指落下去有没有回应"，0.97 就够 ——
+    //   而且只动 transform（GPU 合成），不触发重排；松手立刻回弹。
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 900f),
+        label = "btn-scale"
+    )
+
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
         enabled = enabled,
-        colors = colors
+        colors = colors,
+        interactionSource = interaction
     ) {
         // ★ 文字颜色显式跟着 ButtonColors 走，而不是交给默认样式。
         //   之前只传了 colors，文字仍用默认色 —— 于是次要底色上是一块黑字，

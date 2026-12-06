@@ -91,8 +91,12 @@ object UiTransitions {
             stiffness = MotionSpec.SPRING_STIFFNESS
         )
 
+        // ★ 2026-12-05：进场补上 scaleIn(0.98)。
+        //   原来退场有 scaleOut(0.98)、进场只有位移，两侧不对称 ——
+        //   新页像是被"贴"上去的。补上之后进出是同一句话的正反说。
         val enter = fadeIn(fade) +
-                slideInHorizontally(slide) { w -> (w * ENTER_TRAVEL * dir).toInt() }
+                slideInHorizontally(slide) { w -> (w * ENTER_TRAVEL * dir).toInt() } +
+                scaleIn(initialScale = MotionSpec.EXIT_SCALE, animationSpec = fade)
         val exit = fadeOut(fade) +
                 slideOutHorizontally(slide) { w -> (-w * EXIT_RETREAT * dir).toInt() } +
                 scaleOut(targetScale = MotionSpec.EXIT_SCALE, animationSpec = fade)
@@ -135,9 +139,10 @@ object UiTransitions {
             val rs = floatSpec(true, 0)
             return fadeIn(rs) togetherWith fadeOut(rs)
         }
-        // damping 0.80：落位时有一点点回弹，但不会晃两下
+        // ★ 2026-12-05：阻尼 0.80 → 0.92。tab 是一天点几十次的高频动作，
+        //   回弹在这个频次下不是"活"，是噪音；只保留极轻的落位感。
         val sp = spring<Float>(
-            dampingRatio = MotionSpec.SPRING_DAMPING_DRAWER,
+            dampingRatio = 0.92f,
             stiffness = MotionSpec.SPRING_STIFFNESS
         )
         // ★ 2026-12-05：旧页的 1.02 **放大**改成 1.00。

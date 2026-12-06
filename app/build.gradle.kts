@@ -134,7 +134,11 @@ android {
         release {
             // ★ 必须开：LSPosed 在每个被注入进程里都会加载模块 dex，
             //   未混淆时 dex 42MB，实测冷启动被拖到 21 秒、开机直接 start timeout。
-            isMinifyEnabled = true
+            // ★ 2026-12-06：加一个 -PnoMinify 开关。
+            //   这台机器只有 7.7GB 内存，R8 一跑就因物理内存不足被系统杀掉
+            //   （JVM 日志：insufficient memory / mmap failed）。
+            //   装机自测用 -PnoMinify 出包；**正式发版必须带 R8**，别把这个开关当成默认值。
+            isMinifyEnabled = !project.hasProperty("noMinify")
             isShrinkResources = false   // 资源名要留给 getIdentifier("ic_launcher") 查
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

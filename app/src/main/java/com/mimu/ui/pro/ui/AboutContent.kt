@@ -195,6 +195,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     Card(Modifier.fillMaxWidth()) {
         LinkRow("我的 GitHub", "github.com/Criwoma", "https://github.com/Criwoma")
         HxDivider()
+        LinkRow("应用官网", "criwoma.github.io/MIMU-Pro", "https://criwoma.github.io/MIMU-Pro/")
         LinkRow("项目地址", "MIMU-Pro", "https://github.com/Criwoma/MIMU-Pro")
     }
 
