@@ -40,6 +40,19 @@ object SysUiMotionHook {
     }
 
     private var applied = 0
+    private var seen = 0
+
+    /**
+     * 记录原始时长（前若干次）。
+     *
+     * ★ 为什么要留这个：真机上"hook 生效但一次没改写"，光看结果分不清是
+     *   "这套 ROM 的时长本来就落在标准档上"还是"压根没走到这两个方法"。
+     *   把原始值打出来，一次就能判断。
+     */
+    private fun observe(src: String, d: Long) {
+        seen++
+        if (seen <= 12) Hook.log("$TAG seen $src $d ms (#$seen)")
+    }
 
     /**
      * 进程归属：0 = 还没判出来，1 = 就是系统界面，2 = 别的注入进程。
@@ -54,26 +67,43 @@ object SysUiMotionHook {
     fun installAll() {
         if (!enabled()) return
         try {
-            val cls = Hook.findClass("android.view.ViewPropertyAnimator", null)
-            Hook.hookAllMethods(cls, "setDuration", object : MethodHook() {
+            // ① 属性动画（音的缩放/淡入淡出这类都走这里）
+            val vpa = Hook.findClass("android.view.ViewPropertyAnimator", null)
+            Hook.hookAllMethods(vpa, "setDuration", object : MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     if (!shouldRun()) return
                     val d = (param.args.firstOrNull() as? Long) ?: return
-                    val fixed = normalize(d)
+                    observe("VPA", d)
+                    val fixed = snap(d)
                     if (fixed != d) {
                         param.args[0] = fixed
-                        note("duration $d -> $fixed")
+                        note("VPA $d -> $fixed")
                     }
                 }
             })
-            Hook.hookAllMethods(cls, "setInterpolator", object : MethodHook() {
+            Hook.hookAllMethods(vpa, "setInterpolator", object : MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     if (!shouldRun()) return
                     val src = param.args.firstOrNull() as? Interpolator ?: return
-                    // 只替换系统默认那两种：弹簧/自定义曲线是界面作者故意写的，别覆盖
                     if (src is LinearInterpolator || src is AccelerateDecelerateInterpolator) {
                         param.args[0] = EASE_OUT
-                        note("interpolator -> ease-out")
+                    }
+                }
+            })
+
+            // ② 值动画（下拉栏、面板、亮度条这些面板动画用的是它，不是 ViewPropertyAnimator）
+            //    ★ 第一次真机验证"看不出差别"就是因为只钩了 ①：
+            //      系统界面的面板动画几乎全走 ValueAnimator，一个都没被摸到。
+            val va = Hook.findClass("android.animation.ValueAnimator", null)
+            Hook.hookAllMethods(va, "setDuration", object : MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!shouldRun()) return
+                    val d = (param.args.firstOrNull() as? Long) ?: return
+                    observe("VA", d)
+                    val fixed = snap(d)
+                    if (fixed != d) {
+                        param.args[0] = fixed
+                        note("VA $d -> $fixed")
                     }
                 }
             })
@@ -104,16 +134,19 @@ object SysUiMotionHook {
     }
 
     /**
-     * 时长归一。
+     * 时长归一：主区间统一到 240ms，超长的压到 280ms，短反馈保持原样。
      *
-     * 上下界对应"能感觉到但不拖"的区间：300ms 以上在这块屏上明显拖沓，
-     * 120ms 以下又短到看不出动作（只剩一个突兀的跳变）。
+     * ★ 为什么不再用"吸附四档"：真机日志打出来才看清分布 ——
+     *   面板类是 300ms（吸到 280，几乎看不出），点击反馈类只有 80ms
+     *   （被吸到 140，快速反馈被拉长，手感反而变钝）。
+     *   所以规则改成：**不动短反馈、把常规动画统一到一个值**。
+     *   240ms 是这块屏上"看得出在动、又不拖"的中点。
      */
-    private fun normalize(d: Long): Long = when {
-        d <= 0L -> d          // 0 = 立刻完成，是调用方刻意的选择，不改
-        d > 300L -> 300L
-        d < 120L -> 120L
-        else -> d
+    private fun snap(d: Long): Long = when {
+        d <= 0L -> d          // 0 = 调用方刻意要"立刻完成"
+        d < 120L -> d         // 点击反馈这类短动画不拉长，拉长只会显得迟钝
+        d > 330L -> 280L      // 明显拖沓的长动画压下来
+        else -> 240L          // 常规面板/展开/收合统一节奏
     }
 
     /** 日志别刷屏：改一千次和改一次是一回事，只报前几次与总数。 */
