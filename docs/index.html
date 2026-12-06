@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MIMU Pro · 把锁死的手表系统重新打开</title>
-<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI 的插卡智能手表的本地增强工具集：性能调度、快充加速、护眼、投屏、设置注入。开源，GPL-3.0。">
+<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI 的插卡智能手表的本地增强工具集：三套界面、性能调度、快充加速、护眼、投屏、灵动通知、主题与市场、权限询问窗与步数改写等。开源，GPL-3.0。">
 <meta property="og:title" content="MIMU Pro · 把锁死的手表系统重新打开">
-<meta property="og:description" content="面向搭载 MIMU UI 的插卡智能手表的本地增强工具集。开源，GPL-3.0。">
+<meta property="og:description" content="面向搭载 MIMU UI 的插卡智能手表的本地增强工具集：三套界面、性能调度、灵动通知、市场与主题。开源，GPL-3.0。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 英数主字体：Inter（可变字重，加载一次覆盖 400-700） -->
@@ -262,8 +262,12 @@
     <div class="grid">
 
       <div class="card reveal">
+        <div class="ico">🎛️</div><h3>三套界面</h3>
+        <p>MIMUX、手表适配、AI 自绘三套风格随时切换，功能清单共用一份，不会出现“这套有、那套没有”。</p>
+      </div>
+      <div class="card reveal">
         <div class="ico">⚡</div><h3>性能调度</h3>
-        <p>节能 / 均衡 / 高性能三档，按设备实际最高频率自适应计算，按负载升降，不锁频。</p>
+        <p>节能 / 均衡 / 高性能三档，按本机实际最高频率自适应计算，按负载升降，不锁死频率。</p>
       </div>
       <div class="card reveal">
         <div class="ico">🔋</div><h3>快充加速</h3>
@@ -278,36 +282,44 @@
         <p>读取系统 WFD 状态与已发现设备，连接交由系统投屏页完成，兼容 Miracast。</p>
       </div>
       <div class="card reveal">
-        <div class="ico">🎭</div><h3>系统伪装</h3>
-        <p>临时改写型号 / 显示 ID / 固件版本，重启自动失效，不改动系统分区。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🧩</div><h3>设置注入</h3>
-        <p>在系统设置里注入 MIMU Pro 入口，不用单独找图标。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🛡️</div><h3>无障碍守护</h3>
-        <p>系统十几秒后自动关闭无障碍？在写入点同步拦截并写回，附完整调用栈。</p>
+        <div class="ico">💊</div><h3>灵动通知</h3>
+        <p>通知以胶囊形态浮在状态栏，支持媒体进度与自定义背景，可设定最多显示条数。</p>
       </div>
       <div class="card reveal">
         <div class="ico">📱</div><h3>侧边栏</h3>
         <p>屏幕边缘热区唤出应用快捷栏，两组可切换，不占桌面空间。</p>
       </div>
       <div class="card reveal">
-        <div class="ico">🖥️</div><h3>Root 控制台</h3>
-        <p>内置 shell 执行与输出回显，排障时不用另装终端。</p>
+        <div class="ico">🎨</div><h3>主题中心</h3>
+        <p>内置与已装主题点选即生效，可导入主题包；深浅色、壁纸、玻璃与底栏一并跟随。</p>
+      </div>
+      <div class="card reveal">
+        <div class="ico">🛍️</div><h3>市场</h3>
+        <p>应用与主题统一下载；可刷新清单、提交自己的作品，投稿经审核后才会上架。</p>
+      </div>
+      <div class="card reveal">
+        <div class="ico">🧭</div><h3>使用向导</h3>
+        <p>四页讲清界面风格、两项权限、常用入口与投稿流程；首次启动自动打开，之后可随时重看。</p>
+      </div>
+      <div class="card reveal">
+        <div class="ico">🔐</div><h3>权限询问窗</h3>
+        <p>把系统的授权弹窗换成黑底卡片与整宽胶囊按钮，授权逻辑仍走系统原路径。</p>
+      </div>
+      <div class="card reveal">
+        <div class="ico">👟</div><h3>步数改写</h3>
+        <p>把计步应用最近七天的记录改写为指定值（预设或自定义），目标步数不变，圆环随之变化。</p>
+      </div>
+      <div class="card reveal">
+        <div class="ico">🛡️</div><h3>无障碍守护</h3>
+        <p>系统十几秒后自动关闭无障碍？在写入点同步拦截并写回，附完整调用栈。</p>
+      </div>
+      <div class="card reveal">
+        <div class="ico">🧩</div><h3>设置注入</h3>
+        <p>在系统设置里注入 MIMU Pro 入口，不用单独找图标。</p>
       </div>
       <div class="card reveal">
         <div class="ico">🔍</div><h3>诊断工具</h3>
         <p>注入自检、无障碍抓栈、通知测试、一键导出报告。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🌐</div><h3>WebView 切换</h3>
-        <p>查看并切换系统当前 WebView 实现，兼容性排查用得上。</p>
-      </div>
-      <div class="card reveal">
-        <div class="ico">🎬</div><h3>启动动画</h3>
-        <p>应用启动时的图标 + 转圈占位，时长与样式可调，减少白屏感。</p>
       </div>
 
     </div>
