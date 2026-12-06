@@ -6,25 +6,28 @@ import java.io.File
 import java.io.FileReader
 
 /**
- * PerfEngine —— 性能模式（2026-12-05 改成两档 + 锁频）。
+ * PerfEngine —— 性能模式（2026-12-06 恢复三档）。
  *
- *   0 节能  performance · 频率锁定 1.1GHz · 四核在线 · 后台限 2 核
- *   1 均衡  performance · 频率锁定 1.3GHz · 四核在线 · 后台限 2 核
+ *   0 节能    performance · 频率锁定 1.1GHz · 四核在线 · 后台限 2 核
+ *   1 均衡    performance · 频率锁定 1.3GHz · 四核在线 · 后台限 2 核
+ *   2 高性能  interactive · 峰值 1.6GHz（硬件天花板）· 抬频阈值 1.4GHz · 四核全开
  *
- * ★ 为什么删掉第三档、并改成锁频：
- *   原来三档里"性能"用的是 interactive，按负载自己升降 —— 使用者实测的结论是
- *   **"动态开了跟没开一样"**：这台机器负载一上来就贴上限，闲着又立刻掉回去，
- *   体感只多了一点发热，没有可感知的流畅度差别。
- *   既然动态那一档没有存在感，就把它去掉，只留两个"定死上限"的档：
- *   节能锁 1.1、均衡锁 1.3。锁定用的是 performance governor + min=max，
- *   频率不来回跳，耗电和发热都可预期（这也是使用者明确要的）。
+ * ★ 为什么前两档锁频、第三档不锁：
+ *   节能/均衡要的是"耗电与发热可预期"，所以用 performance governor 配 min=max 钉死，
+ *   频率不随负载跳动；这两档如果走动态调频，负载一上来就贴上限、闲着立刻掉回去，
+ *   体感上跟没开一样，等于白占一个档位。
+ *   第三档反过来必须能摸到天花板，但**不许钉死**：本机电池 780mAh、充电输入约 420mA，
+ *   四核持续满载的功耗高于输入，会一路吃电池到保护关机。所以高性能档仍用 interactive，
+ *   只把上限放到 cpuinfo_max_freq，抬频阈值压到 87%（1.6G → 1.4G）——
+ *   轻载跑 1.4G 以下，持续重载才摸到 1.6G，负载一掉立刻回落。
  *
- *   注意仍不把上限放到 1.6：这台机器电池 780mAh、充电输入约 420mA，
- *   四核持续满载的功耗高于输入，会一路吃电池到保护关机。1.1/1.3 都在安全区间内。
+ * ★ 2026-12-06 修正取档方向（两档撞成同一个频率的根因）：
+ *   原来挑"不超过目标值的最高可用档"。81% × 1.6GHz = 1.296GHz，比 1.3GHz 那一档
+ *   小了 4MHz，于是均衡档被砍到 1.1GHz —— 界面上两档写着同一个频率，切了等于没切。
+ *   现在改成**就近取档**（绝对差最小）：1.296G 落在 1.3G，1.104G 落在 1.1G。
  *
  * 频率档位以设备实测为准：768/900/1100/1300/1400/1500/1600 MHz，
  * 写不在表里的值（例如 1000000）会被内核取整到相邻档，反而不可控。
- * 1.1GHz / 1.3GHz 都在表内（1100000 / 1300000）。
  *
  * 写入通过 root 直接改 sysfs / dev/cpuset，一次性拼成一段 sh 执行，
  * 避免十几次 su 往返。
@@ -33,9 +36,13 @@ object PerfEngine {
 
     const val MODE_POWERSAVE = 0
     const val MODE_BALANCED = 1
+    const val MODE_PERF = 2
+
+    /** 全部档位数 —— 界面按它渲染列表，加档位只改这里和下面的名字/说明。 */
+    val MODE_COUNT = 3
 
     // ★ 对外一律用规范的档位名（2026-11-14 需求去掉「1.1G」这类口语写法）
-    val MODE_NAME = arrayOf("节能", "均衡")
+    val MODE_NAME = arrayOf("节能", "均衡", "高性能")
     // ★ 频率以 2026-11-08 实测为准：cpuinfo_max_freq 四核全是 1600000，
     //   scaling_available_frequencies = 768/900/1100/1300/1400/1500/1600 MHz。
     //   性能档上限即硬件天花板 1.6GHz；1.1GHz / 1.3GHz 都在表内。
@@ -58,7 +65,8 @@ object PerfEngine {
             val max = hwMaxFreq()
             return arrayOf(
                 "频率锁定 ${ghz(ecoFreq(max))} · 前台四核 · 后台限 2 核",
-                "频率锁定 ${ghz(balFreq(max))} · 前台四核 · 后台限 2 核"
+                "频率锁定 ${ghz(balFreq(max))} · 前台四核 · 后台限 2 核",
+                "峰值 ${ghz(max)} · 动态调频 · 轻载回落不钉频"
             )
         }
 
@@ -92,24 +100,43 @@ object PerfEngine {
      */
     private fun ecoFreq(max: Long): Long = pickFreq(max, 69)
 
-    /** 均衡档 = 峰值 81%（1.6G→1.3G，1.4G→1.1G）。 */
-    private fun balFreq(max: Long): Long = pickFreq(max, 81)
+    /**
+     * 均衡档 = 峰值 81%（1.6G→1.3G，1.4G→1.1G）。
+     *
+     * ★ 兜底：可用档位很粗的机型（例如只有 768/1600 两档）会让 69% 与 81%
+     *   就近落到同一档 —— 那样第二档给出和第一档一样的频率，等于没有第二档。
+     *   这里发现撞车就往上取一档，宁可多 100MHz 也不能出现两个相同的档位。
+     */
+    private fun balFreq(max: Long): Long {
+        val bal = pickFreq(max, 81)
+        val eco = ecoFreq(max)
+        if (bal > eco) return bal
+        val steps = availFreqs()
+        if (steps.isEmpty()) return maxOf(bal, eco + 100_000)
+        return steps.firstOrNull { it > eco } ?: bal
+    }
 
     /**
      * 按这台机器**实际可用档位**取频率。
      *
      * ★ 2026-12-05：原来只按百分比算再凑到 100MHz 的整数倍，遇到别的主频就会取到
      *   内核根本不支持的中间值（写进去会被就近取整，实际锁定值和你以为的不一样）。
-     *   现在先读 scaling_available_frequencies，挑"不超过目标百分比的最高可用档" ——
-     *   1.6G 机器落在 1.1/1.3，1.4G 机器自动落到 0.9/1.1，不用为每台机器改常量。
+     *   现在先读 scaling_available_frequencies，从真实档位里挑。
      *   读不到可用档位时（老内核）才退回百分比 + 取整。
+     *
+     * ★ 2026-12-06：原来挑"不超过目标的最高档"（向下取整）。81% × 1.6GHz = 1.296GHz
+     *   比 1.3GHz 小 4MHz，于是均衡档被砍回 1.1GHz，和节能档撞成同一个值。
+     *   改成**就近取档**：差值最小的那一档，1.296G → 1.3G。
      */
     private fun pickFreq(max: Long, percent: Int): Long {
         val target = max * percent / 100
         val steps = availFreqs()
         if (steps.isEmpty()) return roundTo100Mhz(target)
-        return steps.filter { it <= target }.maxOrNull() ?: steps.first()
+        return steps.minByOrNull { kotlin.math.abs(it - target) } ?: steps.first()
     }
+
+    /** 最低可用档 —— 高性能档放开下限时要用它，不能写死 768MHz。 */
+    private fun lowFreq(): Long = availFreqs().firstOrNull() ?: 768_000L
 
     /** cpu0 的可用频率档（升序）；读不到返回空。 */
     private fun availFreqs(): List<Long> =
@@ -138,12 +165,11 @@ object PerfEngine {
     fun readMode(c: Context): Int {
         val saved = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .getInt(KEY_MODE, -1)
-        // ★ 2026-12-05：档位从三档收成两档。旧配置里存过 2（原「性能」档）的，
-        //   一律按均衡处理 —— 否则 MODE_NAME[2] 会直接越界崩溃。
-        if (saved in 0..1) return saved
-        if (saved >= 2) return MODE_BALANCED
+        // ★ 2026-12-06：档位恢复成三档，存档值 0..2 全部有效。
+        //   越界值（早期版本写过更大的数）按均衡处理 —— 否则 MODE_NAME[saved] 越界崩溃。
+        if (saved in 0 until MODE_COUNT) return saved
 
-        // 两个档位都用 performance 锁频，governor 已经分不出档位了 —— 没存过就按均衡
+        // 没存过就按均衡；不靠 governor 反推档位：节能/均衡同为 performance，分不出来
         return MODE_BALANCED
     }
 
@@ -205,11 +231,45 @@ object PerfEngine {
         when (mode) {
             MODE_POWERSAVE -> lock(ecoFreq(hwMaxFreq()), "0-1", sb)
             MODE_BALANCED -> lock(balFreq(hwMaxFreq()), "0-1", sb)
+            MODE_PERF -> dynamic(sb)
         }
         Root.exec(sb.toString(), dedupKey = "perf")
     }
 
     // ---------------- 内部 ----------------
+
+    /**
+     * 高性能档：允许峰值，但不钉频。
+     *
+     * ★ 顺序有讲究：
+     *   ① 先把 min 放开到最低档 —— 从节能/均衡切过来时 min 被锁在 1.1/1.3GHz，
+     *      不恢复下限的话 interactive 根本降不下去，"动态调频"只是句空话；
+     *   ② 再抬 max 到硬件天花板，这时才有升频空间；
+     *   ③ 最后才换 governor 并写 interactive 参数 —— 反过来会让内核在写参数期间
+     *      仍按 performance 把频率顶在旧上限，改档的第一秒体感是"更烫"。
+     */
+    private fun dynamic(sb: StringBuilder) {
+        val max = hwMaxFreq()
+        sb.append(onlineAll())
+        sb.append(cpuset("top-app", "0-3"))
+        sb.append(cpuset("foreground", "0-3"))
+        // 高性能档后台也不再掐核：要的就是全开，掐了反而在切后台时抖动
+        sb.append(cpuset("background", "0-3"))
+        sb.append(cpuset("system-background", "0-3"))
+        sb.append(minFreqAll(lowFreq().toString()))
+        sb.append(maxFreqAll(max.toString()))
+        sb.append(govAll("interactive"))
+        // 抬频阈值 87%（1.6G → 1.4G）：轻载先到 1.4G，持续重载才摸 1.6G，
+        // 负载一掉很快回落，避免四核长时间钉在天花板把电吃穿
+        val boost = pickFreq(max, 87)
+        for (i in 0..3) {
+            val p = "${SYS_CPU}cpu$i/cpufreq/interactive/"
+            sb.append("echo $boost > ${p}hispeed_freq 2>/dev/null\n")
+            sb.append("echo 40000 > ${p}above_hispeed_delay 2>/dev/null\n")
+            sb.append("echo 30000 > ${p}min_sample_time 2>/dev/null\n")
+            sb.append("echo 80000 > ${p}timer_slack 2>/dev/null\n")
+        }
+    }
 
     private fun cpuset(set: String, cpus: String) =
         "echo $cpus > /dev/cpuset/$set/cpus 2>/dev/null\n"

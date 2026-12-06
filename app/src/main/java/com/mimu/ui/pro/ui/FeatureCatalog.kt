@@ -74,7 +74,7 @@ object Catalog {
             Feature("a11y", "无障碍守护", "系统关掉就当场拦回 · 保活", Icons.Rounded.Accessibility),
             // 2026-11-29：任意命令 + su 授权状态（之前 root 失败只能靠猜）
             Feature("root-console", "Root 控制台", "执行任意命令 · 查看 su 是否授权", Icons.Rounded.Build),
-            Feature("perf", "性能选择", "三档 CPU 频率上限 · interactive 调度", Icons.Rounded.Bolt),
+            Feature("perf", "性能选择", "三档频率上限 · 节能/均衡锁频 · 高性能动态", Icons.Rounded.Bolt),
             // 可选功能：直接写充电 IC 的 force_chg_cur（需要 Root，不需要 Hook）
             Feature("chargeboost", "快充加速", "强制充电电流 400–1200 mA · 需 Root", Icons.Rounded.Bolt),
             // ★ 2026-11-28 需求：灵动通知已经稳定，从开发者选项**移出来**当正式功能。
@@ -139,11 +139,13 @@ object Catalog {
         key = "market",
         title = "市场",
         short = "市场",
-        summary = "应用 · 主题 · 插件 · 用户上传",
+        summary = "应用 · 主题 · 用户上传",
         icon = Icons.Rounded.Link,
         items = listOf(
-            Feature("market", "市场", "应用 / 主题 / 插件 统一下载", Icons.Rounded.Link),
-            Feature("plugin-center", "插件", "实验功能按需装载", Icons.Rounded.Build)
+            Feature("market", "市场", "应用 / 主题 统一下载", Icons.Rounded.Link)
+            // ★ 2026-12-06：插件入口暂时撤下（功能代码保留，只是不再露出）。
+            //   从这里移除后，三套界面的首页都不再出现「插件」，
+            //   路由本身仍能通过深链进入，方便后续自己验证。
         )
     )
 
@@ -151,7 +153,7 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置捷径 · 应用更新",
+        summary = "关于 · 设置捷径 · 应用更新 · 使用向导",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
@@ -159,7 +161,9 @@ object Catalog {
             // 2026-11-20 新增：把任意应用挂进系统设置首页
             Feature("shortcut", "设置捷径", "把应用挂进系统设置 · 像 MIMU Pro 一样", Icons.Rounded.Settings),
             // 2026-11-20 新增：GitHub Releases 更新检查
-            Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh)
+            Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh),
+            // 2026-12-06 新增：四页向导，讲清界面 / 权限 / 常用入口 / 市场投稿
+            Feature("guide", "使用向导", "四页讲清怎么用", Icons.Rounded.Info)
         )
     )
 
@@ -174,13 +178,26 @@ object Catalog {
 
     fun find(route: String): Feature? = all.firstOrNull { it.route == route }
 
-    /** 顶栏标题：分类页用分类名，功能页用功能名。 */
+    /**
+     * 二级页的标题。
+     *
+     * ★ 为什么不把这些也塞进 [groups]：它们不是首页直达的入口（主题制作器、
+     *   插件指南都是从中心页再进一层），塞进清单会让首页多出几个"点了还要再点"的卡片。
+     *   但顶栏必须能写出名字 —— 之前三套界面的顶栏对这几个路由都兜底成「功能」，
+     *   一眼看上去像串页了。
+     */
+    private val SUB_TITLES = mapOf(
+        "theme-center" to "主题中心",
+        "theme-maker" to "主题制作器"
+    )
+
+    /** 顶栏标题：分类页用分类名，功能页用功能名，二级页用 [SUB_TITLES]。 */
     fun titleOf(route: String): String {
         if (route.isEmpty()) return "MIMU Pro"
         if (route.startsWith(CAT_PREFIX)) {
             return group(route.removePrefix(CAT_PREFIX))?.title ?: "功能"
         }
-        return find(route)?.title ?: "功能"
+        return find(route)?.title ?: SUB_TITLES[route] ?: "功能"
     }
 
     /** 分类页的路由前缀：cat:sys / cat:apps ... */

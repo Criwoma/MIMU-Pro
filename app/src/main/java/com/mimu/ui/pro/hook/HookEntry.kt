@@ -72,6 +72,8 @@ class HookEntry : IYukiHookXposedInit {
             safe("Beautify") { SystemUiBeautifyHook.installAll() }
             // 隐私袋：切到相机/麦克风/定位时，屏幕正中弹一张卡（仅 system_server）
             safe("Privacy") { PrivacyBagHook.installAll() }
+            // 系统界面动效：统一时长与缓动曲线（默认关闭，开关是系统属性）
+            safe("SysUiMotion") { SysUiMotionHook.installAll() }
 
 
 

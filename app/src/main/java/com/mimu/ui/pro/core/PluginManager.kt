@@ -206,6 +206,25 @@ object PluginManager {
         c.getSharedPreferences(PREF, 0).edit().putBoolean(id, on).apply()
     }
 
+    /**
+     * 卸载插件：只删它自己的目录（filesDir/plugins/<id>）。
+     *
+     * ★ 删完必须把启用状态一起清掉。只删目录的话开关会留在 true：
+     *   重新装同一个 id 时界面显示"已启用"，可动作一次都没执行过，
+     *   状态与事实分叉，使用者会以为插件坏了。
+     *
+     * ★ 只接受 [Plugin.dir] 传进来的路径（扫描时从 home() 下解析出来的），
+     *   不接受外部拼的路径 —— 这里删的是目录树，路径错了就是数据丢失。
+     */
+    fun remove(c: Context, p: Plugin): Boolean = try {
+        val ok = p.dir.deleteRecursively()
+        setOn(c, p.id, false)
+        ok
+    } catch (t: Throwable) {
+        Log.w(TAG, "remove ${p.id}: ${t.message}")
+        false
+    }
+
     /** 执行结果：命令 + 是否成功 + 读回的实际值（settings 类才读）。 */
     data class Result(val command: String, val ok: Boolean, val actual: String)
 

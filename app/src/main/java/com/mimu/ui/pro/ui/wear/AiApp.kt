@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Info
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +64,10 @@ import com.mimu.ui.pro.core.Weather
 import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
+import com.mimu.ui.pro.ui.MarketMineScreen
+import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.ChargeBoostContent
+import com.mimu.ui.pro.ui.GuideScreen
 import com.mimu.ui.pro.ui.UiTransitions
 import com.mimu.ui.pro.ui.FeatureGroup
 // —— 底栏（AiDock）用到的手绘原语 ——
@@ -102,6 +107,11 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
     // ★ 2026-11-14 改版（按需求）：分类不再做成首页上的「几个选项」，
     //   改成底栏 —— 一分类一页，分类页里才是功能列表。
     //   原先首页是 3 列分类网格（还算能看，但本质仍是「把选项摆一屏」），使用者否掉了。
+    // ★ 2026-12-06：AI 版改成**默认浅色**（深色仍可在「外观」里选，选项没删）。
+    //   必须在读 AiTheme / aiBackground() 之前跑一次：这样第一帧就是浅色，
+    //   不会出现"先黑一下再变白"的闪跳。它只处理"从来没设置过"的情况，
+    //   用户明确选过的深色不会被它改回去（见 AiThemeDefault 的注释）。
+    remember { AiThemeDefault.ensureLight(a) }
     val groups = Catalog.groups
     var tab by remember { mutableStateOf(0) }
     var route by remember { mutableStateOf(initialRoute) }
@@ -147,7 +157,7 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                 AiCatPage(a, cur, showBadges = tab == 0) { route = it }
             } else {
                 when (route) {
-                    "appearance" -> WAppearance(a, back)
+                    "appearance" -> WAppearance(a, back) { route = it }
                     "island" -> WIsland(a, back)
                     "a11y" -> WA11y(a, back)
                     "perf" -> WPerf(a, back)
@@ -167,10 +177,27 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   于是点进去落到 WTool 的"这个页面还没做"占位页 ——
                     //   功能在、路不通，是比功能缺失更难发现的一种残缺。
                     "chargeboost" -> AChargeBoost(a, back)
-                    "console" -> AConsole(a, back)
+                    // ★ 2026-12-06：这三条以前都落到 WTool 占位页（只说明"需要表单输入，
+                    //   切到 MIMUX 去用"）—— 入口留着、功能被拿走，是最容易被当成"残废版"的地方。
+                    //   现在三条各自是真页面，全部按钮操作，不弹键盘：
+                    //     console → 预置动作 + 可滚输出（AiTools.AConsole）
+                    //     cast    → MediaRouter 路由 + WFD 设备，点连接/断开（AiTools.ACast）
+                    //     timer   → 秒表 + 倒计时（AiTools.ATimer）
+                    //   注意 Catalog 里这一项的路由名是 "root-console"（"console" 是旧名），
+                    //   之前两个都没接住，于是点「Root 控制台」也掉进占位页 —— 一并接上。
+                    "console", "root-console" -> AConsole(a, back)
                     "cast" -> ACast(a, back)
                     "torch" -> ATorch(a, back)
                     "timer" -> ATimer(a, back)
+                    // ★ 2026-12-06：主题两页 + 使用向导。
+                    //   插件入口已从功能清单撤下，路由一并撤掉：留着只会落到占位页，
+                    //   看起来像"这个界面还没做"。
+                    "theme-center" -> AThemeCenter(a, back) { route = it }
+                    "theme-maker" -> AThemeMaker(a, back)
+                    "guide" -> GuideScreen(a) {
+                        com.mimu.ui.pro.core.Onboarding.markDone(a)
+                        route = ""
+                    }
                     else -> WTool(route, back)
                 }
             }
@@ -335,6 +362,28 @@ private fun AiCatPage(
                 "${g.items.size} 项 · 点任意一行进入"
             }
         )
+
+        if (showBadges) {
+            // ★ 2026-12-06：秒表 / 倒计时在 11-29 从 Catalog 上撤下来了（当时它是占位页，
+            //   留着等于"点进去看一句说明"）。现在它是真页面（AiTools.ATimer），
+            //   但功能清单里没有它的位置 —— 不给入口就又变成"功能在、路不通"。
+            //   所以在系统增强页尾部补一行，不占底栏格子。
+            WSection("本机小工具")
+            WCard {
+                WRow(
+                    title = "秒表 / 倒计时",
+                    icon = Icons.Rounded.Timer,
+                    tint = WC.orange,
+                    sub = "开始 / 暂停 / 复位 · 1/3/5/10 分钟预设",
+                    showChevron = true,
+                    onClick = { go("timer") }
+                )
+            }
+        }
+
+        // 页脚小注：这一版借的是 iOS 的**原则**（克制圆角、克制动效、清晰层级），
+        // 不是像素复制；写一行字说明出处，省掉一轮"你这是照抄吧"的解释。
+        AiIosNote()
     }
 }
 
@@ -343,13 +392,15 @@ private fun AiCatPage(
 // =====================================================================
 
 @Composable
-private fun WAppearance(a: MainActivity, back: () -> Unit) {
+private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit = {}) {
     val p = a.prefs()
     val cur = a.uiStyleState.value
     var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
     // ★ 2026-11-28：AI 版自己的深浅色开关搬到这里（以前只在 MIMUX 的设置页里，
     //   切到 AI 版之后就找不到"怎么变浅"了）。三套界面的外观页现在一一对齐。
     var aiLight by remember { mutableStateOf(AiTheme.light) }
+    // 系统界面动效（实验能力，默认关；改完要重启系统界面才生效）
+    var sysMotion by remember { mutableStateOf(com.mimu.ui.pro.core.SysUiMotion.isOn()) }
 
     WPage(title = "外观", onBack = back) {
         WCard {
@@ -385,12 +436,17 @@ private fun WAppearance(a: MainActivity, back: () -> Unit) {
                 title = "浅色主题",
                 icon = Icons.Rounded.Visibility,
                 tint = WC.teal,
-                sub = if (aiLight) "浅色底 + 深色字" else "深色底（默认）",
+                // ★ 2026-12-06：默认值反过来了（浅色是默认）。这里只改文案，
+                //   不改逻辑 —— 深色依然是一个可选项，只是不再是出厂状态。
+                sub = if (aiLight) "浅色底 + 深色字（默认）" else "深色底",
                 checked = aiLight
             ) { v ->
                 aiLight = v
                 // 写属性 + 改 Compose 状态（见 AiTheme：只写属性界面不会立刻变）
                 AiTheme.set(v)
+                // 同时记进 prefs：没 root 的机器上属性落不下盘，下次启动会被
+                // "首次默认浅色"盖回去 —— 记一份 prefs 才不会出现"设置自己回滚"
+                AiThemeDefault.remember(a, v)
             }
             WDivider()
             WSwitchRow(
@@ -404,8 +460,33 @@ private fun WAppearance(a: MainActivity, back: () -> Unit) {
                 p.edit().putBoolean("reduced_motion", v).apply()
                 Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
             }
+            WDivider()
+            WSwitchRow(
+                title = "系统界面动效",
+                icon = Icons.Rounded.Visibility,
+                tint = WC.orange,
+                sub = if (sysMotion) "已开启 · 需重启系统界面生效" else "统一过渡时长与缓动（实验）",
+                checked = sysMotion
+            ) { v ->
+                sysMotion = com.mimu.ui.pro.core.SysUiMotion.set(v)
+                // 开启后立刻重启一次系统界面，否则要等下次开机才生效
+                if (sysMotion) com.mimu.ui.pro.core.SysUiMotion.restart()
+            }
         }
         WHint("三套界面彼此独立，切换即时生效，不用重启。")
+
+        // ★ 2026-12-06：主题中心挂进「外观」——换主题就是换外观，不单占一格。
+        WSection("主题")
+        WCard {
+            WRow(
+                title = "主题中心",
+                icon = Icons.Rounded.Build,
+                tint = WC.accent,
+                sub = "内置与已装主题 · 点选即生效",
+                showChevron = true,
+                onClick = { go("theme-center") }
+            )
+        }
     }
 }
 
@@ -547,11 +628,11 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             }
         }
         if (bgOn) {
-            WButton("选择背景图片") { pickBg() }
+            AiCapsule("选择背景图片") { pickBg() }
         }
 
         WSection("验证")
-        WButton("连发 3 条测试通知") {
+        AiCapsule("连发 3 条测试通知") {
             repeat(3) { i ->
                 a.sendBroadcast(
                     Intent(TestNotiReceiver.ACTION)
@@ -562,7 +643,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        WButton("清除测试通知", primary = false) {
+        AiCapsule("清除测试通知", primary = false) {
             a.sendBroadcast(
                 Intent(TestNotiReceiver.ACTION_CLEAR)
                     .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
@@ -631,7 +712,7 @@ private fun WA11y(a: MainActivity, back: () -> Unit) {
         }
 
         WSection("操作")
-        WButton("按快照立即恢复") {
+        AiCapsule("按快照立即恢复") {
             Root.exec(
                 "S=\$(cat ${A11yCfg.F_SNAPSHOT} 2>/dev/null); " +
                         "if [ -n \"\$S\" ]; then settings put secure ${A11yCfg.K_SERVICES} \"\$S\"; " +
@@ -640,7 +721,7 @@ private fun WA11y(a: MainActivity, back: () -> Unit) {
             ) { out -> msg = out.trim(); scope.launch { refresh() } }
         }
         Spacer(Modifier.height(8.dp))
-        WButton("刷新状态", primary = false) { scope.launch { refresh(); msg = "已刷新" } }
+        AiCapsule("刷新状态", primary = false) { scope.launch { refresh(); msg = "已刷新" } }
 
         if (msg.isNotBlank()) WHint(msg)
 
@@ -780,7 +861,7 @@ private fun WWeather(a: MainActivity, back: () -> Unit) {
             WHint("日出 ${cur.sunrise} · 日落 ${cur.sunset}")
         }
         Spacer(Modifier.height(10.dp))
-        WButton(if (loading) "刷新中…" else "刷新") {
+        AiCapsule(if (loading) "刷新中…" else "刷新") {
             loading = true
             Weather.refresh(a) { r ->
                 // refresh 的回调在工作线程，回写 Compose 状态要回主线程
@@ -808,7 +889,7 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
     var msg by remember { mutableStateOf("") }
 
     WPage(title = "诊断", onBack = back, subtitle = "注入 · 无障碍 · 状态") {
-        WButton("采集状态") {
+        AiCapsule("采集状态") {
             msg = "采集中…"
             Root.exec(
                 "echo '--- root ---'; id; " +
@@ -829,18 +910,19 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
     }
 }
 
+/**
+ * 兜底页：只剩「清单里有、这个界面还没做」的路由（例如 plugin-center）。
+ *
+ * ★ 2026-12-06 之前这页还兼了 console / cast / timer 三条路由，文案是
+ *   "这个功能需要表单或命令行输入，手表屏上不适合" —— 那等于把功能拿走了。
+ *   三者现在都是真页面（AiTools.kt），所以这里也把那句不再成立的话删掉。
+ */
 @Composable
 private fun WTool(route: String, back: () -> Unit) {
-    val title = when (route) {
-        "console" -> "root 控制台"
-        "cast" -> "无线投屏"
-        "timer" -> "秒表 / 倒计时"
-        else -> "功能"
-    }
-    WPage(title = title, onBack = back) {
-        WHint("这个功能需要表单或命令行输入，手表屏上不适合；切到 MIMUX 界面使用完整版本。")
+    WPage(title = aiTitleOf(route), onBack = back) {
+        WHint("这一页在 AI 界面里还没接上；同一个功能在 MIMUX 界面里是完整的。")
         Spacer(Modifier.height(10.dp))
-        WButton("返回", primary = false) { back() }
+        AiCapsule("返回", primary = false) { back() }
     }
 }
 // =====================================================================
@@ -849,16 +931,44 @@ private fun WTool(route: String, back: () -> Unit) {
 
 @Composable
 private fun AMarket(a: MainActivity, back: () -> Unit) {
+    var page by remember { mutableStateOf("") }          // ""=列表；submit / mine 是整页
+    var source by remember { mutableStateOf(Market.source(a)) }
     var items by remember { mutableStateOf(Market.load(a)) }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var activeId by remember { mutableStateOf("") }
     var pct by remember { mutableStateOf(0) }
+    var filter by remember { mutableStateOf("全部") }
+    var shownAll by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val srcName = when (Market.source(a)) {
-        Market.SRC_GITHUB -> "GitHub 官方"
+    val srcName = when (source) {
         Market.SRC_MIRROR -> "镜像加速"
-        else -> "自定义"
+        Market.SRC_CUSTOM -> "自定义地址"
+        else -> "GitHub 官方"
+    }
+
+    fun refresh() {
+        if (busy) return
+        busy = true
+        msg = "拉取中…"
+        Market.refresh(a) { _, m, list ->
+            busy = false
+            msg = m
+            items = list
+        }
+    }
+
+    // 进页面自动拉一次：只读缓存的话，清单更新了也看不见
+    LaunchedEffect(Unit) { refresh() }
+
+    fun pickSource(s: Int) {
+        source = s
+        if (s == Market.SRC_CUSTOM && Market.remoteUrl(a).isBlank()) {
+            msg = "自定义地址是空的，先到 MIMUX 的市场页里填一个地址"
+        } else {
+            Market.setSource(a, s, Market.remoteUrl(a))
+            refresh()
+        }
     }
 
     fun download(it: MarketItem) {
@@ -915,31 +1025,59 @@ private fun AMarket(a: MainActivity, back: () -> Unit) {
         }
     }
 
+    val cats = remember(items) {
+        listOf("全部") + items.map { it.category }.filter { it.isNotBlank() }.distinct().take(3)
+    }
+    val shown = if (filter == "全部") items else items.filter { it.category == filter }
+
     WPage("市场", "$srcName · ${items.size} 项", back) {
-        WCard {
-            WRow(
-                title = "刷新清单",
-                icon = Icons.Rounded.Cloud,
-                tint = WC.accent,
-                sub = if (busy) "拉取中…" else "从当前数据源重新拉取",
-                onClick = {
-                    busy = true
-                    msg = "拉取中…"
-                    Market.refresh(a) { _, m, list ->
-                        busy = false
-                        msg = m
-                        items = list
-                    }
+        // 投稿与「我的投稿」复用 MIMUX 的实现（各只有一份），外层套本套配色
+        if (page.isNotEmpty()) {
+            MiuixTheme(colors = aiColors()) {
+                if (page == "submit") {
+                    MarketSubmitScreen(a) { page = "" }
+                } else {
+                    MarketMineScreen(a) { page = "" }
                 }
-            )
+            }
+            return@WPage
         }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AiCapsule(
+                text = if (busy) "刷新中…" else "刷新清单",
+                modifier = Modifier.weight(1f),
+                primary = true,
+                enabled = !busy
+            ) { refresh() }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AiCapsule("提交到市场", Modifier.weight(1f), primary = false) { page = "submit" }
+            AiCapsule("我的投稿", Modifier.weight(1f), primary = false) { page = "mine" }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        if (cats.size > 1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                cats.forEach { c ->
+                    AiCapsule(
+                        text = c,
+                        modifier = Modifier.weight(1f),
+                        primary = filter == c
+                    ) { filter = c }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
         if (msg.isNotBlank()) WHint(msg)
 
         WSection("条目")
-        if (items.isEmpty()) {
-            WHint("清单是空的。切到 MIMUX 界面的「市场」配好后台地址再来刷新。")
+        if (shown.isEmpty() && !busy) {
+            WHint("清单是空的。换个数据源，或点上面的刷新。")
         }
-        items.forEach { item ->
+        (if (shownAll) shown else shown.take(40)).forEach { item ->
             WCard(Modifier.padding(bottom = 8.dp)) {
                 WRow(
                     title = item.name,
@@ -950,12 +1088,38 @@ private fun AMarket(a: MainActivity, back: () -> Unit) {
                         item.summary.isNotBlank() -> item.summary
                         else -> item.category
                     },
-                    value = if (activeId == item.id) null else if (item.type == "apk") "安装" else "打开",
+                    value = when {
+                        activeId == item.id -> null
+                        item.type == "apk" -> "安装"
+                        else -> "打开"
+                    },
                     onClick = { if (activeId.isBlank()) start(item) }
                 )
             }
         }
-        WHint("数据源在市场页配置：GitHub 官方 / 镜像加速 / 自定义地址三选一。")
+        if (!shownAll && shown.size > 40) {
+            AiCapsule("显示更多（还有 ${shown.size - 40} 项）", primary = false) { shownAll = true }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        WSection("数据源")
+        listOf(
+            Triple(Market.SRC_GITHUB, "GitHub 官方源", "直连，速度最快"),
+            Triple(Market.SRC_MIRROR, "GitHub 镜像加速", "经中转，国内更稳"),
+            Triple(Market.SRC_CUSTOM, "自定义地址", Market.remoteUrl(a).ifBlank { "还没填地址" })
+        ).forEach { (s, name, tip) ->
+            WCard(Modifier.padding(bottom = 6.dp)) {
+                WRow(
+                    title = name,
+                    icon = Icons.Rounded.Cloud,
+                    tint = if (source == s) WC.accent else WC.sub,
+                    sub = tip,
+                    value = if (source == s) "当前" else null,
+                    onClick = { pickSource(s) }
+                )
+            }
+        }
+        WHint("应用条目点一下直接下载并安装；网页条目交给浏览器打开。上传后会先进行审核，通过后才会出现在清单里。")
     }
 }
 

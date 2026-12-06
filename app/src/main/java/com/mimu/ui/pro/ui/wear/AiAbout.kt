@@ -121,6 +121,11 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
                 .fillMaxWidth()
                 .padding(top = 10.dp, bottom = 10.dp)
         )
+
+        // ★ 2026-12-06：页脚注明设计出处（10sp · 次要色，见 AiButtons.AiIosNote）。
+        //   这一版借的是 iOS 的**原则** —— 克制的圆角、克制的动效、清晰的层级，
+        //   不是像素级复刻；写明一句，避免被当成"照着 iOS 抄外观"。
+        AiIosNote()
     }
 }
 
@@ -253,9 +258,12 @@ private fun AAiDiag(a: MainActivity) {
 
     WCard {
         Column(Modifier.padding(12.dp)) {
-            WButton(
+            // ★ 2026-12-06：AI 版的按钮统一换成 AiCapsule（34dp 胶囊，见 AiButtons.kt）。
+            //   采集过程中直接禁用，比"文字变成采集中…还能再点"更清楚。
+            AiCapsule(
                 text = if (busy) "采集中…" else "采集状态",
-                primary = true
+                primary = true,
+                enabled = !busy
             ) {
                 if (!busy) {
                     busy = true

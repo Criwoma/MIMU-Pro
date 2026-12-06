@@ -126,6 +126,16 @@ class MainActivity : ComponentActivity() {
         navReqState.value = NavRequest(route, navSeq)
     }
 
+    /**
+     * 深链路由（`-n ... --es route <路由>`）。
+     *
+     * ★ 为什么存成状态而不是每次读 [Intent]：
+     *   三棵树的 initialRoute 是在**组合时**取的。读 Activity 的 intent 字段，
+     *   后续再来一条 Intent 不会触发重组（那不是 Compose 的状态），
+     *   界面就一直停在原来的页面上。换成 MutableState 后，写它就等于通知三棵树。
+     */
+    private val deepRouteState = mutableStateOf("")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
@@ -135,6 +145,15 @@ class MainActivity : ComponentActivity() {
         // ★ 安装是异步的（要解压 + 校验图片），所以界面会先按当前主题渲染，
         //   装完 select() 自增 ThemeCenter.version，颜色随即自动切到新主题。
         handleThemeIntent(intent)
+
+        // 冷启动时把深链路由记进状态，后面组合直接读它。
+        // ★ 2026-12-06：没看过使用向导的话，首次启动直接落在向导页上 ——
+        //   比在首页塞一张"新手提示"卡片更干净，也不用给三套界面各写一份引导。
+        //   看完或跳过后由向导自己落标记（core/Onboarding）。
+        deepRouteState.value = intent?.getStringExtra("route").orEmpty()
+            .ifBlank {
+                if (com.mimu.ui.pro.core.Onboarding.needGuide(this)) "guide" else ""
+            }
 
 
 
@@ -146,6 +165,24 @@ class MainActivity : ComponentActivity() {
         //   下一次冷启动「强制更新锁」就能同步读到（见 CriticalUpdate.cached）。
         //   失败静默 —— 网络问题不能把应用锁死。
         com.mimu.ui.pro.core.CriticalUpdate.checkAsync(this)
+
+        // ★ 2026-12-06：启动时把"用户选过的性能档"重新写一遍。
+        //   原来只在「性能选择」页里点一下才 apply —— 装完新版本、或系统重启后，
+        //   存档里写着"节能"，sysfs 却还是出厂 interactive / 1.6GHz，
+        //   界面显示节能、实际满载跑。这种"说的和做的不一样"比功能没做更糟。
+        //   放线程里做：一次 su 大约几十到几百毫秒，不能卡首帧。
+        //
+        // ★ 用 kotlin.concurrent.thread 而不是 Thread(Runnable)：
+        //   runCatching 的返回值是 Result，直接当 Runnable 传会推成
+        //   `() -> Result<Unit>`，SAM 转换匹配不上；而 thread{} 的形参是
+        //   `() -> Unit`，lambda 末尾的值会被自动当 Unit 丢弃，不会报错。
+        kotlin.concurrent.thread(name = "perf-reapply") {
+            runCatching {
+                com.mimu.ui.pro.core.PerfEngine.apply(
+                    com.mimu.ui.pro.core.PerfEngine.readMode(this), this
+                )
+            }
+        }
 
         val cv = ComposeView(this).apply {
             setViewCompositionStrategy(
@@ -174,7 +211,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val style = styleState.value
-                val route = intent?.getStringExtra("route").orEmpty()
+                val route = deepRouteState.value
                 val reduced = StylePref.reducedMotion(this@MainActivity)
                 // ★ 统一启动闸门：三套界面共用，不再是 MIMUX 私有的一层、
                 //   也不会再出现"手表版直接白屏出现在你脸上"。
@@ -306,6 +343,30 @@ class MainActivity : ComponentActivity() {
 
     /** 统一偏好文件，界面设置都存这里。 */
     fun prefs() = getSharedPreferences("mimu_settings", MODE_PRIVATE)
+
+    /**
+     * 应用**已经在运行时**又收到一条 Intent（例如再从快捷入口跳某个功能页）。
+     *
+     * ★ 以前没有这个方法，后果是：应用开着的时候，带 `--es route` 的启动请求只
+     *   替换了 Activity 的 intent 字段，而三棵树的目标路由是组合时读一次的，
+     *   没有任何状态变化去触发重组 —— 现象就是"点了一点反应都没有"，
+     *   只有把进程杀掉重进才生效。排查时很容易误判成快捷入口没配对。
+     *
+     * ★ 两条路一起走：写状态（给 initialRoute 用）+ 发跳转请求（给已经在跑的树用）。
+     *   只写状态的话，树的 remember 不会重置，页面还是停在原处。
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 先换掉 intent 字段，后面 getIntent() 拿到的才是最新的一条
+        setIntent(intent)
+        // 运行中「打开主题包」同样要能装上，不只是冷启动那一次
+        handleThemeIntent(intent)
+
+        val route = intent.getStringExtra("route").orEmpty()
+        if (route.isEmpty()) return
+        deepRouteState.value = route
+        requestRoute(route)
+    }
 
     /**
      * 处理「打开主题包」进来的 Intent。

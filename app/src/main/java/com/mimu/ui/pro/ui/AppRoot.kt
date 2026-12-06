@@ -159,6 +159,9 @@ const val R_PLUGIN_GUIDE = "plugin-guide"
 /** 主题制作器（插件）的目标页面。插件只声明这个路由名，页面代码留在 App 里。 */
 const val R_THEME_MAKER = "theme-maker"
 
+/** 使用向导（2026-12-06）。三套界面共用同一份页面实现。 */
+const val R_GUIDE = "guide"
+
 /**
  * 「界面风格」的跳转路由（2026-12-04 补）。
  *
@@ -215,6 +218,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_PLUGIN -> "插件中心"
     R_PLUGIN_GUIDE -> "插件开发指南"
     R_THEME_MAKER -> "主题制作器"
+    R_GUIDE -> "使用向导"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -450,6 +454,12 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_PLUGIN -> PluginCenterScreen(a) { r -> route = r }
                         R_PLUGIN_GUIDE -> PluginGuideScreen(a) { navBack() }
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
+                        // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
+                        //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
+                        R_GUIDE -> GuideScreen(a) {
+                            com.mimu.ui.pro.core.Onboarding.markDone(a)
+                            route = ""
+                        }
                         // ★ 2026-12-04 修复：接住「界面风格」这个路由。
                         //   手表版 / AI 版把外观发成 route="appearance"，MIMUX 原来没有这一项，
                         //   导致切到 MIMUX 后点了外观会掉到关于页、还得手动往下滑。
@@ -939,7 +949,7 @@ private fun readStatusSnap(a: MainActivity): String {
     //   一屏里挤掉了近两个功能条目 —— 状态卡是"一眼看到现在怎么样"，
     //   不是仪表盘，多一行就多一份负担。电量想看可以去系统状态栏。
     return PerfEngine.MODE_NAME[PerfEngine.readMode(a)] + " · " +
-            PerfEngine.currentFreqGhz() + "GHz · " + PerfEngine.onlineCores() + " 核在线"
+            PerfEngine.currentFreqGhz() + " GHz · " + PerfEngine.onlineCores() + " 核在线"
 }
 
 /** 电量 / 充电状态 / 电压 / 温度。读不到的部分自动省略，不会显示占位符。 */
@@ -1290,7 +1300,7 @@ private fun PerfScreen(a: MainActivity) {
         SectionTitleMx("说明")
         Card(Modifier.fillMaxWidth()) {
             BasicText(
-                text = "节能 / 均衡按本机可用档位锁定频率，四核全程在线，后台限 2 核；写入即时生效，无需重启。",
+                text = "节能 / 均衡按本机可用档位锁定频率，四核全程在线，后台限 2 核；高性能放开到峰值、由调度器按负载升降，四核全开。写入即时生效，无需重启。",
                 modifier = Modifier.padding(16.dp),
                 style = TextStyle(
                     fontSize = 11.5.sp,
@@ -1532,6 +1542,21 @@ private fun AppearanceScreen(
             title = "主题中心",
             summary = "选一套皮 · 全局换色与背景",
             onClick = { go(R_THEME) }
+        )
+        HxDivider()
+
+        // ★ 2026-12-06：系统界面（下拉栏 / 面板）的过渡也纳入外观。
+        //   这是实验能力：注入系统界面，改的是时长与缓动，默认关闭，
+        //   打开后立刻重启一次系统界面让它生效（拔掉开关随时可以复位）。
+        var sysMotion by remember { mutableStateOf(com.mimu.ui.pro.core.SysUiMotion.isOn()) }
+        SuperSwitch(
+            title = "系统界面动效",
+            summary = "统一过渡时长与缓动 · 实验 · 开启后重启一次系统界面",
+            checked = sysMotion,
+            onCheckedChange = { v ->
+                sysMotion = com.mimu.ui.pro.core.SysUiMotion.set(v)
+                if (sysMotion) com.mimu.ui.pro.core.SysUiMotion.restart()
+            }
         )
         HxDivider()
 

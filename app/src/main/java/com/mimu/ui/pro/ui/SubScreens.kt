@@ -1761,7 +1761,7 @@ fun MarketScreen(a: MainActivity) {
         Card(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "提交到市场",
-                summary = "",
+                summary = "上传后会先进行审核，通过后才会出现在清单里",
                 onClick = { submitting = true }
             )
             HxDivider()

@@ -68,7 +68,7 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
         return
     }
 
-    val categories = listOf("应用", "插件", "主题", "工具")
+    val categories = listOf("应用", "主题", "工具")
 
     fun canSubmit(): Boolean {
         if (name.text.isBlank() || summary.text.isBlank() || version.text.isBlank()) return false
@@ -193,7 +193,7 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
 
         Spacer(Modifier.height(6.dp))
         BasicText(
-            text = "提交后由维护者审核，通过才会出现在市场里。",
+            text = "上传后会先进行审核，通过后才会出现在市场里。",
             style = TextStyle(
                 fontSize = 10.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary

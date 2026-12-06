@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Info
@@ -71,6 +72,8 @@ import androidx.wear.compose.material.Switch
 import androidx.wear.compose.material.SwitchDefaults
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.ToggleChip
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.A11yCfg
 import com.mimu.ui.pro.core.Credits
@@ -89,6 +92,9 @@ import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.ChargeBoostContent
+import com.mimu.ui.pro.ui.GuideScreen
+import com.mimu.ui.pro.ui.MarketMineScreen
+import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.UiTransitions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -156,7 +162,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r.startsWith(Catalog.CAT_PREFIX) ->
                                 WCat(a, r.removePrefix(Catalog.CAT_PREFIX)) { route = it }
                             // 功能页：一个功能一页
-                            r == "appearance" -> WAppearance(a, back)
+                            r == "appearance" -> WAppearance(a, back) { route = it }
                             r == "island" -> WIsland(a, back)
                             r == "a11y" -> WA11y(a, back)
                             r == "perf" -> WPerf(a, back)
@@ -172,10 +178,23 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "mood" -> WMood(a, back)
                             r == "update" -> WUpdate(a, back)
                             // 这次补齐的六个：之前手表版没有，MIMUX 有 → 功能残缺
-                            r == "console" -> WConsole(a, back)
+                            // ★ 2026-12-06：目录里的路由叫 "root-console"（FeatureCatalog），
+                            //   以前只匹配了 "console"，于是「Root 控制台」点进去落到 WTool
+                            //   占位页 —— 功能明明写了，使用者看到的却是"这个功能需要表单输入"。
+                            //   两个名字都接住，老路由（开发者选项里发出来的）也不至于断。
+                            r == "console" || r == "root-console" -> WConsole(a, back)
                             r == "cast" -> WCast(a, back)
                             r == "torch" -> WTorch(a, back)
                             r == "timer" -> WTimer(a, back)
+                            // ★ 2026-12-06：主题两页 + 使用向导。
+                            //   插件入口已从功能清单撤下，这里不再挂路由 ——
+                            //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
+                            r == "theme-center" -> WThemeCenter(a, back) { route = it }
+                            r == "theme-maker" -> WThemeMaker(a, back)
+                            r == "guide" -> GuideScreen(a) {
+                                com.mimu.ui.pro.core.Onboarding.markDone(a)
+                                route = ""
+                            }
                             else -> WTool(r, back)
                         }
                     }
@@ -300,30 +319,27 @@ internal fun WearPage(
  */
 @Composable
 internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
+    // ★ 2026-12-06：标题位置必须**永远不动**。
+    //   原来这里用了 Crossfade 做标题切换：换页的那 200ms 里新旧标题叠在一起淡入淡出，
+    //   两个标题宽度不同，观感就是"标题在漂"。标题是这块屏上唯一不动的锚点，
+    //   它一动，用户会以为整页在滑 —— 所以这里改成直接换字，不做动画。
+    //   水平留 56dp：两侧是弧面，长标题在这之前就该截断，不能顶到圆角里去。
     Box(
         Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(46.dp),
+        contentAlignment = Alignment.Center
     ) {
-        // ★ 2026-11-28 需求：返回键**放到页面底部**、用 MD3 官方控件。
-        //   所以顶栏只留居中的标题，不再在这里画箭头 ——
-        //   圆形表盘的左右上角本来就是弧面，放那儿怎么调都像"挂"在边上。
-        //   底部的按钮在 WearAppRoot 里统一加（见 WM3BackButton）。
-        Crossfade(
-            targetState = title,
-            label = "wearTitle",
-            modifier = Modifier.align(Alignment.Center)
-        ) { t ->
-            Text(
-                text = t,
-                style = MaterialTheme.typography.title3,
-                // ★ 标题色必须跟随明暗：上一版写死 Color.White，
-                //   切到浅色后「MIMU Pro」在浅蓝底上几乎看不见（真机截图确认）。
-                color = WearTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.title3,
+            // ★ 标题色必须跟随明暗：写死 Color.White 的话，浅色主题下「MIMU Pro」
+            //   在浅蓝底上几乎看不见（真机截图确认）。
+            color = WearTitle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 56.dp)
+        )
     }
 }
 
@@ -581,13 +597,15 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
 // =====================================================================
 
 @Composable
-private fun WAppearance(a: MainActivity, back: () -> Unit) {
+private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit = {}) {
     val p = a.prefs()
     val cur = a.uiStyleState.value
     var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
     // ★ 2026-11-28：AI 版的浅色开关在这里也能调 —— 三套界面的「外观」页面对齐：
     //   以前只有 MIMUX 的设置页有它，切到手表版/AI 版之后就再也找不到。
     var aiLight by remember { mutableStateOf(AiTheme.light) }
+    // 系统界面动效的开关状态（改属性后要重启系统界面才生效，所以这里只是显示）
+    var sysMotion by remember { mutableStateOf(com.mimu.ui.pro.core.SysUiMotion.isOn()) }
 
     WearPage("外观", "当前：${cur.label}", back) {
         // ★ 三套界面**全部可选**（以前这里只有「官方 Wear 界面」和「MIMUX」两项，
@@ -632,6 +650,27 @@ private fun WAppearance(a: MainActivity, back: () -> Unit) {
                 reduced = v
                 p.edit().putBoolean("reduced_motion", v).apply()
                 Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
+            }
+        }
+        // ★ 2026-12-06：主题中心归到「外观」下面 —— 换主题就是换外观，
+        //   不该在底栏另占一格。手表版原来没有这一页，想换主题只能切到 MIMUX 再切回来。
+        enter(5) {
+            WM3Row(
+                title = "主题中心",
+                summary = "内置与已装主题 · 点选即生效",
+                icon = Icons.Rounded.Build
+            ) { go("theme-center") }
+        }
+        // 系统界面动效：高风险能力，先在页面上讲清代价，再让人自己决定
+        enter(6) {
+            WToggle(
+                title = "系统界面动效",
+                summary = if (sysMotion) "已开启 · 需重启系统界面生效" else "统一过渡时长与缓动（实验）",
+                icon = Icons.Rounded.Visibility,
+                checked = sysMotion
+            ) { v ->
+                sysMotion = com.mimu.ui.pro.core.SysUiMotion.set(v)
+                if (sysMotion) com.mimu.ui.pro.core.SysUiMotion.restart()
             }
         }
         item {
@@ -909,49 +948,78 @@ private fun WA11y(a: MainActivity, back: () -> Unit) {
 @Composable
 private fun WPerf(a: MainActivity, back: () -> Unit) {
     var mode by remember { mutableStateOf(PerfEngine.readMode(a)) }
-    var freq by remember { mutableStateOf(PerfEngine.currentFreqGhz()) }
+    var live by remember { mutableStateOf(PerfEngine.currentFreqGhz()) }
     var temp by remember { mutableStateOf(PerfEngine.cpuTemp()) }
+    var cores by remember { mutableStateOf(PerfEngine.onlineCores()) }
 
-    LaunchedEffect(mode) {
-        freq = PerfEngine.currentFreqGhz()
+    fun refresh() {
+        live = PerfEngine.currentFreqGhz()
         temp = PerfEngine.cpuTemp()
+        cores = PerfEngine.onlineCores()
     }
 
-    WearPage("性能选择", PerfEngine.MODE_DESC[mode], back) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 10.dp, top = 4.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(freq, style = MaterialTheme.typography.display3)
+    // 切档后立刻读一次（su 写入要几十到几百毫秒，稍等一下再读才不是旧值）
+    LaunchedEffect(mode) {
+        delay(400)
+        refresh()
+    }
+    // 停留在这页时每 2 秒刷新：频率是动态的，只读一次会停在进入那一刻
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2000)
+            refresh()
+        }
+    }
+
+    WearPage(
+        title = "性能选择",
+        subtitle = "当前：${PerfEngine.MODE_NAME[mode]}",
+        onBack = back
+    ) {
+        // ★ 大字频率必须用跟随明暗的前景色：这里原来写死白色，
+        //   浅色主题下"1.30 GHz"直接从画面上消失（只剩一个空白的方框）。
+        enter(0) {
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 2.dp, bottom = 2.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = live,
+                        color = WM3.title,
+                        fontSize = 34.sp
+                    )
+                    Text(
+                        text = " GHz",
+                        color = WM3.sub,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
                 Text(
-                    " GHz",
-                    style = MaterialTheme.typography.caption1,
-                    color = Color(0x99FFFFFF),
-                    modifier = Modifier.padding(bottom = 6.dp)
+                    text = buildString {
+                        append("$cores 核在线")
+                        temp?.let { append(" · SoC ${"%.1f".format(it)}°C") }
+                        append(" · 直接写系统频率")
+                    },
+                    color = WM3.sub,
+                    fontSize = 13.sp
                 )
             }
         }
-        item {
-            Text(
-                text = temp?.let { "SoC ${"%.1f".format(it)}°C · 直接写 sysfs" } ?: "直接写 sysfs",
-                style = MaterialTheme.typography.caption3,
-                color = WearSubText,
-                modifier = Modifier.padding(start = 10.dp, bottom = 4.dp)
-            )
-        }
-        for (i in 0 until 3) {
+
+        for (i in 0 until PerfEngine.MODE_COUNT) {
             enter(i + 1) {
-                WNav(
-                    i + 1,
-                    PerfEngine.MODE_NAME[i],
-                    PerfEngine.MODE_DESC[i] + if (mode == i) " · 当前" else "",
-                    Icons.Rounded.Bolt
+                WSelectCard(
+                    title = PerfEngine.MODE_NAME[i],
+                    sub = PerfEngine.MODE_DESC[i],
+                    selected = mode == i
                 ) {
                     mode = i
                     PerfEngine.apply(i, a)
                 }
             }
+        }
+
+        item {
+            WM3Note("切档即时生效，不用重启。节能与均衡把频率锁在一个值上，耗电和发热可预期；高性能放开到本机最高频，由调度器按负载升降。")
         }
     }
 }
@@ -1118,25 +1186,33 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
     }
 }
 
+/**
+ * 兜底页：路由没有对应页面时才落到这里。
+ *
+ * ★ 2026-12-06：这里以前对 console / cast / timer 都显示
+ *   「这个功能需要表单或命令行输入，切到 MIMUX 界面使用完整版本」——
+ *   等于把已经写好的功能藏起来了（使用者原话：去掉表单不是去掉功能，
+ *   是把功能接进来）。那三个路由现在都有真页面（WearTools.kt），
+ *   本函数只负责"路由拼错 / 功能还没做手表版"这一种情况。
+ */
 @Composable
 private fun WTool(route: String, back: () -> Unit) {
-    val title = when (route) {
-        "console" -> "root 控制台"
-        "cast" -> "无线投屏"
-        "timer" -> "秒表 / 倒计时"
-        else -> "功能"
-    }
-    WearPage(title, "手表屏不适合表单输入", back) {
+    WearPage("功能", "没有这个页面", back) {
         item {
             Text(
-                "这个功能需要表单或命令行输入，切到 MIMUX 界面使用完整版本。",
+                text = "路由「$route」在手表版里还没有对应页面。",
                 style = MaterialTheme.typography.caption2,
-                color = Color(0xCC9AA0AA),
+                color = WearSubText,
                 modifier = Modifier.padding(horizontal = 10.dp)
             )
         }
         enter(1) {
-            Button(onClick = back, modifier = Modifier.fillMaxWidth()) { Text("返回") }
+            WearCapsuleButton(
+                text = "返回",
+                primary = false,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = back
+            )
         }
     }
 }
@@ -1146,16 +1222,62 @@ private fun WTool(route: String, back: () -> Unit) {
 
 @Composable
 private fun WMarket(a: MainActivity, back: () -> Unit) {
+    // 投稿与「我的投稿」是整页表单 / 列表，借用 MIMUX 的实现（只有一份），
+    // 外层套本套的配色 —— 和「快充加速」用同一套复用方式。
+    // ★ 为什么不在手表屏上重写一份表单：那是五六个输入框，1.5 英寸屏上填完
+    //   平均要两分钟，复用它反而更省事也更不容易出错。
+    var page by remember { mutableStateOf("") }
+    if (page == "submit") {
+        MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+            MarketSubmitScreen(a) { page = "" }
+        }
+        return
+    }
+    if (page == "mine") {
+        MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+            MarketMineScreen(a) { page = "" }
+        }
+        return
+    }
+
+    var source by remember { mutableStateOf(Market.source(a)) }
     var items by remember { mutableStateOf(Market.load(a)) }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var activeId by remember { mutableStateOf("") }
     var pct by remember { mutableStateOf(0) }
+    var filter by remember { mutableStateOf("全部") }
+    var shownAll by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val srcName = when (Market.source(a)) {
-        Market.SRC_GITHUB -> "GitHub 官方"
+
+    val srcName = when (source) {
         Market.SRC_MIRROR -> "镜像加速"
-        else -> "自定义"
+        Market.SRC_CUSTOM -> "自定义地址"
+        else -> "GitHub 官方"
+    }
+
+    fun refresh() {
+        if (busy) return
+        busy = true
+        msg = "拉取中…"
+        Market.refresh(a) { ok, m, list ->
+            busy = false
+            msg = m
+            items = list
+        }
+    }
+
+    // 进页面自动拉一次：只显示缓存的话，后台更新了清单也看不出来（和 MIMUX 一致）
+    LaunchedEffect(Unit) { refresh() }
+
+    fun pickSource(s: Int) {
+        source = s
+        if (s == Market.SRC_CUSTOM && Market.remoteUrl(a).isBlank()) {
+            msg = "自定义地址是空的，先到 MIMUX 的市场页里填一个地址"
+        } else {
+            Market.setSource(a, s, Market.remoteUrl(a))
+            refresh()
+        }
     }
 
     fun download(it: MarketItem) {
@@ -1179,14 +1301,8 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
 
     fun start(item: MarketItem) {
         if (item.type != "apk") {
-            try {
-                a.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(item.url))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            } catch (t: Throwable) {
-                msg = "打不开：${t.message}"
-            }
+            // 网页条目交给浏览器；一个浏览器都没有时 Links 会退回内置 WebView
+            com.mimu.ui.pro.core.Links.open(a, item.url)
             return
         }
         if (item.url.isBlank()) {
@@ -1201,7 +1317,7 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
                 withContext(Dispatchers.Main) {
                     if (!r.ok) {
                         activeId = ""
-                        msg = "解析失败：${r.msg}"
+                        msg = "解析失败：${r.msg}（可改用浏览器打开）"
                     } else {
                         download(item.copy(url = r.direct))
                     }
@@ -1212,51 +1328,159 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
         }
     }
 
+    val cats = remember(items) {
+        listOf("全部") + items.map { it.category }.filter { it.isNotBlank() }.distinct().take(3)
+    }
+    val shown = if (filter == "全部") items else items.filter { it.category == filter }
+
     WearPage("市场", "$srcName · ${items.size} 项", back) {
         enter(0) {
-            Button(
-                onClick = {
-                    busy = true
-                    msg = "拉取中…"
-                    Market.refresh(a) { ok, m, list ->
-                        busy = false
-                        msg = m
-                        items = list
-                    }
-                },
+            WearCapsuleButton(
+                text = if (busy) "刷新中…" else "刷新清单",
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "刷新中…" else "刷新清单") }
+            ) { refresh() }
         }
+        enter(1) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                WearCapsuleButton(
+                    text = "提交到市场",
+                    primary = false,
+                    modifier = Modifier.weight(1f)
+                ) { page = "submit" }
+                WearCapsuleButton(
+                    text = "我的投稿",
+                    primary = false,
+                    modifier = Modifier.weight(1f)
+                ) { page = "mine" }
+            }
+        }
+
+        // 分类筛选：只列出真的出现过的分类，避免空分类点了没内容
+        if (cats.size > 1) {
+            enter(2) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    cats.forEach { c ->
+                        Box(Modifier.weight(1f)) {
+                            WearCapsuleButton(
+                                text = c,
+                                primary = filter == c,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { filter = c }
+                        }
+                    }
+                }
+            }
+        }
+
         if (msg.isNotBlank()) {
             item {
                 Text(
-                    msg,
+                    text = msg,
                     style = MaterialTheme.typography.caption3,
-                    color = Color(0xFF7FD4A0),
-                    modifier = Modifier.padding(horizontal = 10.dp)
+                    color = WearSubText,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
         }
-        items.forEachIndexed { i, item ->
-            enter(i + 1) {
-                WNav(
-                    i + 1,
-                    item.name,
-                    when {
-                        activeId == item.id -> "下载中 $pct%"
-                        item.summary.isNotBlank() -> item.summary
-                        else -> item.category
-                    },
-                    null
-                ) { if (activeId.isBlank()) start(item) }
+
+        (if (shownAll) shown else shown.take(40)).forEachIndexed { i, item ->
+            enter(3 + i) {
+                WMarketRow(
+                    item = item,
+                    progress = if (activeId == item.id) pct else -1,
+                    enabled = activeId.isBlank()
+                ) { start(item) }
             }
         }
+
+        if (!shownAll && shown.size > 40) {
+            enter(3 + 40) {
+                WM3Row("显示更多", "还有 ${shown.size - 40} 项") { shownAll = true }
+            }
+        }
+        if (shown.isEmpty() && !busy) {
+            enter(3) {
+                WM3Row("清单是空的", "换个数据源，或点上面的刷新") { refresh() }
+            }
+        }
+
+        item { WM3Section("数据源") }
+        val sources = listOf(
+            Triple(Market.SRC_GITHUB, "GitHub 官方源", "直连，速度最快"),
+            Triple(Market.SRC_MIRROR, "GitHub 镜像加速", "经中转，国内更稳"),
+            Triple(Market.SRC_CUSTOM, "自定义地址", Market.remoteUrl(a).ifBlank { "还没填地址" })
+        )
+        sources.forEachIndexed { i, (s, name, tip) ->
+            enter(4 + i) {
+                WSelectCard(title = name, sub = tip, selected = source == s) { pickSource(s) }
+            }
+        }
+
         item {
+            WM3Note("应用条目点一下直接下载并安装；网页条目交给浏览器打开。上传后会先进行审核，通过后才会出现在清单里。")
+        }
+    }
+}
+
+/**
+ * 市场条目行：右侧显示动作（安装 / 打开）或下载进度。
+ *
+ * ★ 为什么不用 WNav：它只会在右侧画箭头，画不出"安装 43%"这种状态。
+ *   市场页最需要一眼看清的就是"这条现在到哪一步了"。
+ */
+@Composable
+private fun WMarketRow(
+    item: MarketItem,
+    progress: Int,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = { if (enabled) onClick() },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        colors = CardDefaults.cardColors(containerColor = WM3.card, contentColor = WM3.title)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    color = WM3.title,
+                    fontSize = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = listOfNotNull(
+                        item.summary.takeIf { it.isNotBlank() },
+                        item.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                        item.sizeText.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ").ifBlank { item.category },
+                    color = WM3.sub,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
-                "数据源在市场页配置：GitHub 官方 / 镜像加速 / 自定义地址三选一。",
-                style = MaterialTheme.typography.caption3,
-                color = WearSubText,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                text = when {
+                    progress >= 0 -> "$progress%"
+                    item.type == "apk" -> "安装"
+                    else -> "打开"
+                },
+                color = WM3.accent,
+                fontSize = 14.sp
             )
         }
     }

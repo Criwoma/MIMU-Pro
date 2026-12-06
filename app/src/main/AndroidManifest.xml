@@ -87,9 +87,16 @@
             android:name=".ui.WebViewActivity"
             android:exported="false"
             android:label="浏览器" />
+        <!--
+          ★ launchMode=singleTop（2026-12-06）：重复启动复用栈顶实例，走 onNewIntent。
+          没有它时，应用开着再点一次入口会新建实例压在上面 ——
+          可用内存只有 1~2GB，多叠两层就可能被系统杀掉重建；
+          而且带 route 参数的启动请求不经过 onNewIntent，运行中点了没反应。
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <!--
               ★ 2026-11-29：主题包可「打开即安装」。
