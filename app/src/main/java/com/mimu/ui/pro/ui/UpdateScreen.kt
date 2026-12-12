@@ -33,7 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.extra.SuperDialog
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -239,7 +239,7 @@ fun UpdateScreen(a: MainActivity) {
     // ── 检查结果弹窗 ──
     if (showDialog) {
         val rel = release
-        SuperDialog(
+        OverlayDialog(
             show = true,
             onDismissRequest = { showDialog = false },
             title = if (newer) "发现新版本" else "已是最新"

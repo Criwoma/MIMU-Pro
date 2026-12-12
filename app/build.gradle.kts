@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.mimu.ui.pro"
+    // ★ 2026-12-12：API 37 之后官方开始出次版本平台包（37.0 / 37.1 / 37.2），
+    //   只写主号会落到 37.0。新版界面库要求 37.2，所以次版本号单独给出来。
     compileSdk = 37
+    compileSdkMinor = 2
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -107,8 +110,11 @@ android {
         //   ② 插件系统整条链路移出仓库（入口早就撤了，界面与运行时无人调用）；
         //   ③ 权限询问窗改为本应用的无障碍服务接管，不再注入系统权限页；
         //   ④ 审核台的「通过 / 下载」按钮宽度塌陷导致点不动，已修；下载不再依赖 root。
+        // ★ 2026-12-12 第三批（仍属 3.0.2，版本名不变）：
+        //   界面库升到 0.9 线（模块拆分为 miuix-ui / miuix-preference，编译目标提到 37.2），
+        //   同时清掉界面上残留的框架专有名。这批只动依赖与文案，功能不变。
         //   3.0.2 至今没有正式发行，这批并入同一版，只涨 versionCode。
-        versionCode = 37
+        versionCode = 38
         versionName = "3.0.2"
     }
 
@@ -188,7 +194,14 @@ kotlin {
 }
 
 dependencies {
-    implementation("top.yukonga.miuix.kmp:miuix-android:0.8.8")
+    // ★ 2026-12-12：Miuix 升到 0.9 线。
+    //   0.9 起拆了模块：通用控件在 miuix-ui，带列表行的偏好组件在 miuix-preference
+    //   （原来的 SuperSwitch / SuperArrow 搬到这里并改了名），旧坐标 miuix-android 停在 0.8.8。
+    //   选 0.9.5-rc06：当前最新发布。它要求 compileSdk 37.2，平台包已装上；
+    //   
+    //   minSdk 仍是 24，这块表是 API 27，够用。
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc06")
     // ★ 2026-11-29 需求「毛玻璃直接用别人开源做好的库」：
     //   Haze 是 Compose 圈里做得最完整的毛玻璃库（Chris Banes 维护）。
     //   ★ 注意：真模糊走 RenderEffect，**要求 API 31+**；这块表是 API 27，

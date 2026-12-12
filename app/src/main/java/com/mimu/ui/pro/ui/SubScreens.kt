@@ -63,7 +63,7 @@ import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Slider
@@ -324,7 +324,7 @@ fun CastScreen(a: MainActivity) {
 
     PageShell {
         SectionTitle("状态")
-        // ★ 2026-11-27：单条跳转 → 官方 SuperArrow（经 HxRow 封装）
+        // ★ 2026-11-27：单条跳转 → 官方 ArrowPreference（经 HxRow 封装）
         HxRow(
             title = statusTitle,
             summary = statusSummary,
@@ -510,7 +510,7 @@ fun SidebarScreen(a: MainActivity) {
                 val pkg = info.packageName
                 val label = Sidebar.label(a, pkg)
                 val inPanel = pkg in chosen
-                SuperSwitch(
+                SwitchPreference(
                     title = label,
                     summary = if (inPanel) "在面板里" else "不在面板里",
                     checked = inPanel,
@@ -821,7 +821,7 @@ fun WeatherScreen(a: MainActivity) {
         }
 
         SectionTitle("刷新")
-        // ★ 2026-11-27：单条跳转 → 官方 SuperArrow
+        // ★ 2026-11-27：单条跳转 → 官方 ArrowPreference
         HxRow(
             title = if (busy) "正在更新…" else "刷新天气",
             summary = cur?.let { "更新于 " + hhmm(it.at) } ?: "还没取到数据，点一下重试",
@@ -1258,7 +1258,7 @@ fun IslandScreen(a: MainActivity) {
             HxDivider()
             HxSwitch(
                 title = "忽略系统常驻提示",
-                summary = "USB 调试 / 开发者选项 / Vector 状态不进灵动通知",
+                summary = "USB 调试 / 开发者选项 / 框架状态不进灵动通知",
                 checked = ignoreSys,
                 onCheckedChange = { v -> ignoreSys = v; persist() }
             )
@@ -1555,7 +1555,7 @@ fun A11yScreen(a: MainActivity) {
                     "· accessibility_enabled（总开关）\n" +
                     "所以守护点就设在这两个写入处 —— 不依赖 ROM 的定制类名，\n" +
                     "换系统版本也不会失效。\n\n" +
-                    "★ 需要把 system_server（android）加进 Vector 作用域并重启一次，\n" +
+                    "★ 需要把 system_server（android）加进框架作用域并重启一次，\n" +
                     "   首次安装后在模块管理器里确认 scope 含 android。"
         )
     }

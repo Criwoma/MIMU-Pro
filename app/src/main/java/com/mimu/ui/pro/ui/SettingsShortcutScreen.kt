@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -127,7 +127,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
                     if (i > 0) HxDivider()
                     val pkg = pair.first
                     val label = pair.second
-                    SuperSwitch(
+                    SwitchPreference(
                         title = label,
                         summary = when {
                             pkg in busy -> "正在写入…"

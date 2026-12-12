@@ -6,7 +6,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -983,13 +983,13 @@ private fun readEnvSnapshot(): String {
     val mod = num("M") > 0
     return if (!hasRoot) {
         "Root　　　✗ 未授权\n" +
-                "Vector　─ 未检测（需要 root）\n" +
+                "框架　─ 未检测（需要 root）\n" +
                 "设置注入　✗ 不可用\n\n" +
                 "没有 root：性能选择写不了 sysfs，框架起不来，" +
                 "系统设置里不会出现 MIMU Pro 入口。"
     } else {
         "Root　　　✓ 已授权\n" +
-                "Vector　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
+                "框架　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
                 "设置注入　" + when {
             !lsp -> "✗ 不可用"
             !mod -> "✗ 未在框架里启用"
@@ -1376,9 +1376,9 @@ private fun SettingsScreen(
         val notiOk = remember(sidebarOn) {
             androidx.core.app.NotificationManagerCompat.from(a).areNotificationsEnabled()
         }
-        // ★ 2026-11-22 UI 重写：手拼 BasicComponent+Switch → 官方 SuperSwitch（经 HxSwitch）。
-        //   SuperSwitch 自带整行点击切换，原来的 onClick 重复逻辑直接删掉。
-        //   条件的"通知权限未开启"行从同一张卡里拆出来单独一张（官方 SuperArrow 跳转行），
+        // ★ 2026-11-22 UI 重写：手拼 BasicComponent+Switch → 官方 SwitchPreference（经 HxSwitch）。
+        //   SwitchPreference 自带整行点击切换，原来的 onClick 重复逻辑直接删掉。
+        //   条件的"通知权限未开启"行从同一张卡里拆出来单独一张（官方 ArrowPreference 跳转行），
         //   它本质是个跳转入口不是开关，塞在开关卡里语义是错的。
         HxSwitch(
             title = "侧边栏保活",
@@ -1437,7 +1437,7 @@ private fun SettingsScreen(
         )
         HxSwitch(
             title = "调试日志",
-            summary = "把内部状态写入 Vector 日志，排障用",
+            summary = "把内部状态写进日志，排障用",
             checked = debug,
             onCheckedChange = { v ->
                 debug = v
@@ -1494,9 +1494,9 @@ private fun AppearanceScreen(
                 //   原来这里是 BasicComponent + endActions{ Switch } 手拼的，
                 //   裸 Switch 在 endActions 里的尺寸与配色跟官方行不一致
                 //   （轨道偏小、选中色不跟随主题），看起来就是"外观异常"。
-                //   SuperSwitch 是官方整行组件：状态色取自 MiuixTheme 的 primary、
+                //   SwitchPreference 是官方整行组件：状态色取自 MiuixTheme 的 primary、
                 //   点击整行都能切、summary 的排版也是官方那套。
-                SuperSwitch(
+                SwitchPreference(
                     title = style.label,
                     // 描述只有一份：core/StylePref.kt 里的 UiStyle.blurb（三套界面共用）
                     summary = style.blurb,
@@ -1727,8 +1727,8 @@ private fun AppearanceScreen(
         ItemCard {
             WatchThemeMode.values().forEach { m ->
                 if (m != WatchThemeMode.values().first()) HxDivider()
-                // ★ 2026-12-04：同「界面风格」，换官方 SuperSwitch（裸 Switch 样式不一致）
-                SuperSwitch(
+                // ★ 2026-12-04：同「界面风格」，换官方 SwitchPreference（裸 Switch 样式不一致）
+                SwitchPreference(
                     title = m.label,
                     summary = when (m) {
                         WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"

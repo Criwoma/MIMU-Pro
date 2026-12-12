@@ -32,8 +32,8 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -51,10 +51,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *  这版直接采用 miuix 的官方组装件：
  *
  *      ┌─ 以前手搓 ──────────────┬─ 现在官方 ──────────┐
- *      │ BasicComponent + Switch │ extra.SuperSwitch   │
- *      │ BasicComponent + onClick│ extra.SuperArrow    │
+ *      │ BasicComponent + Switch │ preference.SwitchPreference   │
+ *      │ BasicComponent + onClick│ preference.ArrowPreference    │
  *      │ BasicText 灰字标题      │ basic.SmallTitle    │
- *      │ 自绘弹窗                │ extra.SuperDialog   │
+ *      │ 自绘弹窗                │ overlay.OverlayDialog   │
  *      └────────────────────────┴─────────────────────┘
  *
  *  这些官方组件自带：正确的间距、按压涟漪、动画、无障碍语义 ——
@@ -150,7 +150,7 @@ fun HxSection(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * 跳转行 —— **官方 SuperArrow**。
+ * 跳转行 —— **官方 ArrowPreference**。
  *
  * 带 title / summary / 右侧箭头 / 按压涟漪，替代上一版手拼的
  * BasicComponent(onClick) 组合。
@@ -162,7 +162,7 @@ fun HxRow(
     onClick: (() -> Unit)? = null
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        SuperArrow(
+        ArrowPreference(
             title = title,
             summary = summary,
             onClick = onClick ?: {}
@@ -175,7 +175,7 @@ fun HxRow(
  * 内容卡片 —— 官方 Card 包一列，内容自己排版。
  *
  * 保留这个抽象是因为"一组静态内容"确实存在（版本信息、说明文），
- * 但行级交互一律走 [HxRow]（SuperArrow）；带开关的行走 HxSwitch（SuperSwitch）。
+ * 但行级交互一律走 [HxRow]（ArrowPreference）；带开关的行走 HxSwitch（SwitchPreference）。
  */
 @Composable
 fun HxCard(
@@ -191,10 +191,10 @@ fun HxCard(
 }
 
 /**
- * 开关行 —— **官方 SuperSwitch**。
+ * 开关行 —— **官方 SwitchPreference**。
  *
  * 替代上一版的手拼三件套：BasicComponent(title/summary) + endActions + Switch。
- * SuperSwitch 自带开关状态、点击涟漪、summary 随状态变化的官方处理，
+ * SwitchPreference 自带开关状态、点击涟漪、summary 随状态变化的官方处理，
  * 而且 checked/onCheckedChange 直接作为参数，比手拼少写一半代码。
  */
 @Composable
@@ -205,7 +205,7 @@ fun HxSwitch(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        SuperSwitch(
+        SwitchPreference(
             title = title,
             summary = summary,
             checked = checked,
