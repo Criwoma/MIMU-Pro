@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
-import java.io.File
 
 /**
  * SettingsShortcut —— 「设置捷径」的数据层。

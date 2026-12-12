@@ -43,7 +43,6 @@ object Wallpaper {
     private const val K_KIND = "bg_kind"     // 0 = 内置, 1 = 自定义图片
     private const val K_INDEX = "bg_index"
     private const val K_MOTION = "bg_motion" // 1 = 动态
-    private const val K_FILE = "bg_file"
 
     /** 一套内置壁纸：名称 + 两端颜色（渐变）。 */
     data class Preset(val name: String, val top: Color, val bottom: Color)

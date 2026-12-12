@@ -46,7 +46,6 @@ object WifiDisplay {
 
     private const val STATE_UNKNOWN = 0
     private const val STATE_CONNECTING = 1
-    private const val STATE_CONNECTED = 2
 
     /** 读一次系统 WFD 状态；不支持或反射失败返回 null。 */
     fun read(c: Context): State? {

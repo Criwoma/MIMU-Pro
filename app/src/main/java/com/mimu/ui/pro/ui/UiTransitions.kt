@@ -53,9 +53,6 @@ object UiTransitions {
     private fun floatSpec(reduced: Boolean, ms: Int): FiniteAnimationSpec<Float> =
         if (reduced) UiMotion.reduced() else UiMotion.out(ms)
 
-    private fun offsetSpec(reduced: Boolean, ms: Int): FiniteAnimationSpec<IntOffset> =
-        if (reduced) UiMotion.reduced() else UiMotion.out(ms)
-
     /**
      * 子页转场：forward=true 右进左出；false 左进右出（严格镜像）。
      *

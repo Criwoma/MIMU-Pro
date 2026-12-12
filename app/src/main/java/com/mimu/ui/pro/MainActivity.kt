@@ -25,7 +25,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.HazeState
 import com.mimu.ui.pro.ui.watch.ProvideWatchStyle
 import com.mimu.ui.pro.ui.watch.mimuxColors
-import com.mimu.ui.pro.ui.watch.watchColors
 import com.mimu.ui.pro.ui.wear.AiAppRoot
 import com.mimu.ui.pro.ui.wear.WearAppRoot
 import top.yukonga.miuix.kmp.theme.MiuixTheme

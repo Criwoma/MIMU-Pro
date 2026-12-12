@@ -423,7 +423,7 @@ object MimuBootstrap {
         private set
 
     /** base 为 null 表示走的是 legacy xposed_init 入口（拿不到 XposedInterface）。 */
-    fun install(base: Any?, from: String) {
+    fun install(base: Any?, from: String, pkgHint: String? = null) {
         if (engineDone.compareAndSet(false, true)) {
             val e = if (base != null && XpProbe.probe(base)) {
                 try {
@@ -466,7 +466,9 @@ object MimuBootstrap {
             )
         }
         if (hooksDone.compareAndSet(false, true)) {
-            HookEntry.installAllHooks()
+            // pkgHint 由现代入口（PackageLoadedParam.packageName）带下来，
+            // 只有它才知道"这一进程是谁"；legacy 入口传 null，由 HookEntry 自己读 /proc。
+            HookEntry.installAllHooks(pkgHint)
         }
     }
 }

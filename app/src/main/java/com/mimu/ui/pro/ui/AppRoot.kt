@@ -31,13 +31,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.BuildConfig
 import com.mimu.ui.pro.core.PerfEngine
@@ -72,18 +68,13 @@ import com.mimu.ui.pro.core.ChargeInfo
 
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.Sidebar
-import com.mimu.ui.pro.core.TestNotiReceiver
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.TabRow
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -125,7 +116,6 @@ import androidx.compose.ui.graphics.Brush
  *   · 不再有「主页」把 5 个分类全平铺：那是使用者明确否掉的形态；
  *   · 性能、软件设置不再是 tab：性能在「系统增强」分类里，设置走顶栏齿轮。
  */
-private val DOCK_HEIGHT = 52.dp
 private val DOCK_RESERVE = 100.dp
 
 private const val KEY_FLOAT_DOCK = "floating_dock"
@@ -151,12 +141,8 @@ internal object GlassState {
 }
 
 const val R_THEME = "theme-center"
-const val R_PLUGIN = "plugin-center"
 
-/** 插件开发指南（2026-12-05）。纯说明页，不联网。 */
-const val R_PLUGIN_GUIDE = "plugin-guide"
-
-/** 主题制作器（插件）的目标页面。插件只声明这个路由名，页面代码留在 App 里。 */
+/** 主题制作器的目标页面（插件若声明这个路由名，也指向这里）。 */
 const val R_THEME_MAKER = "theme-maker"
 
 /** 使用向导（2026-12-06）。三套界面共用同一份页面实现。 */
@@ -164,6 +150,9 @@ const val R_GUIDE = "guide"
 
 /** 计步步数改写（2026-12-06）。实验能力，三套界面共用同一份实现。 */
 const val R_WALK_STEPS = "walk-steps"
+
+/** 权限窗（2026-12-12）。权限确认页改为本应用的无障碍服务接管，这里是开启入口。 */
+const val R_PERM = "perm-sheet"
 
 /** 作用域说明与一键前往（2026-12-06）。 */
 const val R_SCOPE = "scope"
@@ -224,11 +213,10 @@ private fun routeTitle(r: String): String = when (r) {
     R_ROOT -> "Root 控制台"
     R_MARKET -> "市场"
     R_THEME -> "主题中心"
-    R_PLUGIN -> "插件中心"
-    R_PLUGIN_GUIDE -> "插件开发指南"
     R_THEME_MAKER -> "主题制作器"
     R_GUIDE -> "使用向导"
     R_WALK_STEPS -> "步数改写"
+    R_PERM -> "权限窗"
     R_SCOPE -> "作用域"
     R_WENKAI -> "楷体字体"
     R_SHORTCUT -> "设置捷径"
@@ -461,16 +449,15 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_A11Y -> A11yScreen(a)
                         R_ROOT -> RootConsoleScreen(a)
                         R_MARKET -> MarketScreen(a)
-                        // ★ Beta2.4：主题中心 / 插件中心
+                        // ★ Beta2.4：主题中心
                         R_THEME -> ThemeCenterScreen(a)
-                        R_PLUGIN -> PluginCenterScreen(a) { r -> route = r }
-                        R_PLUGIN_GUIDE -> PluginGuideScreen(a) { navBack() }
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
                         R_WENKAI -> WenKaiScreen(a)
                         R_SCOPE -> ScopeScreen(a)
                         R_WALK_STEPS -> WalkStepsScreen(a)
+                        R_PERM -> PermSheetScreen(a)
                         R_GUIDE -> GuideScreen(a) {
                             com.mimu.ui.pro.core.Onboarding.markDone(a)
                             route = ""
@@ -968,42 +955,6 @@ private fun readStatusSnap(a: MainActivity): String {
     //   不是仪表盘，多一行就多一份负担。电量想看可以去系统状态栏。
     return PerfEngine.MODE_NAME[PerfEngine.readMode(a)] + " · " +
             PerfEngine.currentFreqGhz() + " GHz · " + PerfEngine.onlineCores() + " 核在线"
-}
-
-/** 电量 / 充电状态 / 电压 / 温度。读不到的部分自动省略，不会显示占位符。 */
-private fun readBattery(a: MainActivity): String {
-    return try {
-        val bm = a.getSystemService(android.content.Context.BATTERY_SERVICE)
-                as? android.os.BatteryManager ?: return ""
-        val pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        if (pct < 0) return ""
-
-        // sticky 广播：拿充电状态与电压（getIntProperty 拿不到这两项）
-        val it = a.registerReceiver(
-            null,
-            android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
-        )
-        val status = it?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val mv = it?.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
-
-        val charging = when (status) {
-            android.os.BatteryManager.BATTERY_STATUS_CHARGING -> "充电中"
-            android.os.BatteryManager.BATTERY_STATUS_FULL -> "已充满"
-            android.os.BatteryManager.BATTERY_STATUS_DISCHARGING -> "使用中"
-            else -> ""
-        }
-
-        // ★ 2026-11-29：这一行不再输出"充电中/已充满"。
-        //   下面的 ChargeInfo 已经会打印充电状态与功率，两行都写就成了
-        //   「98% · 充电中 · 4.27V / ⚡ … · 充电中」—— 用户看到的"两个充电"就是它。
-        val sb = StringBuilder()
-        sb.append(pct).append('%')
-        if (mv > 0) sb.append(" · ").append(String.format("%.2f", mv / 1000f)).append("V")
-        sb.toString()
-    } catch (t: Throwable) {
-        android.util.Log.w("MIMUPro/Status", "battery fail: ${t.message}")
-        ""
-    }
 }
 
 /** 卡片右下角的「心跳时间」，用来证明数据是活的（每 2 秒跳一次）。 */

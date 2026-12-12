@@ -97,8 +97,19 @@ android {
         //   装机验证时一旦装过更大的号就再也装不回去，而且和版本名对不上。
         //   所以恢复计数：35 → 36 → 37，发版时 +1，同一批内改内容不重复加。
         //   版本名这一轮不涨（仍 3.0.1），下一轮统一决定。
-        versionCode = 35
-        versionName = "3.0.1"
+        // ★ 2026-12-11 修复轮（3.0.1 → 3.0.2）：设置进程冷启动要等十几秒。
+        //   根因是**装机用的验证包没开 R8**，dex 51MB，设置进程每次冷启动都要把
+        //   整个模块 dex 挂进自己的 ClassLoader；换成 R8 包后 dex 只剩 4MB。
+        //   同批还做了 hook 按进程裁剪（设置进程从装 13 组降到 4 组）。
+        //   修复版按语义化走末位，所以 versionName 进 3.0.2。
+        // ★ 2026-12-12 第二批（仍属 3.0.2，版本名不变）：
+        //   ① 清理未使用的 import 与死代码；
+        //   ② 插件系统整条链路移出仓库（入口早就撤了，界面与运行时无人调用）；
+        //   ③ 权限询问窗改为本应用的无障碍服务接管，不再注入系统权限页；
+        //   ④ 审核台的「通过 / 下载」按钮宽度塌陷导致点不动，已修；下载不再依赖 root。
+        //   3.0.2 至今没有正式发行，这批并入同一版，只涨 versionCode。
+        versionCode = 37
+        versionName = "3.0.2"
     }
 
     buildFeatures {
@@ -143,7 +154,22 @@ android {
             //   这台机器只有 7.7GB 内存，R8 一跑就因物理内存不足被系统杀掉
             //   （JVM 日志：insufficient memory / mmap failed）。
             //   装机自测用 -PnoMinify 出包；**正式发版必须带 R8**，别把这个开关当成默认值。
+            //
+            // ★★ 2026-12-11 实测补充（这条最要紧，别再看漏）：
+            //   开着 -PnoMinify 出的包 **dex 是 51MB**（三个 dex，material-icons-extended
+            //   的 2132 个图标全在里头），R8 之后只有 **4MB**（缩小 92%）。
+            //   装上那个 51MB 的包，每次冷启设置 / 桌面都要把它整个挂进目标进程，
+            //   使用者看到的就是「点设置要等十几秒」。
+            //   所以：**-PnoMinify 只能用来编译自测（看界面、跑逻辑），
+            //   绝不能留在设备上**；装机验证一律用带 R8 的包。
+            //   一眼判断：产物 APK 超过 6MB 就是没开 R8，别装。
             isMinifyEnabled = !project.hasProperty("noMinify")
+            if (project.hasProperty("noMinify")) {
+                logger.warn(
+                    "⚠️  -PnoMinify 已启用：产出的是未混淆包，dex 约 51MB。" +
+                            "只可用于编译自测，**不要装机**（会让设置/桌面冷启动慢十几秒）。"
+                )
+            }
             isShrinkResources = false   // 资源名要留给 getIdentifier("ic_launcher") 查
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

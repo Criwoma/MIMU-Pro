@@ -150,9 +150,6 @@ object Market {
     private const val LEGACY_RAW_BASE =
         "https://raw.githubusercontent.com/$GH_OWNER/$GH_REPO/$GH_BRANCH/"
 
-    /** 应用自身发行版的下载根（仍在主仓库的 releases 上，不随清单迁走）。 */
-    private const val RELEASE_BASE = "https://github.com/$GH_OWNER/$GH_REPO/releases/download/"
-
     /**
      * 官方清单的中转地址。
      *

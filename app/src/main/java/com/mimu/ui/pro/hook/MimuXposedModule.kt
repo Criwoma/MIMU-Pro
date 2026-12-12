@@ -72,7 +72,9 @@ class MimuXposedModule : XposedModule {
                 false
             }
             android.util.Log.i("MIMUX2", "onPackageLoaded pkg=$pkg first=$first")
-            MimuBootstrap.install(this, "onPackageLoaded[$pkg]")
+            // 把框架给的包名带下去：HookEntry 靠它决定这一进程该装哪几组 hook，
+            // 省掉与它无关的 findClass / hookAllMethods。
+            MimuBootstrap.install(this, "onPackageLoaded[$pkg]", pkg)
         } catch (t: Throwable) {
             android.util.Log.e("MIMUPro", "onPackageLoaded bootstrap failed", t)
         }
@@ -88,7 +90,9 @@ class MimuXposedModule : XposedModule {
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
         try {
             android.util.Log.i("MIMUX2", "onSystemServerStarting")
-            MimuBootstrap.install(this, "onSystemServerStarting")
+            // system_server 的包名在框架里有时报 "android"，这里统一按 system_server
+            // 交给裁剪表（表里两个名字都登记了，见 HookEntry.PROC_SCOPE）。
+            MimuBootstrap.install(this, "onSystemServerStarting", "system_server")
         } catch (t: Throwable) {
             android.util.Log.e("MIMUPro", "systemServer bootstrap failed", t)
         }
@@ -125,7 +129,10 @@ class MimuXposedModule : XposedModule {
                 ctorBase != null -> ctorBase
                 else -> null
             }
-            MimuBootstrap.install(b, "libxposed-entry[$proc]")
+            // param.processName 就是框架眼里"当前是哪个进程"，比读 /proc 更可靠：
+            // 它不依赖进程有没有把 argv[0] 改掉。三个回调谁先到谁决定裁剪范围，
+            // 名字不可信时 HookEntry 会自动退回全装。
+            MimuBootstrap.install(b, "libxposed-entry[$proc]", proc.takeIf { it != "?" })
         } catch (t: Throwable) {
             android.util.Log.e("MIMUPro", "libxposed bootstrap failed", t)
         }

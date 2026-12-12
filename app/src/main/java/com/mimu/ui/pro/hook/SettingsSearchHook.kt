@@ -429,18 +429,4 @@ object SettingsSearchHook {
             Log.w(TAG, "safeArea fail: ${t.message}")
         }
     }
-
-    /** 假液态玻璃：半透明白 + 顶部高光内阴影 + 圆角。 */
-    private fun glassBackground(ctx: Context, radius: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = radius.toFloat()
-            colors = intArrayOf(
-                0xF2FFFFFF.toInt(),   // 顶部：更亮
-                0xE6F7F8FA.toInt()    // 底部：略灰，形成玻璃的厚度感
-            )
-            orientation = GradientDrawable.Orientation.TOP_BOTTOM
-            setStroke(1, 0x33FFFFFF)
-        }
-    }
 }

@@ -28,7 +28,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.text.TextUtils
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.animation.PathInterpolator
@@ -98,7 +97,6 @@ object IslandHook {
     private const val CLS_STATUS_BAR = "com.android.systemui.statusbar.phone.StatusBar"
     private const val CLS_ISLAND = "com.android.systemui.statusbar.phone.m"
 
-    private const val F_ISLAND = "asl"      // StatusBar -> 灵动通知 Dialog
     private const val F_DATA = "asn"        // StatusBar -> NotificationData
     private const val F_ENTRIES = "eji"     // NotificationData -> ArrayMap<key, Entry>
     private const val F_SBN = "ejq"         // Entry -> StatusBarNotification

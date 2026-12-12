@@ -27,7 +27,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.view.animation.TranslateAnimation
 import android.view.animation.PathInterpolator
 import android.animation.ValueAnimator
 import com.mimu.ui.pro.core.MotionSpec

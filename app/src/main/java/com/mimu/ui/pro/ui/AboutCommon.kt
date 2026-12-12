@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.mimu.ui.pro.BuildConfig
-import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.A11yCfg
 import com.mimu.ui.pro.core.Credits
 import com.mimu.ui.pro.core.Root

@@ -12,7 +12,6 @@ import androidx.compose.animation.AnimatedContent
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.ui.watch.watchColors
 import com.mimu.ui.pro.ui.Catalog
-import com.mimu.ui.pro.ui.AboutContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Color
@@ -50,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.A11yCfg
-import com.mimu.ui.pro.core.Credits
 import com.mimu.ui.pro.core.EyeCare
 import com.mimu.ui.pro.core.IslandCfg
 import com.mimu.ui.pro.core.PerfEngine
@@ -202,6 +200,7 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     "wenkai" -> WenKaiScreen(a)
                     "scope" -> ScopeScreen(a)
                     "walk-steps" -> WalkStepsScreen(a)
+                    "perm-sheet" -> com.mimu.ui.pro.ui.PermSheetScreen(a)
                     "guide" -> GuideScreen(a) {
                         com.mimu.ui.pro.core.Onboarding.markDone(a)
                         route = ""

@@ -3,24 +3,15 @@ package com.mimu.ui.pro.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.Web
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -140,7 +131,7 @@ object Catalog {
     /**
      * 市场：底栏第五格（2026-11-29）。
      *
-     * 为什么单独一格：「市场 / 主题 / 插件」是三个会持续生长的东西，
+     * 为什么单独一格：「市场 / 主题」是两个会持续生长的东西，
      * 塞进「系统增强」里会被日常设置淹没。底栏多一格换来的直达，划算。
      */
     /**
@@ -160,7 +151,7 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置捷径 · 应用更新 · 使用向导",
+        summary = "关于 · 设置捷径 · 应用更新 · 权限窗",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
@@ -176,7 +167,9 @@ object Catalog {
             // 2026-12-06：作用域说明（模块要进哪些进程、为什么）
             Feature("scope", "作用域", "哪些进程要勾选 · 一键前往", Icons.Rounded.Info),
             // 2026-12-06：计步步数改写（实验），入口放在设置组
-            Feature("walk-steps", "步数改写", "改写计步应用的记录（实验）", Icons.Rounded.Build)
+            Feature("walk-steps", "步数改写", "改写计步应用的记录（实验）", Icons.Rounded.Build),
+            // 2026-12-12：权限询问窗换成全屏界面（由本应用的无障碍服务接管）
+            Feature("perm-sheet", "权限窗", "权限确认改成全屏 · 一键开启", Icons.Rounded.Visibility)
         )
     )
 
@@ -196,8 +189,8 @@ object Catalog {
     /**
      * 二级页的标题。
      *
-     * ★ 为什么不把这些也塞进 [groups]：它们不是首页直达的入口（主题制作器、
-     *   插件指南都是从中心页再进一层），塞进清单会让首页多出几个"点了还要再点"的卡片。
+     * ★ 为什么不把这些也塞进 [groups]：它们不是首页直达的入口（例如主题制作器，
+     *   要从主题中心再进一层），塞进清单会让首页多出几个"点了还要再点"的卡片。
      *   但顶栏必须能写出名字 —— 之前三套界面的顶栏对这几个路由都兜底成「功能」，
      *   一眼看上去像串页了。
      */

@@ -9,15 +9,12 @@ import com.mimu.ui.pro.ui.watch.LocalWatchDark
 import com.mimu.ui.pro.ui.watch.WatchThemePref
 import com.mimu.ui.pro.ui.watch.watchColorsOf
 import com.mimu.ui.pro.ui.Catalog
-import com.mimu.ui.pro.ui.AboutContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,14 +28,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Accessibility
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
@@ -69,18 +63,14 @@ import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.InlineSlider
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Switch
-import androidx.wear.compose.material.SwitchDefaults
 import androidx.wear.compose.material.Text
-import androidx.wear.compose.material.ToggleChip
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.A11yCfg
-import com.mimu.ui.pro.core.Credits
 import com.mimu.ui.pro.core.EyeCare
 import com.mimu.ui.pro.core.IslandCfg
 import com.mimu.ui.pro.core.PerfEngine
-import com.mimu.ui.pro.core.MotionSpec
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.Sidebar
 import com.mimu.ui.pro.core.StylePref
@@ -197,6 +187,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "wenkai" -> WenKaiScreen(a)
                             r == "scope" -> ScopeScreen(a)
                             r == "walk-steps" -> WalkStepsScreen(a)
+                            r == "perm-sheet" -> com.mimu.ui.pro.ui.PermSheetScreen(a)
                             r == "guide" -> GuideScreen(a) {
                                 com.mimu.ui.pro.core.Onboarding.markDone(a)
                                 route = ""
@@ -423,20 +414,11 @@ internal fun ScalingLazyListScope.enter(index: Int, content: @Composable () -> U
 //   （真机截图确认：浅底 + 深卡片，像贴了一块黑胶布）。
 //   改成 @Composable get 之后，同一个名字在深/浅两套下各自取到正确的值，
 //   调用点一行都不用动 —— 这也是当初把它们集中成常量的好处。
-private val WearCard: Color
-    @Composable get() = if (LocalWatchDark.current) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
-
-private val WearCardPressed: Color
-    @Composable get() = if (LocalWatchDark.current) Color(0xFF262C38) else Color(0xFFE7ECF3)
-
 private val WearTitle: Color
     @Composable get() = if (LocalWatchDark.current) Color(0xFFF2F4F8) else Color(0xFF111114)
 
 private val WearSubText: Color
     @Composable get() = if (LocalWatchDark.current) Color(0xCC97A0B0) else Color(0xFF6B7280)
-
-private val WearAccent: Color
-    @Composable get() = if (LocalWatchDark.current) Color(0xFF64A8FF) else Color(0xFF0A84FF)
 
 /**
  * 可点的一行 —— 2026-11-28 改为 **MD3 官方 Card(onClick)**。

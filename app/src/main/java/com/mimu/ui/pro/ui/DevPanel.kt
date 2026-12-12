@@ -49,10 +49,7 @@ import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.ui.design.HxSwitch
 import com.mimu.ui.pro.ui.watch.LocalWatch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
@@ -466,12 +463,6 @@ private fun DevPanelContent(
  * ★ 不写实现细节（用什么库、什么组件）—— 那属于源码，不属于界面文案。
  *   使用者看到的应该是"长什么样、能干什么"，而不是技术栈。
  */
-private fun styleBlurb(s: UiStyle): String = when (s) {
-    UiStyle.WATCH -> "为这块圆屏单独排的版 · 弧形滚动 · 大圆角行"
-    UiStyle.AI -> "手绘风格 · 三列网格 · 深色大胆配色"
-    UiStyle.MIUIX -> "经典设置式列表 · 功能最全 · 浅色"
-}
-
 // =====================================================================
 //  宿主
 // =====================================================================

@@ -165,6 +165,27 @@
                 android:resource="@xml/a11y_keepalive" />
         </service>
 
+        <!--
+          权限询问窗的全屏界面。
+
+          ★ 为什么用无障碍服务而不是往系统进程里注入：
+            注入那条路要框架、要作用域，系统一改权限页的类名就失效；
+            无障碍是系统公开能力，不碰系统进程，也不会拖慢任何进程的启动。
+            授权结果与回调仍由系统自己处理，这里只负责"长什么样"和"点哪里"。
+        -->
+        <service
+            android:name=".core.perm.PermService"
+            android:exported="true"
+            android:label="@string/perm_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/perm_service" />
+        </service>
+
         <!-- 护眼遮罩的前台 Service -->
         <service
             android:name=".core.EyeCareService"
