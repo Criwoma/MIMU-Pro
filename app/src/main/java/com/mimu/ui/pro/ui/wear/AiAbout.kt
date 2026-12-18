@@ -83,7 +83,7 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
             WDivider()
             AAiKv("作用域", AboutData.SCOPE)
         }
-        WHint("没有 Root 时 App 可以正常浏览，但性能、灵动通知、无障碍守护会静默失败。")
+        WHint("本应用需要 Root 权限才能使用：启动时会自动检测，未获取或未授权时会弹窗拦截，请先在 Root 管理器中为 MIMU Pro 授权。")
 
         // ── 诊断 ──
         AASection("诊断")

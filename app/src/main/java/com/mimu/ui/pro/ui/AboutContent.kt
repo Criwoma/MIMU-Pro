@@ -196,8 +196,8 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
 
     Spacer(Modifier.height(6.dp))
     Text(
-        text = "没有 Root 时 App 本体可以正常浏览，但性能选择、灵动通知、无障碍守护、" +
-                "设置里的入口卡片会置灰或静默失败 —— 它们都要写系统节点或注入系统进程。",
+        text = "本应用需要 Root 权限才能使用：启动时会自动检测，未获取 Root 或未授予本应用 Root 权限时，" +
+                "会弹窗拦截并提示无法使用；请在 Root 管理器中为 MIMU Pro 授权后重新检测。",
         style = TextStyle(
             fontSize = 10.5.sp,
             lineHeight = 15.sp,

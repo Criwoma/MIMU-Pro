@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -339,6 +340,44 @@ fun MxButton(
         Text(
             text = text,
             fontSize = 14.sp,
+            maxLines = 1,
+            color = if (enabled) colors.contentColor else colors.disabledContentColor
+        )
+    }
+}
+
+/**
+ * 紧凑选项按钮 —— 官方 miuix [Button] 的紧凑封装（2026-12-18）。
+ *
+ * ★ 为什么要有它：
+ *   护眼浓度、快充电流、提醒间隔、计时模式这几处原本被改成手写
+ *   `Box + clip + background + clickable` —— 没有官方按压反馈，也不跟随
+ *   ButtonColors 的选中 / 禁用配色，放在一屏里和其余官方按钮明显不是一套东西。
+ *   这里统一回到官方 Button：选中走主色（buttonColorsPrimary），未选中走次要色，
+ *   只把最小高度压到 34dp，以适配手表屏里一排 4~6 个的密度。
+ */
+@Composable
+fun MxChoice(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val colors = if (selected) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors()
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        cornerRadius = 10.dp,
+        minWidth = 0.dp,
+        minHeight = 34.dp,
+        colors = colors,
+        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
             maxLines = 1,
             color = if (enabled) colors.contentColor else colors.disabledContentColor
         )

@@ -1,13 +1,16 @@
 package com.mimu.ui.pro.core
 
 /**
- * Credits —— 全项目第三方开源组件与开发辅助模型的唯一数据源。
+ * Credits —— 全项目第三方**开源仓库**的唯一数据源（三套界面的关于页都从这里读）。
  *
- * 两套界面（手表适配版 / MIMUX）都从这里读，避免两处各写一份、越改越不一致。
- *
- * ★ 统计口径：只列本项目真实用到 / 构建链真实经过 / 运行时真实依赖的项；
- *   镜像源、设备 ROM 本身这类"服务或环境"不混入开源组件计数。
- * ★ AI 模型单独一组，属于开发辅助，不是 APK 依赖，也不随包分发。
+ * ★ 2026-12-18 收口口径：
+ *   关于页的「开源致谢」只列**真实开源仓库**（有仓库地址、有开源许可证、确实被本项目
+ *   用到或参考过代码/实现）。以下三类一律不列：
+ *     · 设计参考 / 设计文档（Apple HIG、watchOS HIG 之类根本不是开源项目）；
+ *     · 本项目自研模块（自己写的不算「第三方开源」）；
+ *     · 在线服务（Cloudflare Workers、GitHub REST API 这类是服务，不是开源仓库）。
+ *   列错会让使用者以为这些也是开源项目，比漏列更糟。
+ * ★ AI 模型单独一组，属于开发辅助，不是 APK 依赖，也不随包分发，不进入展示分组。
  */
 data class Credit(val name: String, val detail: String, val license: String) {
     /**
@@ -23,7 +26,7 @@ data class CreditGroup(
     val title: String,
     val note: String,
     val items: List<Credit>,
-    /** 是否计入「第三方开源组件」总数（AI 模型不计入）。 */
+    /** 是否计入「开源仓库」总数（AI 模型等不计入）。 */
     val openSource: Boolean = true
 )
 
@@ -46,7 +49,8 @@ object Credits {
         "Kotlin Standard Library" to "https://github.com/JetBrains/kotlin",
         "kotlinx-coroutines" to "https://github.com/Kotlin/kotlinx.coroutines",
         "AOSP · Android 8.1 framework" to "https://github.com/aosp-mirror/platform_frameworks_base",
-        "AOSP · frameworks/av/wifi-display" to "https://github.com/aosp-mirror/platform_frameworks_av"
+        "AOSP · frameworks/av/wifi-display" to "https://github.com/aosp-mirror/platform_frameworks_av",
+        "Flux Mirror" to "https://github.com/infiniteflux/Flux_Mirror"
     )
 
     /** 先查表；表里没有就看说明里有没有现成的 github.com/owner/repo。 */
@@ -57,38 +61,22 @@ object Credits {
     }
 
 
-    // ── 界面与运行时（编译期 / 运行期 Kotlin & Compose 依赖） ──
+    // ── 界面与运行时（编译期 / 运行期真实依赖的开源库） ──
     private val runtime = CreditGroup(
         title = "界面与运行时库",
-        note = "打进 APK 或被编译期直接引用的库",
+        note = "打进 APK 或被编译期直接引用的开源仓库",
         items = listOf(
-            // ★ 2026-11-21 灵动通知重做时的设计参考，按需求列出来
-            Credit(
-                "Apple iPhone 灵动通知（Dynamic Island）",
-                "窄胶囊 + 次要活动圆 + 弹簧展开的交互范式",
-                "设计参考"
-            ),
             Credit(
                 "miuix for Compose",
-                "top.yukonga.miuix.kmp:miuix-android 0.8.8\nMIMUX 那套界面的视觉语言来源：配色、圆角、组件",
+                // ★ 2026-12-18 更正：界面库已升到 0.9 线（拆成 miuix-ui / miuix-preference），
+                //   旧说明里还写着 0.8.8 的 miuix-android 坐标，与当前依赖不符。
+                "top.yukonga.miuix.kmp:miuix-ui / miuix-preference 0.9.5-rc06\nMIMUX 那套界面的视觉语言来源：配色、圆角、组件",
                 "Apache-2.0"
             ),
-            // ★ 2026-11-29：这一版引入了毛玻璃库，按 Apache-2.0 必须列出来。
-            // ★ 2026-11-29：这一轮新用到的东西，一并列入致谢
             Credit(
                 "AndroidX AppCompat",
-                "androidx.appcompat:appcompat 1.6.1\n管理端上传器（独立包）的界面基座",
+                "androidx.appcompat:appcompat 1.6.1\n兼容包基座（管理端上传器的界面依赖）",
                 "Apache-2.0"
-            ),
-            Credit(
-                "Cloudflare Workers",
-                "后台口令校验与设备黑名单（服务端运行时）",
-                "服务"
-            ),
-            Credit(
-                "GitHub REST API",
-                "发行版检查、市场清单、用户上传",
-                "服务"
             ),
             Credit(
                 "Haze",
@@ -124,21 +112,14 @@ object Credits {
                 "kotlinx-coroutines",
                 "协程与 Flow：实时状态轮询、天气刷新、root 命令异步化",
                 "Apache-2.0"
-            ),
-            Credit(
-                "Android SDK Platform 37",
-                "android.jar（compileSdk 37，compileOnly）\nframework API 与 org.json 等平台类",
-                "Apache-2.0"
             )
         )
     )
 
-
-
-    // ── 平台与参考项目 ──
+    // ── 开源参考项目（有仓库、有许可证的参考实现） ──
     private val references = CreditGroup(
-        title = "平台与参考项目",
-        note = "实现路线与字段含义的参考来源",
+        title = "参考开源项目",
+        note = "实现路线与字段含义参考过的开源仓库（仅借鉴思路，未直接复用其代码）",
         items = listOf(
             Credit(
                 "AOSP · Android 8.1 framework",
@@ -154,44 +135,11 @@ object Credits {
                 "Flux Mirror",
                 "github.com/infiniteflux/Flux_Mirror\nMiracast 路线参考：反射读状态、连接交给系统。仅借鉴思路，未复用其代码",
                 "GPL-3.0"
-            ),
-            Credit(
-                "Android SDK 公开样例与 AOSP 工具源码",
-                "adb / cmd package compile / dumpsys 输出格式与调试方法",
-                "Apache-2.0"
             )
         )
     )
 
-    // ── 设计参考（非代码依赖，不计入开源组件数） ──
-    private val design = CreditGroup(
-        title = "设计参考",
-        note = "非代码依赖，仅作为视觉与动效的设计依据",
-        items = listOf(
-            Credit(
-                "Apple HIG · Designing Fluid Interfaces",
-                "弹簧、速度交接、可中断性、ease-out、材质与纵深；保留的 iOS 动效语言的设计依据",
-                "设计文档 · 非代码"
-            ),
-            Credit(
-                "watchOS HIG / Wear OS Design",
-                "纯黑 OLED 底、44pt 行高、单列垂直滚动、5.2% 侧边距、48dp 触控目标；手表适配版的尺寸与配色依据",
-                "设计文档 · 非代码"
-            ),
-            // ★ 2026-11-29：主题制作器 / 内置文件浏览器 / 网页主题编辑器
-            //   都是本项目自研（没有套用第三方文件管理器或主题编辑器代码），
-            //   这里作为"自己写的模块"记录一笔，方便后来者知道它们从哪来。
-            Credit(
-                "MIMU 自研 · 主题制作器 / 文件浏览器 / 网页主题编辑器",
-                "ThemeMaker、FileBrowserScreen；" +
-                        "配色校验规则与 .mimu-theme 打包逻辑同源（ThemeCenter）",
-                "本项目自研"
-            )
-        ),
-        openSource = false
-    )
-
-    // ── 开发期使用过的 AI 模型 ──
+    // ── 开发期使用过的 AI 模型（仅内部记录，不在关于页展示） ──
     // ★ 2026-11-14 需求：这里只写模型名字，不写「谁干了什么」这类过程描述，
     //   也不再出现具体厂商/版本代称（原来那条整条删掉）。
     private val ai = CreditGroup(
@@ -210,13 +158,16 @@ object Credits {
         openSource = false
     )
 
-    val groups: List<CreditGroup> = listOf(runtime, references, design)
+    /**
+     * 关于页展示的分组。
+     * ★ 2026-12-18：设计参考（Apple HIG / watchOS HIG）与自研模块已移除 ——
+     *   用户明确指出它们不是开源项目，不能混进「开源致谢」。
+     */
+    val groups: List<CreditGroup> = listOf(runtime, references)
 
-    /** 真实计入的第三方开源组件 / 工具数量（不含设计参考与 AI 模型）。 */
+    /** 真实计入的第三方开源仓库数量（不含 AI 模型）。 */
     val openSourceCount: Int = groups.filter { it.openSource }.sumOf { it.items.size }
 
     /** 只数真正的模型；末尾的「子代理」条目单独列出，不冒充模型。 */
     val aiModelCount: Int = ai.items.count { it.license == "模型服务" }
-
-    val designCount: Int = design.items.size
 }

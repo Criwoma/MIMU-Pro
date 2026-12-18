@@ -1,6 +1,7 @@
 package com.mimu.ui.pro.ui
 
 import com.mimu.ui.pro.ui.design.HxSectionTitle
+import com.mimu.ui.pro.ui.design.MxButton
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,9 +32,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.core.Root
 
@@ -55,7 +59,9 @@ fun RootConsoleScreen(a: Context) {
     val c = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
 
-    var cmd by remember { mutableStateOf("id") }
+    // ★ 2026-12-18 恢复官方控件：命令输入从 BasicTextField 换回 miuix 官方 TextField，
+    //   状态用 TextFieldState 管理（等宽字体只是它的 textStyle，不影响官方外壳）。
+    val cmdState = rememberTextFieldState("id")
     var out by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var rooted by remember { mutableStateOf<Boolean?>(null) }
@@ -114,16 +120,14 @@ fun RootConsoleScreen(a: Context) {
                     }
                     if (rooted == false) {
                         HxDivider()
-                        Text(
-                            text = "申请授权（会弹出 Magisk 的允许/拒绝）",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    // 在**前台**发起 su，系统弹窗才会显示
-                                    run("id")
-                                }
-                                .padding(16.dp),
-                            style = TextStyle(fontSize = 13.sp, color = c.primary)
+                        // ★ 2026-12-18 恢复官方控件：原来是手写可点 Text，改为官方 BasicComponent 行。
+                        BasicComponent(
+                            title = "申请授权",
+                            summary = "会弹出 Magisk 的允许/拒绝",
+                            onClick = {
+                                // 在**前台**发起 su，系统弹窗才会显示
+                                run("id")
+                            }
                         )
                     }
                 }
@@ -133,28 +137,22 @@ fun RootConsoleScreen(a: Context) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
-                        BasicTextField(
-                            value = cmd,
-                            onValueChange = { cmd = it },
+                        // ★ 2026-12-18 恢复官方控件：官方 TextField（等宽字走 textStyle）+ MxButton。
+                        TextField(
+                            state = cmdState,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = "命令",
                             textStyle = TextStyle(
                                 fontSize = 13.sp,
                                 color = c.onSurface,
                                 fontFamily = FontFamily.Monospace
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(c.surfaceContainerHigh.copy(alpha = 0.6f))
-                                .padding(10.dp)
+                            )
                         )
                         Row(Modifier.padding(top = 8.dp)) {
-                            Text(
+                            MxButton(
                                 text = if (busy) "执行中…" else "执行",
-                                modifier = Modifier
-                                    .clickable { if (!busy) run(cmd) }
-                                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                                style = TextStyle(fontSize = 14.sp, color = c.primary)
+                                enabled = !busy,
+                                onClick = { run(cmdState.text.toString()) }
                             )
                         }
                     }
@@ -171,28 +169,16 @@ fun RootConsoleScreen(a: Context) {
                         "settings get secure enabled_accessibility_services" to "无障碍服务是否被系统清掉"
                     ).forEachIndexed { i, (command, tip) ->
                         if (i > 0) HxDivider()
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    cmd = command
-                                    run(command)
-                                }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = command,
-                                style = TextStyle(
-                                    fontSize = 12.sp,
-                                    color = c.onSurface,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            )
-                            Text(
-                                text = tip,
-                                style = TextStyle(fontSize = 10.sp, color = c.onSurfaceVariantSummary)
-                            )
-                        }
+                        // ★ 2026-12-18 恢复官方控件：原来手写可点 Column，改为官方 BasicComponent 列表行。
+                        BasicComponent(
+                            title = command,
+                            summary = tip,
+                            onClick = {
+                                // 用官方 TextFieldState 回填命令再执行
+                                cmdState.setTextAndPlaceCursorAtEnd(command)
+                                run(command)
+                            }
+                        )
                     }
                 }
             }

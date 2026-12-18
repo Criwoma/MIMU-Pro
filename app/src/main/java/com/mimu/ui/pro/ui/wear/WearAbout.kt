@@ -86,8 +86,8 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
         }
         item {
             Text(
-                text = "没有 Root 时 App 可以正常浏览，但性能、灵动通知、" +
-                        "无障碍守护会静默失败 —— 它们要写系统节点或注入系统进程。",
+                text = "本应用需要 Root 权限才能使用：启动时会自动检测，未获取 Root 或未授予本应用 Root 权限时，" +
+                        "会弹窗拦截并提示无法使用；请在 Root 管理器中为 MIMU Pro 授权后重新检测。",
                 style = MaterialTheme.typography.caption3,
                 fontSize = 12.sp,
                 color = AboutSub,

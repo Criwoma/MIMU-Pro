@@ -69,6 +69,29 @@ class MainActivity : ComponentActivity() {
     private val devStageState = mutableStateOf(0)
     val devStage: State<Int> get() = devStageState
 
+    // =================================================================
+    //  Root 闸门 & 启动权限自动检查（2026-12-18）
+    // =================================================================
+
+    /**
+     * Root 检测结果：null = 检测中，true = 已拿到 uid 0，false = 未 root / 未授权。
+     * 读到 false 时在根部弹 [com.mimu.ui.pro.ui.RootDeniedDialog] 拦住整个应用。
+     */
+    private val rootGateState = mutableStateOf<Boolean?>(null)
+    private val rootGateReason = mutableStateOf("")
+
+    /** 启动阶段是否已经自动检查过一轮权限（一个进程只自动跑一次）。 */
+    private var permAutoChecked = false
+
+    /** 正在等待系统运行时权限对话框的结果。 */
+    private var pendingRuntimePerm = false
+
+    /**
+     * 特殊权限的串行引导阶段：
+     *   0 = 空闲；1 = 等系统悬浮窗授权页返回；2 = 等系统无障碍设置页返回。
+     */
+    private var pendingPermStage = 0
+
     /** 打开开发者选项：没解锁过先过密码门，解锁过直接进面板（和 Android 一致）。 */
     fun openDev() {
         devStageState.value =
@@ -139,9 +162,10 @@ class MainActivity : ComponentActivity() {
         // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
-        // 楷体：已下好就换上全局字族；没有就在后台下一份（下不到不影响任何功能）
-        com.mimu.ui.pro.core.WenKaiFont.ensure(this)
-        com.mimu.ui.pro.core.KaiTypeface.apply(this)
+        // ★ 2026-12-18 需求：应用字体默认全部使用系统的，不再自带字体。
+        //   原先这里会在启动时后台下载霞鹜文楷并用反射替换全局默认字族；
+        //   现在整条链路已移除（WenKaiFont / KaiTypeface / 楷体字体页均已删除），
+        //   所有界面直接用系统默认字体渲染。
 
         // 从文件管理器/市场「打开」一个 .mimu-theme 进来：装好后自动启用。
         // ★ 安装是异步的（要解压 + 校验图片），所以界面会先按当前主题渲染，
@@ -210,6 +234,16 @@ class MainActivity : ComponentActivity() {
                 }
                 if (critGate != null) {
                     com.mimu.ui.pro.ui.CriticalLockHost(this@MainActivity, critGate)
+                }
+
+                // ★ Root 闸门（2026-12-18）：没有 root 或未授权时，自动弹出不可取消的弹窗
+                //   拦截整个应用；弹窗里可以重新检测或退出。
+                if (rootGateState.value == false) {
+                    com.mimu.ui.pro.ui.RootDeniedDialog(
+                        reason = rootGateReason.value,
+                        onRetry = { checkRootGate() },
+                        onExit = { finishAffinity() }
+                    )
                 }
 
                 val style = styleState.value
@@ -329,12 +363,129 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(cv)
+        // 启动即检测 root：无 root / 未授权 → 弹窗拦截；有 root → 继续自动检查权限。
+        checkRootGate()
+    }
+
+    // =================================================================
+    //  Root 闸门 & 权限自动请求
+    // =================================================================
+
+    /**
+     * 后台检测 Root 状态，结果回主线程更新闸门状态。
+     *
+     * ★ 放后台线程：su 往返要几百毫秒（还可能等 Root 管理器弹授权框），
+     *   放主线程会把首帧卡住。检测期间 rootGateState 为 null，界面先正常渲染。
+     */
+    private fun checkRootGate() {
+        rootGateState.value = null
+        rootGateReason.value = ""
+        kotlin.concurrent.thread(name = "root-gate") {
+            val probe = runCatching {
+                com.mimu.ui.pro.core.Root.probe()
+            }.getOrElse {
+                com.mimu.ui.pro.core.Root.Probe(false, "", "", it.message ?: "检测失败")
+            }
+            runOnUiThread {
+                rootGateState.value = probe.ok
+                rootGateReason.value = probe.reason
+                if (probe.ok && !permAutoChecked) {
+                    permAutoChecked = true
+                    // ★ 启动时自动检测一次权限：缺什么就直接拉起系统默认授权窗口
+                    ensurePermissions()
+                }
+            }
+        }
+    }
+
+    /**
+     * 自动检查并申请缺失权限（启动时、向导的权限步骤都会调用）。
+     *
+     * 顺序：
+     *   ① 运行时权限（存储 / 心率传感器）→ 系统默认 requestPermissions 对话框；
+     *   ② 悬浮窗 → 系统「显示在其他应用上层」授权页；
+     *   ③ 无障碍 → 系统无障碍设置页。
+     * ②③ 属于特殊权限，系统没有可编程的请求对话框，只能直接打开对应的授权页。
+     * 每一轮串行进行：从上一个系统页返回后（onResume）再接着检查下一个。
+     */
+    fun ensurePermissions() {
+        if (pendingRuntimePerm || pendingPermStage != 0) return
+        val missing = ArrayList<String>()
+        if (checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            missing.add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        if (checkSelfPermission(android.Manifest.permission.BODY_SENSORS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            missing.add(android.Manifest.permission.BODY_SENSORS)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            missing.add("android.permission.POST_NOTIFICATIONS")
+        }
+        if (missing.isNotEmpty()) {
+            pendingRuntimePerm = true
+            requestPermissions(missing.toTypedArray(), REQ_PERM_BOOT)
+            return
+        }
+        continueSpecialPermissions()
+    }
+
+    /** 运行时权限处理完之后，继续检查悬浮窗与无障碍。 */
+    private fun continueSpecialPermissions() {
+        if (pendingPermStage != 0) return
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            pendingPermStage = 1
+            val ok = runCatching {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:$packageName")
+                    )
+                )
+            }.isSuccess
+            if (!ok) {
+                // 某些 ROM 没有这个页面：别卡在等待状态，继续往下一项
+                pendingPermStage = 0
+                openA11ySettingsIfNeeded()
+            }
+            return
+        }
+        openA11ySettingsIfNeeded()
+    }
+
+    /** 无障碍服务没开启时，直接打开系统无障碍设置页。 */
+    private fun openA11ySettingsIfNeeded() {
+        if (com.mimu.ui.pro.core.PermFlow.isAccessibilityEnabled(this)) return
+        pendingPermStage = 2
+        val ok = runCatching {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }.isSuccess
+        if (!ok) pendingPermStage = 0
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从系统悬浮窗授权页返回：接着检查无障碍
+        if (pendingPermStage == 1) {
+            pendingPermStage = 0
+            openA11ySettingsIfNeeded()
+        } else if (pendingPermStage == 2) {
+            // 从无障碍设置页返回：本轮引导结束
+            pendingPermStage = 0
+        }
     }
 
     /** 两套界面共用的唯一切换入口：写偏好 + 同步系统侧属性 + 触发重组。 */
     /** 「打开主题包」时若缺存储权限，先把 uri 存下来，授权回来再装。 */
     private var pendingThemeUri: android.net.Uri? = null
     private val REQ_STORAGE = 1001
+    /** 启动 / 向导阶段自动申请运行时权限的请求码。 */
+    private val REQ_PERM_BOOT = 1002
 
     fun setUiStyle(style: UiStyle) {
         StylePref.write(this, style)
@@ -407,6 +558,12 @@ class MainActivity : ComponentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // 启动 / 向导阶段的自动权限申请：继续检查悬浮窗与无障碍
+        if (requestCode == REQ_PERM_BOOT) {
+            pendingRuntimePerm = false
+            continueSpecialPermissions()
+            return
+        }
         if (requestCode != REQ_STORAGE) return
         val uri = pendingThemeUri
         pendingThemeUri = null

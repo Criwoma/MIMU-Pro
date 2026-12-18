@@ -124,9 +124,9 @@ object Catalog {
     // ── 设置：底栏的最后一格 ──
     // ★ 2026-11-20 需求的三件事：
     //   ① 「设置」从顶栏齿轮回归成底栏 tab（不再是藏在右上角的入口）；
-    //   ② 「关于」和「诊断与测试」不能再各自独立成一页 —— 合并成「关于与诊断」一个入口，
+    //   ② 「关于」和「诊断与测试」不能再各自独立成一页 —— 合并成「关于」一个入口，
     //      进去以后用可折叠的分类承载（默认全收起，点开哪类看哪类）；
-    //   ③ 设置页本身 = 运行环境 + 外观 + 底栏 + 启动 + 关于与诊断，
+    //   ③ 设置页本身 = 运行环境 + 外观 + 底栏 + 启动 + 关于，
     //      由 ui/AppRoot.kt 里的 SettingsScreen 直接渲染，不走 CategoryScreen。
     /**
      * 市场：底栏第五格（2026-11-29）。
@@ -151,7 +151,7 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置捷径 · 应用更新 · 权限窗",
+        summary = "关于 · 设置捷径 · 应用更新 · 实验性 · 权限窗",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
@@ -162,12 +162,10 @@ object Catalog {
             Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh),
             // 2026-12-06 新增：四页向导，讲清界面 / 权限 / 常用入口 / 市场投稿
             Feature("guide", "使用向导", "四页讲清怎么用", Icons.Rounded.Info),
-            // 2026-12-06：楷体（霞鹜文楷）的下载与保存
-            Feature("wenkai", "楷体字体", "霞鹜文楷 · 下载与保存", Icons.Rounded.Build),
             // 2026-12-06：作用域说明（模块要进哪些进程、为什么）
             Feature("scope", "作用域", "哪些进程要勾选 · 一键前往", Icons.Rounded.Info),
-            // 2026-12-06：计步步数改写（实验），入口放在设置组
-            Feature("walk-steps", "步数改写", "改写计步应用的记录（实验）", Icons.Rounded.Build),
+            // ★ 2026-12-18：实验性功能收进独立入口 —— 步数改写从设置组挪进「实验性」子页。
+            Feature("experimental", "实验性", "通常不能正常使用 · 开发者正在排查", Icons.Rounded.Build),
             // 2026-12-12：权限询问窗换成全屏界面（由本应用的无障碍服务接管）
             Feature("perm-sheet", "权限窗", "权限确认改成全屏 · 一键开启", Icons.Rounded.Visibility)
         )
@@ -196,7 +194,10 @@ object Catalog {
      */
     private val SUB_TITLES = mapOf(
         "theme-center" to "主题中心",
-        "theme-maker" to "主题制作器"
+        "theme-maker" to "主题制作器",
+        // ★ 2026-12-18：实验性及其内部的步数改写不在首页分组里，这里补上顶栏标题。
+        "experimental" to "实验性",
+        "walk-steps" to "步数改写"
     )
 
     /** 顶栏标题：分类页用分类名，功能页用功能名，二级页用 [SUB_TITLES]。 */

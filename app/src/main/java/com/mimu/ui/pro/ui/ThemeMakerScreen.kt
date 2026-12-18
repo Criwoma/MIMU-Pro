@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
@@ -120,12 +121,11 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
         LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
             if (onBack != null) {
                 item {
-                    Text(
-                        text = "‹ 返回",
-                        modifier = Modifier
-                            .clickable(onClick = onBack)
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.primary)
+                    // ★ 2026-12-18 恢复官方控件：原手写可点 Text 改为官方 BasicComponent 行。
+                    BasicComponent(
+                        title = "‹ 返回",
+                        summary = "回到上一页",
+                        onClick = onBack
                     )
                 }
             }
@@ -182,30 +182,28 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                 Card(Modifier.fillMaxWidth()) {
                     bases.forEachIndexed { i, b ->
                         if (i > 0) HxDivider()
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { baseIdx = i }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(40.dp, 22.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .border(1.dp, c.dividerLine, RoundedCornerShape(6.dp))
-                                    .background(b.bg)
-                            )
-                            Text(
-                                text = b.name,
-                                modifier = Modifier.padding(start = 12.dp).weight(1f),
-                                style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
-                            )
-                            if (i == baseIdx) Text(
-                                text = "当前",
-                                style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = primary)
-                            )
-                        }
+                        // ★ 2026-12-18 恢复官方控件：原来手写 Row + clickable，
+                        //   改为官方 BasicComponent（配色块作为 startAction，选中态放 endActions）。
+                        BasicComponent(
+                            title = b.name,
+                            startAction = {
+                                Box(
+                                    Modifier
+                                        .padding(end = 12.dp)
+                                        .size(40.dp, 22.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .border(1.dp, c.dividerLine, RoundedCornerShape(6.dp))
+                                        .background(b.bg)
+                                )
+                            },
+                            endActions = {
+                                if (i == baseIdx) Text(
+                                    text = "当前",
+                                    style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = primary)
+                                )
+                            },
+                            onClick = { baseIdx = i }
+                        )
                     }
                 }
             }
@@ -442,22 +440,10 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
 
 @Composable
 private fun MakerRow(title: String, summary: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp)
-    ) {
-        Text(
-            text = title,
-            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface)
-        )
-        Text(
-            text = summary,
-            style = androidx.compose.ui.text.TextStyle(
-                fontSize = 11.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-        )
-    }
+    // ★ 2026-12-18 恢复官方控件：原手写可点 Column 改为官方 BasicComponent 列表行。
+    BasicComponent(
+        title = title,
+        summary = summary,
+        onClick = onClick
+    )
 }

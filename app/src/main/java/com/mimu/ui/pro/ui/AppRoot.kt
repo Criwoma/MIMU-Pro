@@ -76,6 +76,7 @@ import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.animation.AnimatedContent
 import com.mimu.ui.pro.core.MotionSpec
@@ -147,6 +148,9 @@ const val R_THEME_MAKER = "theme-maker"
 /** 使用向导（2026-12-06）。三套界面共用同一份页面实现。 */
 const val R_GUIDE = "guide"
 
+/** 实验性功能合集（2026-12-18）。设置里的「实验性」入口指向这里，内含步数改写等实验项。 */
+const val R_EXPERIMENTAL = "experimental"
+
 /** 计步步数改写（2026-12-06）。实验能力，三套界面共用同一份实现。 */
 const val R_WALK_STEPS = "walk-steps"
 
@@ -155,9 +159,6 @@ const val R_PERM = "perm-sheet"
 
 /** 作用域说明与一键前往（2026-12-06）。 */
 const val R_SCOPE = "scope"
-
-/** 楷体下载与保存（2026-12-06）。 */
-const val R_WENKAI = "wenkai"
 
 /**
  * 「界面风格」的跳转路由（2026-12-04 补）。
@@ -206,7 +207,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_EYECARE -> "护眼模式"
     R_CAST -> "无线投屏"
     R_SIDEBAR -> "侧边栏"
-    R_ABOUT -> "关于与诊断"
+    R_ABOUT -> "关于"
     R_ISLAND -> "灵动通知"
     R_A11Y -> "无障碍守护"
     R_ROOT -> "Root 控制台"
@@ -214,10 +215,10 @@ private fun routeTitle(r: String): String = when (r) {
     R_THEME -> "主题中心"
     R_THEME_MAKER -> "主题制作器"
     R_GUIDE -> "使用向导"
+    R_EXPERIMENTAL -> "实验性"
     R_WALK_STEPS -> "步数改写"
     R_PERM -> "权限窗"
     R_SCOPE -> "作用域"
-    R_WENKAI -> "楷体字体"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -259,7 +260,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
 
     // ★ 2026-11-20：加了返回栈。
     //   以前只有一个 `route` 变量，返回一律 `route = ""` —— 深两层就丢路：
-    //     设置 tab → 关于与诊断 → 开发者选项 → 返回 ⇒ 直接弹回设置 tab，
+    //     设置 tab → 关于 → 开发者选项 → 返回 ⇒ 直接弹回设置 tab，
     //     关于页被吃掉了，使用者得重新点一遍。
     //   现在 `route` 是当前页，栈里存「来路」，返回就是原路退一级。
     //   栈深只有 3~4（分类 / 功能 / 关于 / 开发者选项 / 市场），用 list 足够。
@@ -453,8 +454,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
-                        R_WENKAI -> WenKaiScreen(a)
                         R_SCOPE -> ScopeScreen(a)
+                        // ★ 2026-12-18：设置 → 实验性 的落点页；里面再进步数改写等实验项。
+                        R_EXPERIMENTAL -> ExperimentalScreen(a) { navTo(it) }
                         R_WALK_STEPS -> WalkStepsScreen(a)
                         R_PERM -> PermSheetScreen(a)
                         R_GUIDE -> GuideScreen(a) {
@@ -478,7 +480,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     } else {
                         // ★ 2026-11-20：设置已经是一个独立 tab，但它不是「功能清单」，
                         //   所以不走 CategoryScreen，直接渲染完整设置页
-                        //   （运行环境 / 外观 / 底栏 / 启动体验 / 关于与诊断 …）。
+                        //   （运行环境 / 外观 / 底栏 / 启动体验 / 关于 …）。
                         if (cur.key == "look") {
                             // 外观 tab = 独立排版页（风格 / 主题 / 背景 / 玻璃 / 底栏）
                             AppearanceScreen(
@@ -876,60 +878,20 @@ private fun SectionTitleMx(text: String) {
 }
 
 /**
- * 分类页的一行：标题 + 副标题（可两行）。
+ * 分类页的一行：标题 + 副标题。
  *
- * ★ 为什么不用 miuix 的 BasicComponent：它的 summary 单行裁切、不给省略号，
- *   长文案会被切在卡片边缘，看起来像"文案写坏了"。这里手排两行，超长才省略。
+ * ★ 2026-12-18 恢复官方控件：之前因为旧版 BasicComponent 的 summary 单行裁切，
+ *   这一行被改成手写 Row + BasicText + 自绘箭头（还自己做了缩放动画）。
+ *   0.9.5 的官方 ArrowPreference 已能正常换行并自带完整按压反馈，
+ *   现回归官方组件 —— 排版、右箭头、涟漪都与其余列表行一致。
  */
 @Composable
 private fun CategoryRow(title: String, summary: String, onClick: () -> Unit) {
-    val c = MiuixTheme.colorScheme
-    // ★ 2026-12-05 需求：按压反馈与 AI 版同款。
-    //   涟漪是 Android 的语言（墨水从触点扩散）；iOS 是「整个面轻微缩一下再弹回」。
-    //   所以这里换成 interactionSource + 弹簧缩放 0.97，并把 indication 置空
-    //   —— 参数与 AI 版 WRow 完全一致（UiMotion.still() = 临界阻尼、不过冲）。
-    val press = remember { MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
-    val sc by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = UiMotion.still(),
-        label = "mxRowPress"
+    ArrowPreference(
+        title = title,
+        summary = summary,
+        onClick = onClick
     )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer { scaleX = sc; scaleY = sc }
-            .clickable(interactionSource = press, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            BasicText(
-                text = title,
-                style = TextStyle(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = c.onSurface
-                ),
-                maxLines = 1
-            )
-            BasicText(
-                text = summary,
-                modifier = Modifier.padding(top = 2.dp),
-                style = TextStyle(
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    color = c.onSurfaceVariantSummary
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        BasicText(
-            text = "›",
-            style = TextStyle(fontSize = 16.sp, color = c.onSurfaceVariantSummary)
-        )
-    }
 }
 
 private fun readLiveLine(): String =
@@ -1179,10 +1141,6 @@ private fun CategoryScreen(
                     .graphicsLayer { }
                     .onGloballyPositioned { centerY = it.boundsInRoot().center.y }
             ) {
-                // ★ 2026-11-28：不再用 miuix 的 BasicComponent 排这一行 ——
-                //   它的 summary 是**单行且不省略**，长一点的副标题会被卡片边缘直接切掉
-                //   （截图里「把应用挂进系统设置 · 像 MIMU Pro 一样」就是被切的）。
-                //   这里自己排两行：标题 16sp / 副标题 12.5sp 允许两行 + 省略号。
                 CategoryRow(
                     title = f.title,
                     summary = f.summary,
@@ -1309,7 +1267,7 @@ private fun SettingsScreen(
         //   藏在设置页最底部要滚半天，等于没有。
         //
         // ★ 2026-11-20 二次修正：这里改成**按目录遍历**，不再手写单个条目。
-        //   第一版是硬编码的「关于与诊断」一行，结果新加的「设置捷径」「应用更新」
+        //   第一版是硬编码的「关于」一行，结果新加的「设置捷径」「应用更新」
         //   只进了 Catalog、没进界面 —— 关于页统计显示 19 项，设置页却只有 1 行。
         //   现在 Catalog 里加什么，这里就自动多一行，不会再漏。
         // ★ 2026-12-04 需求：开发者选项常驻后，设置页顶部出现直达入口。
@@ -1327,15 +1285,26 @@ private fun SettingsScreen(
         ItemCard {
             Catalog.group("settings")?.items?.forEachIndexed { i, f ->
                 if (i > 0) HxDivider()
-                // ★ 2026-11-28：不再用 miuix 的 BasicComponent 排这一行 ——
-                //   它的 summary 是**单行且不省略**，长一点的副标题会被卡片边缘直接切掉
-                //   （截图里「把应用挂进系统设置 · 像 MIMU Pro 一样」就是被切的）。
-                //   这里自己排两行：标题 16sp / 副标题 12.5sp 允许两行 + 省略号。
+                // ★ 2026-12-18：CategoryRow 已恢复官方 ArrowPreference（见函数注释）。
                 CategoryRow(
                     title = f.title,
                     summary = f.summary,
                     onClick = { go(f.route) }
                 )
+                // ★ 2026-12-18 需求：在「实验性」选项下方配一行小字说明。
+                if (f.route == R_EXPERIMENTAL) {
+                    BasicText(
+                        text = "实验性选项通常不能正常使用，开发者正在努力排查。",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 9.dp),
+                        style = TextStyle(
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    )
+                }
             }
         }
 
@@ -1443,7 +1412,7 @@ private fun SettingsScreen(
         )
 
         // ★ 2026-11-20：这里原来挂着一张「版本」卡片，内容（版本名 / 技术栈）
-        //   现在全部搬进「关于与诊断」页了 —— 同一个信息在两处重复，
+        //   现在全部搬进「关于」页了 —— 同一个信息在两处重复，
         //   改一处忘另一处就会自相矛盾。设置页只留可以动手的开关。
 
         Spacer(Modifier.height(24.dp))

@@ -67,8 +67,8 @@ import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.GuideScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
+import com.mimu.ui.pro.ui.ExperimentalScreen
 import com.mimu.ui.pro.ui.ScopeScreen
-import com.mimu.ui.pro.ui.WenKaiScreen
 import com.mimu.ui.pro.ui.UiTransitions
 import com.mimu.ui.pro.ui.FeatureGroup
 // —— 底栏（AiDock）用到的手绘原语 ——
@@ -197,8 +197,9 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   看起来像"这个界面还没做"。
                     "theme-center" -> AThemeCenter(a, back) { route = it }
                     "theme-maker" -> AThemeMaker(a, back)
-                    "wenkai" -> WenKaiScreen(a)
                     "scope" -> ScopeScreen(a)
+                    // ★ 2026-12-18：设置 → 实验性 合集页（内含步数改写）
+                    "experimental" -> ExperimentalScreen(a) { route = it }
                     "walk-steps" -> WalkStepsScreen(a)
                     "perm-sheet" -> com.mimu.ui.pro.ui.PermSheetScreen(a)
                     "guide" -> GuideScreen(a) {

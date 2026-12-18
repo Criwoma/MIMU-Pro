@@ -69,10 +69,12 @@ object AboutData {
         "系统" to "Android 8.1（API 27）"
     )
 
-    /** 致谢统计那一行。 */
+    /**
+     * 致谢统计那一行。
+     * ★ 2026-12-18：只统计真实开源仓库 —— 设计参考、自研模块、在线服务都不再计入。
+     */
     fun creditsSummary(): String =
-        "开源组件 ${Credits.openSourceCount} 项 · 设计参考 ${Credits.designCount} 项 · " +
-                "开发期 AI 模型 ${Credits.aiModelCount} 项"
+        "仅列出可溯源的开源仓库 · 共 ${Credits.openSourceCount} 个"
 
     /**
      * 诊断要跑的命令（三套界面的「采集状态」按钮共用）。

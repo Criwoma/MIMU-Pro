@@ -2,6 +2,7 @@ package com.mimu.ui.pro.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import com.mimu.ui.pro.ui.design.MxButton
+import com.mimu.ui.pro.ui.design.MxChoice
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import com.mimu.ui.pro.ui.design.HxSwitch
 import com.mimu.ui.pro.ui.design.HxSwitchRow
@@ -68,6 +69,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.text.input.rememberTextFieldState
 
@@ -215,28 +217,14 @@ fun EyeCareScreen(a: MainActivity) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     presets.forEach { v ->
-                        val sel = alpha == v
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                    else MiuixTheme.colorScheme.surfaceVariant
-                                )
-                                .clickable { apply(on, v) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            BasicText(
-                                text = "$v%",
-                                style = TextStyle(
-                                    fontSize = 12.sp,
-                                    color = if (sel) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                            )
-                        }
+                        // ★ 2026-12-18 恢复官方控件：这里原先被改成手写 Box + 圆角底色 + clickable，
+                        //   现统一走 MxChoice（官方 Button 封装），选中态与按压反馈和全应用一致。
+                        MxChoice(
+                            text = "$v%",
+                            selected = alpha == v,
+                            modifier = Modifier.weight(1f),
+                            onClick = { apply(on, v) }
+                        )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -598,31 +586,16 @@ fun ChargeBoostContent(a: MainActivity) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(600, 800, 1000, 1200).forEach { v ->
-                        val sel = ma == v
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                    else MiuixTheme.colorScheme.surfaceVariant
-                                )
-                                .clickable {
-                                    ma = v
-                                    ChargeBoost.set(a, true, v)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            BasicText(
-                                text = "$v",
-                                style = TextStyle(
-                                    fontSize = 13.sp,
-                                    color = if (sel) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                            )
-                        }
+                        // ★ 2026-12-18 恢复官方控件：原手写选项块改为 MxChoice（官方 Button 封装）。
+                        MxChoice(
+                            text = "$v",
+                            selected = ma == v,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                ma = v
+                                ChargeBoost.set(a, true, v)
+                            }
+                        )
                     }
                 }
             }
@@ -676,28 +649,13 @@ private fun MinutePicker(options: List<Int>, current: Int, onPick: (Int) -> Unit
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         options.forEach { v ->
-            val sel = v == current
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(
-                        if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)
-                        else MiuixTheme.colorScheme.surfaceVariant
-                    )
-                    .clickable { onPick(v) },
-                contentAlignment = Alignment.Center
-            ) {
-                BasicText(
-                    text = "$v",
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        color = if (sel) MiuixTheme.colorScheme.primary
-                        else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                )
-            }
+            // ★ 2026-12-18 恢复官方控件：原手写圆角选项格改为 MxChoice（官方 Button 封装）。
+            MxChoice(
+                text = "$v",
+                selected = v == current,
+                modifier = Modifier.weight(1f),
+                onClick = { onPick(v) }
+            )
         }
     }
 }
@@ -952,34 +910,19 @@ fun TimerScreen(a: MainActivity) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(true to "倒计时", false to "秒表").forEach { (isCd, name) ->
-                val sel = countdown == isCd
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)
-                            else MiuixTheme.colorScheme.surfaceVariant
-                        )
-                        .clickable {
-                            if (countdown != isCd) {
-                                countdown = isCd
-                                running = false
-                                if (isCd) remain = preset * 60_000L else elapsed = 0L
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    BasicText(
-                        text = name,
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            color = if (sel) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                    )
-                }
+                // ★ 2026-12-18 恢复官方控件：原手写两枚胶囊改为 MxChoice（官方 Button 封装）。
+                MxChoice(
+                    text = name,
+                    selected = countdown == isCd,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (countdown != isCd) {
+                            countdown = isCd
+                            running = false
+                            if (isCd) remain = preset * 60_000L else elapsed = 0L
+                        }
+                    }
+                )
             }
         }
 
@@ -1688,29 +1631,36 @@ fun MarketScreen(a: MainActivity) {
         }
 
         if (dlg) {
-            androidx.compose.ui.window.Dialog(onDismissRequest = { dlg = false }) {
-                Card(Modifier.fillMaxWidth()) {
+            // ★ 2026-12-18 恢复官方控件：原来自绘 compose.ui.window.Dialog 弹窗，
+            //   按 design/Hx.kt 的纪律表回归 miuix 官方 OverlayDialog
+            //   （标题栏、圆角、遮罩与进出场动画统一由库管理）。
+            OverlayDialog(
+                show = true,
+                title = "数据源",
+                onDismissRequest = { dlg = false }
+            ) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
                     BasicComponent(
                         title = "GitHub 官方源",
                         summary = "直连，境外或代理正常时最快",
                         endActions = { if (source == Market.SRC_GITHUB) BasicText("当前") },
                         onClick = { persist(Market.SRC_GITHUB); dlg = false }
                     )
-                    HxDivider()
+                    HxDivider(startIndent = 0.dp)
                     BasicComponent(
                         title = "GitHub 镜像加速",
                         summary = "经 ghfast.top 中转 · 国内更稳",
                         endActions = { if (source == Market.SRC_MIRROR) BasicText("当前") },
                         onClick = { persist(Market.SRC_MIRROR); dlg = false }
                     )
-                    HxDivider()
+                    HxDivider(startIndent = 0.dp)
                     BasicComponent(
                         title = "自定义地址",
                         summary = "自建清单或任意静态 JSON",
                         endActions = { if (source == Market.SRC_CUSTOM) BasicText("当前") },
                         onClick = { persist(Market.SRC_CUSTOM); dlg = false }
                     )
-                    HxDivider()
+                    HxDivider(startIndent = 0.dp)
                     BasicComponent(
                         title = "取消",
                         summary = "",
