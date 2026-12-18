@@ -1394,7 +1394,7 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
 
         item { WM3Section("数据源") }
         val sources = listOf(
-            Triple(Market.SRC_GITHUB, "GitHub 官方源", "直连，速度最快"),
+            Triple(Market.SRC_GITHUB, "官方源 · Cloudflare", "Worker 托管，清单与安装包一体"),
             Triple(Market.SRC_MIRROR, "GitHub 镜像加速", "经中转，国内更稳"),
             Triple(Market.SRC_CUSTOM, "自定义地址", Market.remoteUrl(a).ifBlank { "还没填地址" })
         )

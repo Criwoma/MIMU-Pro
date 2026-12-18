@@ -1620,7 +1620,7 @@ fun MarketScreen(a: MainActivity) {
         val sourceName = when (source) {
             Market.SRC_MIRROR -> "GitHub 镜像加速"
             Market.SRC_CUSTOM -> "自定义地址"
-            else -> "GitHub 官方源"
+            else -> "官方源 · Cloudflare"
         }
         Card(Modifier.fillMaxWidth()) {
             BasicComponent(
@@ -1641,8 +1641,8 @@ fun MarketScreen(a: MainActivity) {
             ) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
                     BasicComponent(
-                        title = "GitHub 官方源",
-                        summary = "直连，境外或代理正常时最快",
+                        title = "官方源 · Cloudflare",
+                        summary = "Cloudflare Worker 托管 · 清单与安装包一体",
                         endActions = { if (source == Market.SRC_GITHUB) BasicText("当前") },
                         onClick = { persist(Market.SRC_GITHUB); dlg = false }
                     )
@@ -1723,7 +1723,7 @@ fun MarketScreen(a: MainActivity) {
 
         SectionTitle("条目（${items.size}）")
         if (items.isEmpty()) {
-            InfoCard("清单是空的。切到「GitHub 官方源」点刷新试试。")
+            InfoCard("清单是空的。切到「官方源 · Cloudflare」点刷新试试。")
         }
         // ★ 2026-11-29 性能：这段不是 LazyColumn，全量渲染在条目多时会明显卡顿。
         //   先渲染前 40 条，剩下的点「显示更多」再加 —— 视觉上没有损失，首屏快很多。

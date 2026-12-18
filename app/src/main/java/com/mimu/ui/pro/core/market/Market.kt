@@ -151,18 +151,21 @@ object Market {
         "https://raw.githubusercontent.com/$GH_OWNER/$GH_REPO/$GH_BRANCH/"
 
     /**
-     * 官方清单的中转地址。
+     * Cloudflare Workers 市场托管域（2026-12-18 启用）。
      *
-     * ★ 2026-12-05 起**不再使用**：清单仓库是公开的，直连 raw 就能读到。
-     *   原先打算自建一层 Cloudflare 中转（省请求 + KV 缓存），但那要另开一个云服务；
-     *   投稿改走仓库 Issue 表单后，这层唯一的作用只剩缓存，不值得为此维护一份部署。
-     *   字段保留只是为了不牵动调用点，将来真要接 CDN 再填。
+     * ★ 迁移原因：raw.githubusercontent.com 在国内经常超时，镜像前缀也会失效；
+     *   市场清单与 APK 改由自建 Worker（mimu-market）在 Cloudflare 边缘统一提供：
+     *     · /market/market.json —— 清单（Worker 从源仓拉取并改写下载地址到本域 + 边缘缓存）
+     *     · /market/apk/        —— 安装包目录（同域代理 + 24h 边缘缓存）
+     *   源仓仍是公开的 Criwoma/MIMU-Market，投稿与审核流程不变；
+     *   若 Worker 不可达，下方候选列表会自动回退到 raw 直连与镜像前缀。
      */
-    private const val WORKER_BASE = ""
+    private const val WORKER_BASE = "https://mimu-market.prj180.workers.dev"
 
-    /** 官方源的实际地址：优先中转，没配就直连 raw。 */
+    /** 官方源的实际地址：优先 Worker 托管，未配置时回退 raw 直连。 */
     private fun officialUrl(): String =
-        if (WORKER_BASE.isNotBlank()) WORKER_BASE + "/market" else RAW_BASE + MARKET_PATH
+        if (WORKER_BASE.isNotBlank()) WORKER_BASE.trimEnd('/') + "/market/market.json"
+        else RAW_BASE + MARKET_PATH
 
     /**
      * GitHub 镜像加速前缀（2026-11 实测可用）。
@@ -333,8 +336,8 @@ object Market {
         val src = source(c)
         val candidates: List<String> = when (src) {
             SRC_GITHUB -> listOf(
-                // ★ 2026-12-05：官方源 = 独立市场仓库（公开，直连 raw）。
-                //   后面两条是兜底：中转（若配了）、旧位置（清单迁走前那份）。
+                // ★ 2026-12-18：官方源 = Cloudflare Worker 托管（清单 + APK 同域）。
+                //   后面两条依次兜底：镜像前缀、旧位置（清单迁走前那份）。
                 officialUrl(),
                 MIRRORS[0] + RAW_BASE + MARKET_PATH,
                 LEGACY_RAW_BASE + MARKET_PATH
@@ -405,13 +408,26 @@ object Market {
      */
     private fun resolveDownloadUrl(raw: String): String {
         val u = raw.trim()
-        return when {
+        val full = when {
             // 同上：明文一律升级为 https
             u.startsWith("http://") || u.startsWith("https://") ->
                 u.replaceFirst(Regex("^http://"), "https://")
             u.startsWith("/") -> RAW_BASE + u.drop(1)
             else -> RAW_BASE + u
         }
+        return viaWorker(full)
+    }
+
+    /**
+     * 把源仓 raw 地址改写到 Worker 域（2026-12-18）。
+     *
+     * 旧缓存清单或手填清单里仍是 raw.githubusercontent 链接，统一换成
+     * `WORKER_BASE + 相对路径`，让安装包下载也走 Cloudflare 边缘缓存；
+     * 不是源仓地址（第三方直链等）原样返回。
+     */
+    private fun viaWorker(full: String): String {
+        if (WORKER_BASE.isBlank() || !full.startsWith(RAW_BASE)) return full
+        return WORKER_BASE.trimEnd('/') + "/" + full.removePrefix(RAW_BASE)
     }
 
     fun download(
@@ -446,12 +462,22 @@ object Market {
                     setRequestProperty("User-Agent", UA)
                 }
                 var code = conn.responseCode
-                // 直连不通就换镜像再试一次（GitHub 在国内容易超时）
-                if (code !in 200..299 && fullUrl.startsWith("https://raw.githubusercontent.com")) {
+                // 主地址不通就换镜像再试一次：
+                //   · raw 直连 → 镜像前缀 + 原地址
+                //   · Worker 托管 → 去掉 Worker 前缀，改走「镜像 + 源仓 raw」
+                // ★ 2026-12-18：迁移 Cloudflare 后新增 Worker 回退分支，
+                //   避免 Worker 偶发不可达时整条下载链路直接失败。
+                val fallback: String? = when {
+                    code in 200..299 -> null
+                    fullUrl.startsWith("https://raw.githubusercontent.com") -> MIRRORS[0] + fullUrl
+                    WORKER_BASE.isNotBlank() && fullUrl.startsWith(WORKER_BASE.trimEnd('/') + "/") ->
+                        MIRRORS[0] + RAW_BASE + fullUrl.removePrefix(WORKER_BASE.trimEnd('/') + "/")
+                    else -> null
+                }
+                if (fallback != null) {
                     runCatching { conn.disconnect() }
-                    val mirrored = MIRRORS[0] + fullUrl
-                    android.util.Log.w("MIMUPro/Market", "直连失败 $code，改走镜像")
-                    conn = (URL(mirrored).openConnection() as HttpURLConnection).apply {
+                    android.util.Log.w("MIMUPro/Market", "主地址失败 $code，改走回退线路")
+                    conn = (URL(fallback).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 5000
                         readTimeout = 20000
                         instanceFollowRedirects = true

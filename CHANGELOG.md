@@ -41,6 +41,10 @@
   - 分类 / 设置列表行（`CategoryRow`）手写 Row + 自绘箭头 → 官方 `ArrowPreference`；
   - Root 控制台手写可点文本与 `BasicTextField` → 官方 `BasicComponent` / `TextField` / `MxButton`；
   - 主题制作器的返回行、底板选择行与功能行 → 官方 `BasicComponent`。
+- **市场迁移到 Cloudflare**：部署 `mimu-market` Worker（`https://mimu-market.prj180.workers.dev`），
+  清单（`/market/market.json`）与 APK（`/market/apk/*`）统一由 Cloudflare 边缘提供并缓存；
+  Worker 从公开市场仓库读取并自动把清单里的下载地址改写为本域，源仓不可达时返回内置兜底清单。
+  应用官方源改为该 Worker，拉取与下载失败自动回退镜像前缀 / 源仓 raw；数据源界面文案同步为「官方源 · Cloudflare」。
 - **移除自带字体**：应用字体默认全部使用系统字体。删除 WenKaiFont（后台下载霞鹜文楷）、
   KaiTypeface（反射替换全局默认字族）与「楷体字体」页面及设置入口；启动时不再下载、不再改字体表，
   三套界面标题与正文均直接使用系统默认字族。
