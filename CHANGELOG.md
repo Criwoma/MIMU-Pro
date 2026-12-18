@@ -41,10 +41,19 @@
   - 分类 / 设置列表行（`CategoryRow`）手写 Row + 自绘箭头 → 官方 `ArrowPreference`；
   - Root 控制台手写可点文本与 `BasicTextField` → 官方 `BasicComponent` / `TextField` / `MxButton`；
   - 主题制作器的返回行、底板选择行与功能行 → 官方 `BasicComponent`。
-- **市场迁移到 Cloudflare**：部署 `mimu-market` Worker（`https://mimu-market.prj180.workers.dev`），
-  清单（`/market/market.json`）与 APK（`/market/apk/*`）统一由 Cloudflare 边缘提供并缓存；
-  Worker 从公开市场仓库读取并自动把清单里的下载地址改写为本域，源仓不可达时返回内置兜底清单。
-  应用官方源改为该 Worker，拉取与下载失败自动回退镜像前缀 / 源仓 raw；数据源界面文案同步为「官方源 · Cloudflare」。
+- **市场整体迁移到 Cloudflare Worker + KV**：部署 `mimu-market` Worker（`https://mimu-market.prj180.workers.dev`），
+  清单、APK、待审投稿、被拒记录全部存进 Cloudflare KV（绑定 `MARKET`），清单与 APK 同域边缘缓存；
+  不再依赖 GitHub 市场仓库与任何 GitHub 凭据。
+  - 公开接口：`GET /market/market.json`（清单）、`GET /market/apk/<file>`（安装包）、
+    `GET /market/status`（投稿状态快照）、`POST /market/submit`（multipart 投稿，`X-Submit-Key` 校验）。
+  - 管理接口（`X-Admin-Key` 校验）：待审列表、通过、拒绝、已上架、下架、待审附件下载；
+    通过时由 Worker 搬运附件并写入清单，下架时连 APK 字节一起清理。
+  - 清单缺失时直接返回 `503 仓库不可用`，应用端也不再加载内置清单兜底（`assets/market.json` 已移除），
+    拉取失败统一提示「仓库不可用」。
+  - 应用内投稿（`MarketSubmit.kt`）改为直接向 Worker 发起 multipart 上传，状态查询改为
+    `/market/status` 一次取回三张表；数据源收为「官方源 · Cloudflare / 自定义地址」二选一，
+    GitHub 镜像加速与 raw 回退链路全部移除，旧配置自动归一到官方源。
+  - 主仓库里遗留的 `market/` 目录（旧清单与 Beta1 APK 副本）一并删除。
 - **移除自带字体**：应用字体默认全部使用系统字体。删除 WenKaiFont（后台下载霞鹜文楷）、
   KaiTypeface（反射替换全局默认字族）与「楷体字体」页面及设置入口；启动时不再下载、不再改字体表，
   三套界面标题与正文均直接使用系统默认字族。

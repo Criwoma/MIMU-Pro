@@ -1232,9 +1232,8 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     val srcName = when (source) {
-        Market.SRC_MIRROR -> "镜像加速"
         Market.SRC_CUSTOM -> "自定义地址"
-        else -> "GitHub 官方"
+        else -> "官方源 · Cloudflare"
     }
 
     fun refresh() {
@@ -1394,8 +1393,8 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
 
         item { WM3Section("数据源") }
         val sources = listOf(
-            Triple(Market.SRC_GITHUB, "官方源 · Cloudflare", "Worker 托管，清单与安装包一体"),
-            Triple(Market.SRC_MIRROR, "GitHub 镜像加速", "经中转，国内更稳"),
+            // ★ 2026-12-18：市场改由 Cloudflare Worker + KV 承载，GitHub 镜像项已随源仓移除
+            Triple(Market.SRC_GITHUB, "官方源 · Cloudflare", "Worker + KV 托管，清单与安装包一体"),
             Triple(Market.SRC_CUSTOM, "自定义地址", Market.remoteUrl(a).ifBlank { "还没填地址" })
         )
         sources.forEachIndexed { i, (s, name, tip) ->

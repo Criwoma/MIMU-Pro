@@ -1618,7 +1618,6 @@ fun MarketScreen(a: MainActivity) {
         SectionTitle("数据源")
         var dlg by remember { mutableStateOf(false) }
         val sourceName = when (source) {
-            Market.SRC_MIRROR -> "GitHub 镜像加速"
             Market.SRC_CUSTOM -> "自定义地址"
             else -> "官方源 · Cloudflare"
         }
@@ -1640,18 +1639,12 @@ fun MarketScreen(a: MainActivity) {
                 onDismissRequest = { dlg = false }
             ) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                    // ★ 2026-12-18：市场改由 Cloudflare Worker + KV 承载，GitHub 镜像项随源仓一并移除
                     BasicComponent(
                         title = "官方源 · Cloudflare",
-                        summary = "Cloudflare Worker 托管 · 清单与安装包一体",
+                        summary = "Worker + KV 托管 · 清单、安装包与投稿一体",
                         endActions = { if (source == Market.SRC_GITHUB) BasicText("当前") },
                         onClick = { persist(Market.SRC_GITHUB); dlg = false }
-                    )
-                    HxDivider(startIndent = 0.dp)
-                    BasicComponent(
-                        title = "GitHub 镜像加速",
-                        summary = "经 ghfast.top 中转 · 国内更稳",
-                        endActions = { if (source == Market.SRC_MIRROR) BasicText("当前") },
-                        onClick = { persist(Market.SRC_MIRROR); dlg = false }
                     )
                     HxDivider(startIndent = 0.dp)
                     BasicComponent(
@@ -1712,9 +1705,9 @@ fun MarketScreen(a: MainActivity) {
         }
         InfoCard(
             "清单格式：{ \"items\": [ { \"id\", \"name\", \"summary\", \"version\", \"url\" } ] }\n\n" +
-                    "· 数据源三选一：GitHub 官方 / GitHub 镜像加速 / 自定义地址。\n" +
-                    "· 镜像用法：在 GitHub 链接前加前缀，例如 ghfast.top/。\n" +
-                    "· 地址也可以填**一个列出了 .apk 的目录页**（GitHub Release 页等），\n" +
+                    "· 数据源二选一：官方源（Cloudflare Worker）/ 自定义地址。\n" +
+                    "· 官方源由 Worker + KV 托管，清单与安装包同域提供，不依赖 GitHub。\n" +
+                    "· 地址也可以填**一个列出了 .apk 的目录页**（静态目录页等），\n" +
                     "  App 会自动扫出条目（代价是没有简介，只有文件名）。\n" +
                     "· apk 类型走 root 静默安装；link 类型用浏览器打开。\n" +
                     "· 蓝奏云不适合当数据源：只存文件、给不了应用信息，且分享页有反爬，\n" +
@@ -1723,7 +1716,7 @@ fun MarketScreen(a: MainActivity) {
 
         SectionTitle("条目（${items.size}）")
         if (items.isEmpty()) {
-            InfoCard("清单是空的。切到「官方源 · Cloudflare」点刷新试试。")
+            InfoCard("仓库不可用或清单为空，点「刷新清单」重试。")
         }
         // ★ 2026-11-29 性能：这段不是 LazyColumn，全量渲染在条目多时会明显卡顿。
         //   先渲染前 40 条，剩下的点「显示更多」再加 —— 视觉上没有损失，首屏快很多。

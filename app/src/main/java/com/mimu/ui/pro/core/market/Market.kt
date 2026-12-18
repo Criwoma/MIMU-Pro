@@ -24,8 +24,9 @@ import java.util.concurrent.Executors
  *   ③ 内置清单（assets/market.json，只有几条引导条目）
  *
  * ★ 为什么不做「应用内直接改市场」：手表上编辑 JSON 不现实。
- *   清单托管在仓库 market/market.json，通过后台管理页维护，
- *   手机填一下地址就能拉到。App 里只负责「看 + 装」。
+ *   清单与安装包统一由 Cloudflare Worker（mimu-market）托管，数据存放在 Worker 的 KV 空间，
+ *   投稿、审核、上下架都通过 Worker 接口完成（2026-12-18 起不再依赖 GitHub 市场仓库）。
+ *   App 里只负责「看 + 装」。
  *
  * ★ 下载与安装：
  *   · 下载走 HttpURLConnection 流式写盘，回调百分比；
@@ -97,98 +98,54 @@ data class MarketItem(
 object Market {
 
     /**
-     * 数据源（2026-11-27 改造：市场清单托管到 GitHub 仓库）。
+     * 数据源（2026-12-18 收敛为两个）。
      *
-     * ★ 三个源的区别：
-     *   SRC_GITHUB —— 直连 raw.githubusercontent.com，境外网络或代理正常时最快
-     *   SRC_MIRROR —— 走 GitHub 镜像加速（前缀拼接），国内网络更稳
+     * ★ 两个源的区别：
+     *   SRC_GITHUB —— 官方源：自建 Cloudflare Worker（mimu-market），清单、安装包、投稿状态同域提供
      *   SRC_CUSTOM —— 使用者自填地址（自建清单或第三方 JSON）
      *
+     * ★ SRC_MIRROR 已废弃：GitHub 镜像前缀随源仓下线一并移除，旧配置读到它时归一到官方源。
      * 常量沿用旧名 SRC_BUILTIN 的语义位置（值为 0），避免已有配置失效。
      */
     const val SRC_GITHUB = 0
     const val SRC_MIRROR = 1
     const val SRC_CUSTOM = 2
 
-    /** 兼容旧代码/配置：原来的"内置清单"现在指 GitHub 官方源。 */
+    /** 兼容旧代码/配置：原来的"内置清单"现在指官方源。 */
     const val SRC_BUILTIN = SRC_GITHUB
     const val SRC_REMOTE = SRC_CUSTOM
-
-    // ── 仓库与清单路径 ──
-    private const val GH_OWNER = "Criwoma"
-    private const val GH_REPO = "MIMU-Pro"
-    private const val GH_BRANCH = "main"
-
-    /**
-     * 市场清单放在**独立公开仓库**（2026-12-05 迁出）。
-     *
-     * ★ 为什么拆出去：
-     *   ① 清单是运营数据，跟代码发布节奏无关 —— 混在主仓库里，加一个条目就要动
-     *      主仓库历史，应用还得等发版；
-     *   ② 投稿要「外人能提、但删不了任何东西」：投稿人不碰仓库，只交表单，
-     *      写清单的动作只发生在维护者本机。
-     *
-     * ★ 公开仓库的好处：读取就是普通 raw，不需要 token，也不依赖任何服务在跑。
-     */
-    private const val MARKET_REPO = "MIMU-Market"
-    private const val MARKET_PATH = "market/market.json"
-
-    /**
-     * 投稿表单地址。
-     *
-     * ★ 投稿走仓库自带的 Issue 表单，不再需要另外部署一个服务：
-     *   提交人用 GitHub 账号填表 → 维护者人工过目 → 通过才写进清单。
-     *   少一个要维护的东西，也少一份要保管的密钥。
-     */
-    val SUBMIT_URL: String = "https://github.com/$GH_OWNER/$MARKET_REPO/issues/new?template=submit.yml"
-
-    /** 清单仓库的 raw 根（相对链接按这个解析）。 */
-    private const val RAW_BASE =
-        "https://raw.githubusercontent.com/$GH_OWNER/$MARKET_REPO/$GH_BRANCH/"
-
-    /** 旧位置：清单迁移前的地址，仅作为最后一道兜底。 */
-    private const val LEGACY_RAW_BASE =
-        "https://raw.githubusercontent.com/$GH_OWNER/$GH_REPO/$GH_BRANCH/"
 
     /**
      * Cloudflare Workers 市场托管域（2026-12-18 启用）。
      *
-     * ★ 迁移原因：raw.githubusercontent.com 在国内经常超时，镜像前缀也会失效；
-     *   市场清单与 APK 改由自建 Worker（mimu-market）在 Cloudflare 边缘统一提供：
-     *     · /market/market.json —— 清单（Worker 从源仓拉取并改写下载地址到本域 + 边缘缓存）
-     *     · /market/apk/        —— 安装包目录（同域代理 + 24h 边缘缓存）
-     *   源仓仍是公开的 Criwoma/MIMU-Market，投稿与审核流程不变；
-     *   若 Worker 不可达，下方候选列表会自动回退到 raw 直连与镜像前缀。
+     * ★ 市场整条链路已迁到 Cloudflare：清单、APK、待审队列、被拒记录都在 Worker 的 KV 空间里，
+     *   Worker 同时提供公开读取接口与投稿接口；不再从 GitHub 仓库拉取或写入任何内容。
+     *     · /market/market.json —— 清单（KV 原样返回 + 60s 边缘缓存）
+     *     · /market/apk/        —— 安装包（KV 二进制 + 24h 边缘缓存）
+     *     · /market/status      —— 投稿状态快照（待审 / 被拒 / 已上架）
+     *     · POST /market/submit —— 应用内投稿（见 MarketSubmit）
      */
-    private const val WORKER_BASE = "https://mimu-market.prj180.workers.dev"
-
-    /** 官方源的实际地址：优先 Worker 托管，未配置时回退 raw 直连。 */
-    private fun officialUrl(): String =
-        if (WORKER_BASE.isNotBlank()) WORKER_BASE.trimEnd('/') + "/market/market.json"
-        else RAW_BASE + MARKET_PATH
+    const val WORKER_BASE = "https://mimu-market.prj180.workers.dev"
 
     /**
-     * GitHub 镜像加速前缀（2026-11 实测可用）。
-     * 用法：前缀 + 完整 GitHub 链接，其余原样。
-     * 第一个失效时换下一个即可 —— 顺序按国内实测速度排。
+     * 旧版清单里的 GitHub raw 前缀（2026-12-18 前的历史地址）。
+     * 只用于把设备上尚存的旧缓存清单改写到 Worker 域，不再发起任何 GitHub 请求。
      */
-    val MIRRORS = arrayOf(
-        "https://ghfast.top/",
-        "https://gh-proxy.com/",
-        "https://ghproxy.net/"
-    )
+    private const val LEGACY_RAW_PREFIX =
+        "https://raw.githubusercontent.com/Criwoma/MIMU-Market/main/"
+
+    /** 官方源的实际地址：Cloudflare Worker 的清单接口。 */
+    private fun officialUrl(): String =
+        WORKER_BASE.trimEnd('/') + "/market/market.json"
+
+    /** 兼容旧调用：官方源地址即 Worker 清单地址。 */
+    val SUBMIT_URL: String get() = officialUrl()
 
     /** 按当前源给出清单地址；自定义源返回使用者填的地址。 */
     fun resolvedUrl(c: Context): String = when (source(c)) {
-        SRC_MIRROR -> MIRRORS[0] + RAW_BASE + MARKET_PATH
         SRC_CUSTOM -> remoteUrl(c)
         else -> officialUrl()
     }
-
-    /** 把任意 GitHub 链接套上镜像前缀（市场里的 APK 下载链接也用它）。 */
-    fun mirrorize(url: String, mirror: String = MIRRORS[0]): String =
-        if (url.startsWith("https://github.com/") || url.startsWith("https://raw.githubusercontent.com/"))
-            mirror + url else url
 
     private const val PREF = "market"
     private const val KEY_SOURCE = "source"
@@ -206,8 +163,11 @@ object Market {
     //  数据源配置
     // ------------------------------------------------------------------
 
-    fun source(c: Context): Int =
-        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(KEY_SOURCE, SRC_BUILTIN)
+    fun source(c: Context): Int {
+        val v = c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(KEY_SOURCE, SRC_BUILTIN)
+        // ★ 2026-12-18：旧的「GitHub 镜像加速」已随源仓下线移除，旧配置归一到官方源
+        return if (v == SRC_MIRROR) SRC_GITHUB else v
+    }
 
     fun remoteUrl(c: Context): String =
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_URL, "").orEmpty()
@@ -223,13 +183,10 @@ object Market {
     //  读取
     // ------------------------------------------------------------------
 
-    /** 内置清单（assets/market.json）。 */
-    fun builtin(c: Context): List<MarketItem> = try {
-        val txt = c.assets.open("market.json").bufferedReader().use { it.readText() }
-        parse(txt)
-    } catch (_: Throwable) {
-        emptyList()
-    }
+    /**
+     * ★ 2026-12-18 按需求移除内置清单兜底：远端不可用时不再展示一份打包在包里的旧清单，
+     *   而是由 refresh 明确返回「仓库不可用」，避免把内置示例当成线上仓库内容。
+     */
 
     /** 上次成功拉取的缓存。 */
     fun cached(c: Context): List<MarketItem>? = try {
@@ -240,9 +197,8 @@ object Market {
         null
     }
 
-    /** 当前应展示的列表：远端缓存优先，否则内置。 */
-    fun load(c: Context): List<MarketItem> =
-        cached(c) ?: builtin(c)
+    /** 当前应展示的列表：只有上次成功拉取的缓存，没有就为空（界面显示仓库不可用/空态）。 */
+    fun load(c: Context): List<MarketItem> = cached(c) ?: emptyList()
 
     fun parse(txt: String): List<MarketItem> = try {
         val root = JSONObject(txt)
@@ -328,26 +284,12 @@ object Market {
     // ------------------------------------------------------------------
 
     fun refresh(c: Context, cb: (Boolean, String, List<MarketItem>) -> Unit) {
-        // ★ 2026-11-28 修复「网络超时」：原来只试一个地址，国内直连 raw.githubusercontent.com
-        //   经常超时。现在按候选列表依次尝试，第一个成功的就用：
-        //     官方源   → 先直连，失败换第一个镜像
-        //     镜像源   → 先镜像，失败回退直连
-        //     自定义源 → 只试使用者填的那一个（不擅自换线）
+        // ★ 2026-12-18：清单只走官方 Worker（或使用者自填的自定义地址），不再拼接 GitHub 镜像/旧位置。
+        //   官方源不可用时统一报「仓库不可用」，不退回任何内置清单。
         val src = source(c)
         val candidates: List<String> = when (src) {
-            SRC_GITHUB -> listOf(
-                // ★ 2026-12-18：官方源 = Cloudflare Worker 托管（清单 + APK 同域）。
-                //   后面两条依次兜底：镜像前缀、旧位置（清单迁走前那份）。
-                officialUrl(),
-                MIRRORS[0] + RAW_BASE + MARKET_PATH,
-                LEGACY_RAW_BASE + MARKET_PATH
-            ).filter { it.isNotBlank() }.distinct()
-            SRC_MIRROR -> listOf(
-                MIRRORS[0] + RAW_BASE + MARKET_PATH,
-                MIRRORS.getOrNull(1)?.plus(RAW_BASE + MARKET_PATH) ?: "",
-                RAW_BASE + MARKET_PATH
-            ).filter { it.isNotBlank() }
-            else -> listOf(remoteUrl(c)).filter { it.isNotBlank() }
+            SRC_CUSTOM -> listOf(remoteUrl(c)).filter { it.isNotBlank() }
+            else -> listOf(officialUrl())
         }
         if (candidates.isEmpty()) {
             cb(false, "自定义源还没填地址：先在市场页里设置", load(c))
@@ -359,22 +301,21 @@ object Market {
             for (u in candidates) {
                 val t = httpGet(u)
                 if (!t.isNullOrBlank()) { txt = t; used = u; break }
-                android.util.Log.w("MIMUPro/Market", "拉取失败，换下一条：" + u)
+                android.util.Log.w("MIMUPro/Market", "拉取失败：" + u)
             }
             val text = txt
             if (text.isNullOrBlank()) {
-                main.post { cb(false, "所有线路都拉不到清单，请检查网络或换一个数据源", load(c)) }
+                main.post { cb(false, "仓库不可用", load(c)) }
                 return@execute
             }
-            // 先按 JSON 清单解析；不是 JSON 就当成「APK 目录页」扫链接
+            // 先按 JSON 清单解析；不是 JSON 就当成「APK 目录页」扫链接（自定义目录源）
             val isJson = text.trimStart().startsWith("{") || text.trimStart().startsWith("[")
             val list = if (isJson) parse(text) else parseLinks(text, used)
             if (list.isEmpty()) {
                 main.post {
                     cb(
                         false,
-                        if (isJson) "清单为空或格式不对（需要 {items:[...]}）"
-                        else "这个地址里没找到 .apk 链接：要么填清单 JSON，要么填列出了 APK 的目录页",
+                        if (isJson) "仓库不可用：清单为空或格式不对" else "这个地址里没找到 .apk 链接：要么填清单 JSON，要么填列出了 APK 的目录页",
                         load(c)
                     )
                 }
@@ -385,8 +326,7 @@ object Market {
                 c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                     .putString(KEY_CACHE, text).apply()
             }
-            val mirrorTag = if (used.startsWith(MIRRORS[0])) " · 镜像" else ""
-            val hint = (if (isJson) "已更新 ${list.size} 项" else "目录扫描：找到 ${list.size} 个 APK") + mirrorTag
+            val hint = if (isJson) "已更新 ${list.size} 项" else "目录扫描：找到 ${list.size} 个 APK"
             main.post { cb(true, hint, list) }
         }
     }
@@ -403,31 +343,23 @@ object Market {
     /**
      * 把清单里的下载地址解析成真正的 URL。
      *
-     * 后台「上传」按钮回填的是仓库内相对路径（如 market/apk/foo.apk），
-     * 这里统一拼成仓库 raw 地址；已经是完整链接的原样返回。
+     * 清单里的 APK 地址现在是 Worker 相对路径（/market/apk/<file>），统一补上 WORKER_BASE；
+     * 旧缓存清单里若还留着 GitHub raw 绝对地址，也改写到 Worker 域（源仓已不再托管文件）。
+     * 已经是完整外链（第三方直链等）的原样返回。
      */
     private fun resolveDownloadUrl(raw: String): String {
         val u = raw.trim()
-        val full = when {
-            // 同上：明文一律升级为 https
-            u.startsWith("http://") || u.startsWith("https://") ->
-                u.replaceFirst(Regex("^http://"), "https://")
-            u.startsWith("/") -> RAW_BASE + u.drop(1)
-            else -> RAW_BASE + u
+        val base = WORKER_BASE.trimEnd('/')
+        return when {
+            // 明文一律升级为 https
+            u.startsWith("http://") || u.startsWith("https://") -> {
+                val https = u.replaceFirst(Regex("^http://"), "https://")
+                if (https.startsWith(LEGACY_RAW_PREFIX)) base + "/" + https.removePrefix(LEGACY_RAW_PREFIX)
+                else https
+            }
+            u.startsWith("/") -> base + u
+            else -> base + "/" + u
         }
-        return viaWorker(full)
-    }
-
-    /**
-     * 把源仓 raw 地址改写到 Worker 域（2026-12-18）。
-     *
-     * 旧缓存清单或手填清单里仍是 raw.githubusercontent 链接，统一换成
-     * `WORKER_BASE + 相对路径`，让安装包下载也走 Cloudflare 边缘缓存；
-     * 不是源仓地址（第三方直链等）原样返回。
-     */
-    private fun viaWorker(full: String): String {
-        if (WORKER_BASE.isBlank() || !full.startsWith(RAW_BASE)) return full
-        return WORKER_BASE.trimEnd('/') + "/" + full.removePrefix(RAW_BASE)
     }
 
     fun download(
@@ -450,43 +382,18 @@ object Market {
             val f = File(dir, "$safeId.apk")
             var conn: HttpURLConnection? = null
             try {
-                // ★ 2026-11-28 修复（反馈「后台上传 APK 之后没用」）：
-                //   后台「上传」按钮回填的是仓库内相对路径（market/apk/xxx.apk），
-                //   原来这里直接 URL(item.url) —— 相对路径不是合法 URL，下载必失败。
-                //   现在相对路径自动拼成 raw 地址；直连失败再套镜像。
+                // ★ 2026-12-18：所有 APK 都由 Cloudflare Worker 提供，不再有 GitHub 镜像回退链；
+                //   相对路径 / 旧 raw 地址都在 resolveDownloadUrl 里归一到 Worker 域。
                 val fullUrl = resolveDownloadUrl(item.url)
                 conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 20000
+                    connectTimeout = 8000
+                    readTimeout = 30000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", UA)
                 }
-                var code = conn.responseCode
-                // 主地址不通就换镜像再试一次：
-                //   · raw 直连 → 镜像前缀 + 原地址
-                //   · Worker 托管 → 去掉 Worker 前缀，改走「镜像 + 源仓 raw」
-                // ★ 2026-12-18：迁移 Cloudflare 后新增 Worker 回退分支，
-                //   避免 Worker 偶发不可达时整条下载链路直接失败。
-                val fallback: String? = when {
-                    code in 200..299 -> null
-                    fullUrl.startsWith("https://raw.githubusercontent.com") -> MIRRORS[0] + fullUrl
-                    WORKER_BASE.isNotBlank() && fullUrl.startsWith(WORKER_BASE.trimEnd('/') + "/") ->
-                        MIRRORS[0] + RAW_BASE + fullUrl.removePrefix(WORKER_BASE.trimEnd('/') + "/")
-                    else -> null
-                }
-                if (fallback != null) {
-                    runCatching { conn.disconnect() }
-                    android.util.Log.w("MIMUPro/Market", "主地址失败 $code，改走回退线路")
-                    conn = (URL(fallback).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 5000
-                        readTimeout = 20000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", UA)
-                    }
-                    code = conn.responseCode
-                }
+                val code = conn.responseCode
                 if (code !in 200..299) {
-                    main.post { onDone(null, "HTTP $code") }
+                    main.post { onDone(null, if (code == 404) "仓库不可用（文件不存在）" else "下载失败：HTTP $code") }
                     return@execute
                 }
                 val total = conn.contentLengthLong
