@@ -6,7 +6,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -70,13 +69,11 @@ import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.Sidebar
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -94,7 +91,9 @@ import com.mimu.ui.pro.ui.design.LocalGlassAlpha
 import com.mimu.ui.pro.ui.design.Glass
 import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import com.mimu.ui.pro.ui.design.HxSwitch
+import com.mimu.ui.pro.ui.design.HxSwitchRow
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import com.mimu.ui.pro.ui.wear.AiTheme
 import androidx.compose.ui.graphics.Brush
@@ -870,13 +869,10 @@ private fun ItemCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun SectionTitleMx(text: String) {
-    // ★ 2026-11-28 UI 收口：原来用 BasicText 手拼字号/字重/颜色，
-    //   现在改用 miuix 官方的 SmallTitle —— 分组标题的排版交给库管，
-    //   跟系统设置页的分组标题自动保持一致（16 处调用点同步受益）。
-    SmallTitle(
-        text = text,
-        modifier = Modifier.padding(start = 4.dp, top = Hx.sectionGap, bottom = Hx.titleGap)
-    )
+    // ★ 2026-11-28 UI 收口：改用 miuix 官方的 SmallTitle —— 分组标题的排版交给库管。
+    // ★ 2026-12-18 再收口：排版细节转由 design/Hx.kt 的 HxSectionTitle 统一维护，
+    //   与 SubScreens 的 SectionTitle 共用同一份实现（两处原先 padding 不一致）。
+    HxSectionTitle(text)
 }
 
 /**
@@ -1494,9 +1490,9 @@ private fun AppearanceScreen(
                 //   原来这里是 BasicComponent + endActions{ Switch } 手拼的，
                 //   裸 Switch 在 endActions 里的尺寸与配色跟官方行不一致
                 //   （轨道偏小、选中色不跟随主题），看起来就是"外观异常"。
-                //   SwitchPreference 是官方整行组件：状态色取自 MiuixTheme 的 primary、
-                //   点击整行都能切、summary 的排版也是官方那套。
-                SwitchPreference(
+                // ★ 2026-12-18：改走统一的 HxSwitchRow（显式钉死开关配色，三套界面同一份），
+                //   不再直接裸用 SwitchPreference —— 后者依赖色板默认值，色板一被误改就全体走样。
+                HxSwitchRow(
                     title = style.label,
                     // 描述只有一份：core/StylePref.kt 里的 UiStyle.blurb（三套界面共用）
                     summary = style.blurb,
@@ -1563,7 +1559,9 @@ private fun AppearanceScreen(
                 }
             }
             HxDivider()
-            HxSwitch(
+            // ★ 2026-12-18：这两行在「背景」那张 Card 里，改走不带外框的 HxSwitchRow ——
+            //   原来调用自带 Card 的 HxSwitch，等于在卡片里再套一张卡片（双圆角套娃）。
+            HxSwitchRow(
                 title = "动态背景",
                 summary = if (bgMotion) "缓慢流动（开销很小）" else "静止渐变",
                 checked = bgMotion,
@@ -1575,7 +1573,8 @@ private fun AppearanceScreen(
             )
             HxDivider()
             // ★ Beta2.4：激进模式 —— 变化更快、幅度更大，能明显看出壁纸在动
-            HxSwitch(
+            // ★ 2026-12-18：同在「背景」Card 内，HxSwitch → HxSwitchRow，去掉嵌套卡片。
+            HxSwitchRow(
                 title = "激进动态",
                 summary = if (bgFast) "1.4 秒一次往复 · 幅度更大" else "关闭（保持温和）",
                 checked = bgFast,
@@ -1727,8 +1726,8 @@ private fun AppearanceScreen(
         ItemCard {
             WatchThemeMode.values().forEach { m ->
                 if (m != WatchThemeMode.values().first()) HxDivider()
-                // ★ 2026-12-04：同「界面风格」，换官方 SwitchPreference（裸 Switch 样式不一致）
-                SwitchPreference(
+                // ★ 2026-12-18：同「界面风格」，统一走 HxSwitchRow（配色显式走 HxSwitchColors）。
+                HxSwitchRow(
                     title = m.label,
                     summary = when (m) {
                         WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"

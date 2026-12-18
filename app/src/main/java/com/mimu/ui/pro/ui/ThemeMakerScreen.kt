@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -27,10 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.center.ThemeCenter
@@ -132,7 +131,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             }
 
             // ── 实时预览 ──────────────────────────────────────────────
-            item { SmallTitle("预览") }
+            item { HxSectionTitle("预览") }
             item {
                 Box(
                     Modifier
@@ -178,11 +177,11 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             }
 
             // ── 底板 ─────────────────────────────────────────────────
-            item { SmallTitle("底板") }
+            item { HxSectionTitle("底板") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     bases.forEachIndexed { i, b ->
-                        if (i > 0) HorizontalDivider()
+                        if (i > 0) HxDivider()
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -212,7 +211,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             }
 
             // ── 主色 ─────────────────────────────────────────────────
-            item { SmallTitle("主色") }
+            item { HxSectionTitle("主色") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Row(
@@ -240,7 +239,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             }
 
             // ── 圆角 ─────────────────────────────────────────────────
-            item { SmallTitle("圆角") }
+            item { HxSectionTitle("圆角") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -263,7 +262,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ★ 这两个滑块改的是全局 LocalDensity：所有 fontSize 和 dp 一起缩放，
             //   不需要逐页调样式。手表屏只有 368x448，所以上限压得比较保守，
             //   放太大按钮会互相挤在一起。
-            item { SmallTitle("字号与尺寸") }
+            item { HxSectionTitle("字号与尺寸") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -283,7 +282,9 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                             else "偏大 · 字更清楚，行数变少",
                             style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
                         )
-                        HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                        // ★ 2026-12-18：全应用分隔线统一用 HxDivider（1px 实线 + 内缩），
+                        //   不再混用 miuix 自带的 HorizontalDivider。
+                        Box(Modifier.padding(vertical = 10.dp)) { HxDivider(startIndent = 0.dp) }
                         Text(
                             text = "尺寸与间距 $densityPct%",
                             style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
@@ -305,7 +306,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 通透感 ───────────────────────────────────────────────
             // ★ 这一段是为「背景打开以后没法用」准备的：卡太透 + 图太亮 = 字看不清。
             //   两个滑杆让人自己找平衡点，而不是我们替他定死一个值。
-            item { SmallTitle("通透感") }
+            item { HxSectionTitle("通透感") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -325,7 +326,9 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                             else "很透 · 背景是主角，注意调遮罩",
                             style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = c.onSurfaceVariantSummary)
                         )
-                        HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                        // ★ 2026-12-18：全应用分隔线统一用 HxDivider（1px 实线 + 内缩），
+                        //   不再混用 miuix 自带的 HorizontalDivider。
+                        Box(Modifier.padding(vertical = 10.dp)) { HxDivider(startIndent = 0.dp) }
                         Text(
                             text = "背景遮罩 $scrim%",
                             style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = c.onSurface)
@@ -345,13 +348,13 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             }
 
             // ── 按钮图片 ─────────────────────────────────────────────
-            item { SmallTitle("按钮图片") }
+            item { HxSectionTitle("按钮图片") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     MakerRow("返回键图片", "选一张 png/jpg 替换界面里的返回箭头") {
                         pickBack.launch("image/*")
                     }
-                    HorizontalDivider()
+                    HxDivider()
                     Text(
                         text = "只影响本 App 的界面。系统导航栏/侧滑返回不在主题能力范围内（那要改系统层，主题包不该有这种权限）。",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -365,7 +368,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             }
 
             // ── 操作 ─────────────────────────────────────────────────
-            item { SmallTitle("保存与分享") }
+            item { HxSectionTitle("保存与分享") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     MakerRow("保存并启用", "存成「我的主题」，立刻全局生效") {
@@ -385,7 +388,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                         ThemeCenter.select(ctx, t.id)
                         Toast.makeText(ctx, "已保存并启用「${t.name}」", Toast.LENGTH_SHORT).show()
                     }
-                    HorizontalDivider()
+                    HxDivider()
                     MakerRow("导出主题包", "生成 .mimu-theme 到「下载」，可分享或上架市场") {
                         // 保存 + 打包 + root 拷贝都是重 IO，全放后台线程；
                         // Toast 和 Compose 状态回写必须在主线程
@@ -418,7 +421,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                             }
                         }.start()
                     }
-                    HorizontalDivider()
+                    HxDivider()
                     // ★ 2026-12-04 移除「网页编辑」入口。
                     //   使用者要求主题全部在应用内完成，不再走浏览器：
                     //   手表上唤起 WebView 既慢又会盖住 App，参数还得靠 URL 传递，

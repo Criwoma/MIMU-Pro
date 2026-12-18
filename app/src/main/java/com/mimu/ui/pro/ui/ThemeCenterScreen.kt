@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -33,9 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.center.ThemeCenter
@@ -139,11 +138,11 @@ fun ThemeCenterScreen(a: Context) {
 
     Scaffold { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
-            item { SmallTitle("内置主题") }
+            item { HxSectionTitle("内置主题") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     ThemeCenter.builtIns.forEachIndexed { i, t ->
-                        if (i > 0) HorizontalDivider()
+                        if (i > 0) HxDivider()
                         ThemeRow(
                             t = t,
                             selected = t.id == cur,
@@ -156,7 +155,7 @@ fun ThemeCenterScreen(a: Context) {
                 }
             }
 
-            item { SmallTitle("第三方主题") }
+            item { HxSectionTitle("第三方主题") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     if (installed.isEmpty()) {
@@ -168,7 +167,7 @@ fun ThemeCenterScreen(a: Context) {
                         )
                     } else {
                         installed.forEachIndexed { i, t ->
-                            if (i > 0) HorizontalDivider()
+                            if (i > 0) HxDivider()
                             ThemeRow(
                                 t = t,
                                 selected = t.id == cur,
@@ -202,7 +201,7 @@ fun ThemeCenterScreen(a: Context) {
                 }
             }
 
-            item { SmallTitle("导入") }
+            item { HxSectionTitle("导入") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     BasicComponent(
@@ -210,13 +209,13 @@ fun ThemeCenterScreen(a: Context) {
                         summary = "选一个 .mimu-theme 文件（本质是 zip）",
                         onClick = { if (!importing) openBrowser() }
                     )
-                    HorizontalDivider()
+                    HxDivider()
                     BasicComponent(
                         title = "用系统选择器导入",
                         summary = "没有存储权限时走这条（系统会临时授权该文件）",
                         onClick = { if (!importing) picker.launch(arrayOf("*/*")) }
                     )
-                    HorizontalDivider()
+                    HxDivider()
                     // 格式说明写在界面里：作者做包时不用再去翻文档
                     BasicComponent(
                         title = "主题包格式",

@@ -31,6 +31,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SwitchColors
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -146,7 +148,22 @@ fun HxPage(
 @Composable
 fun HxSection(text: String, modifier: Modifier = Modifier) {
     Spacer(Modifier.height(Hx.sectionGap))
-    SmallTitle(text = text, modifier = modifier)
+    HxSectionTitle(text, modifier = modifier)
+}
+
+/**
+ * 分组标题的唯一排版实现（2026-12-18 统一收口）。
+ *
+ * ★ 为什么单独抽出来：AppRoot 的 SectionTitleMx 与 SubScreens 的 SectionTitle
+ *   原来是两份各自手写 padding 的实现（top 18/bottom 8 与 top 16/bottom 6），
+ *   同一级标题在不同页面高度不一样 —— 现在两处都转调这里，只此一份。
+ */
+@Composable
+fun HxSectionTitle(text: String, modifier: Modifier = Modifier) {
+    SmallTitle(
+        text = text,
+        modifier = modifier.padding(start = 4.dp, top = Hx.sectionGap, bottom = Hx.titleGap)
+    )
 }
 
 /**
@@ -191,24 +208,81 @@ fun HxCard(
 }
 
 /**
- * 开关行 —— **官方 SwitchPreference**。
+ * 开关配色 —— 全应用（MIMUX / 手表版 / 开发者选项）开关的唯一来源（2026-12-18）。
+ *
+ * ★ 为什么单独抽一份：
+ *   miuix 的 Switch 默认就是这套映射（轨道 checked=primary / unchecked=secondary，
+ *   滑块 checked=onPrimary / unchecked=onSecondary），本身没有问题；
+ *   问题出在自定义色板曾把 onSecondary 配成近黑 → 关闭态成了「灰底黑点」。
+ *   这里把映射显式钉死，色板之后哪怕又被误改，至少本函数是有据可查的单一入口；
+ *   同时三套界面都走同一个函数，不会再出现某页自己传色的情况。
+ *
+ *   注意：onSecondary / onSecondaryContainer 是两个不同角色；
+ *   不要因为它们的名字像就互相替换（详见 WatchTheme.kt 顶部警告）。
+ */
+@Composable
+fun HxSwitchColors(): SwitchColors {
+    val c = MiuixTheme.colorScheme
+    return SwitchDefaults.switchColors(
+        checkedThumbColor = c.onPrimary,
+        uncheckedThumbColor = c.onSecondary,
+        disabledCheckedThumbColor = c.disabledOnPrimary,
+        disabledUncheckedThumbColor = c.disabledOnSecondary,
+        checkedTrackColor = c.primary,
+        uncheckedTrackColor = c.secondary,
+        disabledCheckedTrackColor = c.disabledPrimary,
+        disabledUncheckedTrackColor = c.disabledSecondary
+    )
+}
+
+/**
+ * 开关行 —— 不带外框的官方 [SwitchPreference]。
+ *
+ * 用于「已经在 Card 里、行间靠 HxDivider 分隔」的成组开关（外观与动效的风格三选一、
+ * 手表版明暗、面板应用白名单……），这样整行可点、配色统一，又不会多套一层卡片。
+ */
+@Composable
+fun HxSwitchRow(
+    title: String,
+    summary: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    SwitchPreference(
+        title = title,
+        summary = summary,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        switchColors = HxSwitchColors()
+    )
+}
+
+/**
+ * 开关行 —— **官方 SwitchPreference**（自带 Card 的独立一行）。
  *
  * 替代上一版的手拼三件套：BasicComponent(title/summary) + endActions + Switch。
  * SwitchPreference 自带开关状态、点击涟漪、summary 随状态变化的官方处理，
  * 而且 checked/onCheckedChange 直接作为参数，比手拼少写一半代码。
+ *
+ * ★ 2026-12-18：配色不再交给库默认值，而是走 [HxSwitchColors] ——
+ *   三套界面、所有开关共用同一份配色映射。
  */
 @Composable
 fun HxSwitch(
     title: String,
     summary: String? = null,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        SwitchPreference(
+        HxSwitchRow(
             title = title,
             summary = summary,
             checked = checked,
+            enabled = enabled,
             onCheckedChange = onCheckedChange
         )
     }
@@ -277,6 +351,10 @@ fun MxButton(
  * 为什么单独做：这类控件在整站出现了好几处（市场分类、投稿类型、插件触发方式），
  * 之前各写各的 —— 有的用方块、有的用文字、有的用 Card，看着不像同一套东西。
  * 统一成胶囊：选中实心主色、未选中浅灰，高度固定 28dp，字 12sp。
+ *
+ * ★ 2026-12-18：未选中底色从 secondaryContainer（半透明近白，压在玻璃卡片上几乎看不见）
+ *   改为 secondaryVariant（实色浅灰蓝），文字配 onSecondaryVariant ——
+ *   深色主题下它自动变成「中灰底白字」，浅色主题下是「浅灰底深字」，两种都读得清。
  */
 @Composable
 fun HxChip(
@@ -290,14 +368,14 @@ fun HxChip(
         modifier = modifier
             .height(28.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) c.primary else c.secondaryContainer)
+            .background(if (selected) c.primary else c.secondaryVariant)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             fontSize = 12.sp,
-            color = if (selected) c.onPrimary else c.onSecondaryContainer,
+            color = if (selected) c.onPrimary else c.onSecondaryVariant,
             modifier = Modifier.padding(horizontal = 12.dp)
         )
     }

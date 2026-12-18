@@ -48,11 +48,10 @@ import com.mimu.ui.pro.ui.design.Hx
 import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.ui.design.HxSwitch
+import com.mimu.ui.pro.ui.design.HxSwitchRow
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -165,13 +164,10 @@ private fun DevShell(
     }
 }
 
-/** 分组标题：跟 MIMUX 设置页同一套（官方 SmallTitle + 统一间距）。 */
+/** 分组标题：跟 MIMUX 设置页同一套（官方 SmallTitle + 统一间距，转调 HxSectionTitle）。 */
 @Composable
 private fun DevSection(text: String) {
-    SmallTitle(
-        text = text,
-        modifier = Modifier.padding(start = 4.dp, top = Hx.sectionGap, bottom = Hx.titleGap)
-    )
+    com.mimu.ui.pro.ui.design.HxSectionTitle(text)
 }
 
 /** 一项一枚圆角胶囊卡（MIMUX 的列表形态）。 */
@@ -364,11 +360,13 @@ private fun DevPanelContent(
         //    不要散落在日常设置页里 —— 那一页只留"使用者需要且看得懂"的开关。
         DevSection("调试")
         DevCard {
-            BasicComponent(
+            // ★ 2026-12-18：原来是 BasicComponent + 裸 Switch 手拼（尺寸/配色与别处不一致），
+            //   统一成 HxSwitchRow —— 整行可点、开关配色走全应用同一份映射。
+            HxSwitchRow(
                 title = "调试日志",
                 summary = "把内部状态写入日志，排障用",
-                endActions = { Switch(debug, { setDebug(it) }) },
-                onClick = { setDebug(!debug) }
+                checked = debug,
+                onCheckedChange = { setDebug(it) }
             )
             HxDivider()
             BasicComponent(

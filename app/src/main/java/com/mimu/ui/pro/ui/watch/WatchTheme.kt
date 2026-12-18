@@ -98,6 +98,11 @@ fun ProvideWatchStyle(enabled: Boolean, content: @Composable () -> Unit) {
  *   分隔线   10% 黑（1px 实线，见 HxDivider）
  *   主色     #3482FF（沿用 miuix 蓝，和系统一致）
  */
+// ⚠⚠ 严禁其他 AI / 自动化工具擅自修改本文件的配色值！⚠⚠
+// 这里的 onXxx 一律是「压在 Xxx 底色上的前景色」，不是第二种底色；
+// 改错一个 on* 不会报错也不会崩，只会让控件变成怪样子（2026-12-18 开关灰底黑点事故：
+// onSecondary 被改成近黑，而 miuix 的 Switch 关闭态滑块正是取 onSecondary 当拇指色）。
+// 动任何一个色值之前，先查 miuix 源码里该角色被谁消费；不确定就不要动。
 fun mimuxColors(): Colors {
     val base = lightColorScheme()
     return base.copy(
@@ -116,22 +121,32 @@ fun mimuxColors(): Colors {
 
         // 次要
         // ★ 2026-11-21 反馈「MIMUX 里的按钮都是深色」。
-        //   miuix 的默认 Button 拿 secondary 当底色，而这里原来配的是 #8A8A8E（中灰）——
-        //   真机上就是一块深灰按钮，和这套浅色界面完全不搭。
-        //   改成浅灰蓝底 + 深色文字，按钮立刻回到「浅色」这一侧。
+        //   当时误以为 miuix 的 Button 取 secondary 当底色（实际取的是 secondaryVariant），
+        //   只改了 secondary、secondaryVariant 仍是 #C8D0DA —— 次要按钮依旧发灰。
+        //   2026-12-18 一并修正：secondary 是开关关闭态轨道，secondaryVariant 才是默认按钮底色。
+        //
+        // ★ 2026-12-18 修复（开关「很怪」的根因）：
+        //   miuix 的 Switch 配色默认是：轨道 checked=primary / unchecked=secondary，
+        //   滑块 checked=onPrimary / unchecked=onSecondary。
+        //   之前把 onSecondary 配成 #0F0F10（近黑），于是所有「关着」的开关都成了
+        //   灰轨道上一点黑圆点 —— 像坏掉一样；官方默认 onSecondary 是纯白。
+        //   同时把 secondaryVariant 调亮：它才是默认 Button 的底色（不是 secondary），
+        //   原来的 #C8D0DA 让次要按钮是一块发灰的石头。
         secondary = Color(0xFFDCE2EA),
-        secondaryVariant = Color(0xFFC8D0DA),
+        secondaryVariant = Color(0xFFE3E9F2),
+        onSecondary = Color.White,
+        onSecondaryVariant = Color(0xFF3C3C43),
         // ★ 2026-11-29 第三次调：miuix 的卡片实际取的是这几个容器色，
         //   它们之前还是纯色（#F0F1F3），所以卡片看起来依旧不透明 ——
         //   光靠 surface/surfaceContainer 降 alpha 是白降的。
         secondaryContainer = Color(0x99F0F1F3),
-        onSecondary = Color(0xFF0F0F10),
+        // onSecondaryContainer 保持深色文字 —— 库里的 TextField 等组件拿它做
+        // secondaryContainer 上的前景色；与 Switch 滑块取用的 onSecondary 是两个角色，别混用。
         onSecondaryContainer = Color(0xFF0F0F10),
-        onSecondaryVariant = Color(0xFF3C3C43),
         secondaryContainerVariant = Color(0x99E8E9EB),
         onSecondaryContainerVariant = Color(0xFF3C3C43),
-        disabledSecondary = Color(0xFFD8D8DC),
-        disabledOnSecondary = Color(0x66000000),
+        disabledSecondary = Color(0xFFE4E8EE),
+        disabledOnSecondary = Color(0xFFF5F7FA),
         disabledSecondaryVariant = Color(0xFFE8E9EB),
         disabledOnSecondaryVariant = Color(0x66000000),
 
@@ -189,6 +204,8 @@ fun mimuxColors(): Colors {
  * 手表版深色配色：watchOS 深色系统色 + OLED 真黑底。
  * MIMUX 风格走 [mimuxColors]（HyperOS 浅色）。
  */
+// ⚠ 严禁其他 AI / 自动化工具擅自修改本函数里的色值：onXxx 是压在 Xxx 底色上的前景色，
+// 改错不会报错，只会让开关/复选框变成怪样子（见 mimuxColors 上方说明）。
 fun watchColors(enabled: Boolean): Colors {
     val base = lightColorScheme()
     if (!enabled) return base
@@ -210,7 +227,9 @@ fun watchColors(enabled: Boolean): Colors {
         disabledPrimarySlider = Color(0xFF0A3A66),
 
         // 次要 / 填充
-        secondary = Color(0xFF98989F),
+        // ★ 2026-12-18：关闭态轨道原来用 #98989F（中灰），在纯黑 OLED 底上亮得发白、
+        //   比选中态还抢眼；调成 #48484A，配合白色滑块是系统设置里那种安静的灰轨道。
+        secondary = Color(0xFF48484A),
         secondaryVariant = Color(0xFF6C6C70),
         secondaryContainer = Color(0xFF2C2C2E),
         onSecondary = Color.White,
@@ -281,6 +300,8 @@ fun watchColors(enabled: Boolean): Colors {
  *
  *   深色版仍是 OLED 真黑（省电优先），浅色版不追求省电、追求可读。
  */
+// ⚠ 严禁其他 AI / 自动化工具擅自修改本函数里的色值：onXxx 是压在 Xxx 底色上的前景色，
+// 改错不会报错，只会让开关/复选框变成怪样子（见 mimuxColors 上方说明）。
 fun watchColorsLight(): Colors {
     val base = lightColorScheme()
     return base.copy(
@@ -298,16 +319,22 @@ fun watchColorsLight(): Colors {
         disabledPrimarySlider = Color(0xFFAECFFF),
 
         // 次要 / 填充
-        secondary = Color(0xFF6B7280),
-        secondaryVariant = Color(0xFF4B5563),
+        // ★ 2026-12-18 修复（浅色手表版的同一处配色错位）：
+        //   轨道 secondary 原来是 #6B7280，onSecondary 是 #111114 ——
+        //   结果关闭态开关是「深灰轨道 + 近黑滑块」，滑块几乎看不见；
+        //   默认按钮的底色 secondaryVariant 是 #4B5563 配深色字 onSecondaryVariant，
+        //   深底深字同样读不出来。
+        //   按角色语义重新配对：轨道浅灰、滑块纯白、按钮浅底深字。
+        secondary = Color(0xFFDCE2EA),
+        secondaryVariant = Color(0xFFE3E9F2),
         secondaryContainer = Color(0xFFE7EBF0),
-        onSecondary = Color(0xFF111114),
+        onSecondary = Color.White,
         onSecondaryContainer = Color(0xFF111114),
         onSecondaryVariant = Color(0xFF2C2F35),
         secondaryContainerVariant = Color(0xFFDDE3EA),
         onSecondaryContainerVariant = Color(0xFF2C2F35),
-        disabledSecondary = Color(0xFFCBD2DA),
-        disabledOnSecondary = Color(0x66000000),
+        disabledSecondary = Color(0xFFE4E8EE),
+        disabledOnSecondary = Color(0xFFF5F7FA),
         disabledSecondaryVariant = Color(0xFFE7EBF0),
         disabledOnSecondaryVariant = Color(0x66000000),
 

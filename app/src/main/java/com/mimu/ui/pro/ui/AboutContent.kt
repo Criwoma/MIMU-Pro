@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,6 @@ import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Credits
 import com.mimu.ui.pro.core.Root
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -156,7 +156,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
 
     // ── ② 构建信息：官方 Card + KvRow 直排 ──
     Spacer(Modifier.height(14.dp))
-    SmallTitle(text = "构建信息")
+    HxSectionTitle("构建信息")
     Spacer(Modifier.height(6.dp))
     Card(Modifier.fillMaxWidth()) {
         // ★ 2026-11-28：行内容统一来自 AboutData.buildRows() ——
@@ -171,7 +171,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
 
     // ── ③ 运行状态：Root 实时检测（沿用旧版异步逻辑）──
     Spacer(Modifier.height(14.dp))
-    SmallTitle(text = "运行状态")
+    HxSectionTitle("运行状态")
     Spacer(Modifier.height(6.dp))
     // ★ 2026-11-28：Root 状态的读法收到 ui/AboutCommon.kt（rememberRootState / rootText），
     //   三套关于页共用，措辞也统一 —— 以前各写一份，"未授权 / 未检测"混着用。
@@ -185,7 +185,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     }
     // ── ③' 链接：个人主页、项目地址 ──
     Spacer(Modifier.height(14.dp))
-    SmallTitle(text = "链接")
+    HxSectionTitle("链接")
     Spacer(Modifier.height(6.dp))
     Card(Modifier.fillMaxWidth()) {
         LinkRow("我的 GitHub", "github.com/Criwoma", "https://github.com/Criwoma")
@@ -209,7 +209,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
 
     // ── ⑤ 致谢：官方 SmallTitle 分组 + Card 平铺（不再折叠）──
     Spacer(Modifier.height(14.dp))
-    SmallTitle(text = "开源致谢")
+    HxSectionTitle("开源致谢")
     Spacer(Modifier.height(6.dp))
     Text(
         // ★ 2026-11-28：统计口径与另外两套一致（AboutData.creditsSummary），
@@ -224,7 +224,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     )
     Credits.groups.forEach { group ->
         Spacer(Modifier.height(10.dp))
-        SmallTitle(text = group.title)
+        HxSectionTitle(group.title)
         Spacer(Modifier.height(4.dp))
         // ★ 2026-12-05：一条一张卡，不再把所有条目塞进同一张卡再用分割线串起来。
         //   挤在一起时每一条的边界看不出来，像一坨列表；分开之后每条都是一个独立胶囊，

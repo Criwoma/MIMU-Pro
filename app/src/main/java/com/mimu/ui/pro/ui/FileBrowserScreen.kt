@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,9 +37,7 @@ import com.mimu.ui.pro.core.FileBrowser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -115,7 +114,7 @@ fun FileBrowserScreen(
                 }
             }
 
-            item { SmallTitle("当前目录") }
+            item { HxSectionTitle("当前目录") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     if (entries.isEmpty()) {
@@ -133,7 +132,7 @@ fun FileBrowserScreen(
                             )
                         }
                         sorted.forEachIndexed { i, e ->
-                            if (i > 0) HorizontalDivider()
+                            if (i > 0) HxDivider()
                             val usable = e.dir || accept(e.name)
                             Row(
                                 Modifier

@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,6 @@ import com.mimu.ui.pro.ui.design.HxChip
 import com.mimu.ui.pro.ui.design.MxButton
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
@@ -82,7 +82,7 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
             BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
         }
 
-        SmallTitle("投稿")
+        HxSectionTitle("投稿")
         Card(Modifier.fillMaxWidth()) {
             TextField(
                 state = name,
@@ -111,7 +111,7 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
             )
         }
 
-        SmallTitle("分类")
+        HxSectionTitle("分类")
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -137,7 +137,9 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                    // ★ 2026-12-18：轨道原来用 secondaryContainer（半透明近白），
+                    //   压在白色卡片上几乎看不见，进度条只剩一截蓝色；改用 secondaryVariant 实色浅灰。
+                    .background(MiuixTheme.colorScheme.secondaryVariant)
             ) {
                 Box(
                     Modifier
@@ -227,7 +229,7 @@ fun MarketMineScreen(a: MainActivity, onBack: () -> Unit) {
             BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
         }
 
-        SmallTitle("我的投稿")
+        HxSectionTitle("我的投稿")
         Card(Modifier.fillMaxWidth()) {
             when {
                 loading -> BasicComponent(title = "查询中…", summary = "", onClick = {})

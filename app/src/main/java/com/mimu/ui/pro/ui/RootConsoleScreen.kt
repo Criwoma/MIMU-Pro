@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,9 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.core.Root
@@ -94,7 +93,7 @@ fun RootConsoleScreen(a: Context) {
 
     Scaffold { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
-            item { SmallTitle("状态") }
+            item { HxSectionTitle("状态") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Text(
@@ -114,7 +113,7 @@ fun RootConsoleScreen(a: Context) {
                         )
                     }
                     if (rooted == false) {
-                        HorizontalDivider()
+                        HxDivider()
                         Text(
                             text = "申请授权（会弹出 Magisk 的允许/拒绝）",
                             modifier = Modifier
@@ -130,7 +129,7 @@ fun RootConsoleScreen(a: Context) {
                 }
             }
 
-            item { SmallTitle("命令") }
+            item { HxSectionTitle("命令") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
@@ -162,7 +161,7 @@ fun RootConsoleScreen(a: Context) {
                 }
             }
 
-            item { SmallTitle("常用") }
+            item { HxSectionTitle("常用") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     listOf(
@@ -171,7 +170,7 @@ fun RootConsoleScreen(a: Context) {
                         "setprop persist.mimupro.sc.count 3" to "设置捷径：写入条数（需 root）",
                         "settings get secure enabled_accessibility_services" to "无障碍服务是否被系统清掉"
                     ).forEachIndexed { i, (command, tip) ->
-                        if (i > 0) HorizontalDivider()
+                        if (i > 0) HxDivider()
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -198,7 +197,7 @@ fun RootConsoleScreen(a: Context) {
                 }
             }
 
-            item { SmallTitle("输出") }
+            item { HxSectionTitle("输出") }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Text(

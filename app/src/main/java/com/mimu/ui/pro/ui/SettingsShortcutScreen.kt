@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.mimu.ui.pro.ui.design.HxSwitchRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -127,7 +127,8 @@ fun SettingsShortcutScreen(a: MainActivity) {
                     if (i > 0) HxDivider()
                     val pkg = pair.first
                     val label = pair.second
-                    SwitchPreference(
+                    // ★ 2026-12-18：统一走 HxSwitchRow（整行可点 + 配色走全应用同一份映射）。
+                    HxSwitchRow(
                         title = label,
                         summary = when {
                             pkg in busy -> "正在写入…"

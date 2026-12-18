@@ -2,7 +2,9 @@ package com.mimu.ui.pro.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import com.mimu.ui.pro.ui.design.MxButton
+import com.mimu.ui.pro.ui.design.HxSectionTitle
 import com.mimu.ui.pro.ui.design.HxSwitch
+import com.mimu.ui.pro.ui.design.HxSwitchRow
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.core.EyeCare
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,11 +65,8 @@ import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -94,12 +93,11 @@ internal fun PageShell(content: @Composable androidx.compose.foundation.layout.C
 
 @Composable
 internal fun SectionTitle(text: String) {
-    // ★ 2026-11-28 UI 收口：与 AppRoot 的 SectionTitleMx 统一，都用官方 SmallTitle，
-    //   不再手拼字号与颜色（19 处调用点同步受益）。
-    SmallTitle(
-        text = text,
-        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp)
-    )
+    // ★ 2026-11-28 UI 收口：与 AppRoot 的 SectionTitleMx 统一，都用官方 SmallTitle。
+    // ★ 2026-12-18 再收口：转调 design/Hx.kt 的 HxSectionTitle —— 两处原先各自手写
+    //   padding（top 16/bottom 6 与 top 18/bottom 8），同一级标题在不同页面高度不一样；
+    //   现在全应用只剩这一份排版。
+    HxSectionTitle(text)
 }
 
 @Composable
@@ -200,7 +198,7 @@ fun EyeCareScreen(a: MainActivity) {
     PageShell {
         SectionTitle("开关")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "护眼模式",
                 summary = if (on) "已开启 · 浓度 $alpha%" else "未开启",
                 checked = on,
@@ -462,7 +460,7 @@ fun SidebarScreen(a: MainActivity) {
 
         SectionTitle("开关")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "侧边栏",
                 summary = if (on) "已开启 · 点屏幕右缘的白色小条即可呼出" else "未开启",
                 checked = on,
@@ -510,7 +508,8 @@ fun SidebarScreen(a: MainActivity) {
                 val pkg = info.packageName
                 val label = Sidebar.label(a, pkg)
                 val inPanel = pkg in chosen
-                SwitchPreference(
+                // ★ 2026-12-18：同统一走 HxSwitchRow（整行可点 + 开关配色走同一份映射）。
+                HxSwitchRow(
                     title = label,
                     summary = if (inPanel) "在面板里" else "不在面板里",
                     checked = inPanel,
@@ -572,7 +571,7 @@ fun ChargeBoostContent(a: MainActivity) {
 
     SectionTitle("开关")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "快充加速",
                 summary = when {
                     !supported -> "这台设备的充电 IC 没有可写节点，功能不可用"
@@ -1161,7 +1160,7 @@ fun IslandScreen(a: MainActivity) {
     PageShell {
         SectionTitle("基础（最低标准）")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "有通知就直接显示",
                 summary = "忽略包名 / 重要度 / 渠道 / 系统开关等全部触发条件",
                 checked = on,
@@ -1182,7 +1181,7 @@ fun IslandScreen(a: MainActivity) {
             { alphaPct = it }, { persist() }
         )
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "自定义背景",
                 summary = if (bgOn) "已启用 · 图片来自你选的那张" else "关闭时是纯色卡片",
                 checked = bgOn,
@@ -1195,22 +1194,17 @@ fun IslandScreen(a: MainActivity) {
             if (bgOn) {
                 HxDivider()
                 // 三选一：不透明 / 半透明 / 纯背景
+                // ★ 2026-12-18：原来是 BasicComponent + 裸 Switch 手拼（整行点击与开关各自为政，
+                //   样式也跟别处不一致），改为统一的 HxSwitchRow —— 整行可点、配色同一份。
                 listOf(
                     IslandCfg.DEF_BG_MODE to "半透明（推荐）· 背景图 + 暗色蒙版",
                     0 to "不透明 · 背景图完全盖住，字最清楚",
                     2 to "纯背景 · 只用背景图，不加蒙版"
                 ).forEach { (mode, label) ->
-                    HxDivider()
-                    BasicComponent(
+                    HxSwitchRow(
                         title = label,
-                        summary = null,
-                        endActions = {
-                            top.yukonga.miuix.kmp.basic.Switch(
-                                checked = bgMode == mode,
-                                onCheckedChange = { v -> if (v) { bgMode = mode; persist() } }
-                            )
-                        },
-                        onClick = { bgMode = mode; persist() }
+                        checked = bgMode == mode,
+                        onCheckedChange = { v -> if (v) { bgMode = mode; persist() } }
                     )
                 }
                 HxDivider()
@@ -1224,14 +1218,14 @@ fun IslandScreen(a: MainActivity) {
 
         SectionTitle("媒体接入")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "音乐大卡片",
                 summary = "封面 · 歌名 · 歌手 · 进度 · 播放暂停 · 上一首 / 下一首",
                 checked = media,
                 onCheckedChange = { v -> media = v; persist() }
             )
             HxDivider()
-            HxSwitch(
+            HxSwitchRow(
                 title = "播放进度条",
                 summary = "显示当前播放位置 / 总时长",
                 checked = progress,
@@ -1241,7 +1235,7 @@ fun IslandScreen(a: MainActivity) {
 
         SectionTitle("通知行为")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "通知自带快捷操作",
                 summary = "卡片上直接放通知的按钮，点一下就执行",
                 checked = actions,
@@ -1249,14 +1243,14 @@ fun IslandScreen(a: MainActivity) {
             )
             HxDivider()
             // ★ 2026-11-29：新的显示策略 —— 正在用的应用不占岛
-            HxSwitch(
+            HxSwitchRow(
                 title = "应用在前台时不显示",
                 summary = "比如正在用网易云音乐，它的通知就不浮出来；退出后才出现",
                 checked = hideFg,
                 onCheckedChange = { v -> hideFg = v; persist() }
             )
             HxDivider()
-            HxSwitch(
+            HxSwitchRow(
                 title = "忽略系统常驻提示",
                 summary = "USB 调试 / 开发者选项 / 框架状态不进灵动通知",
                 checked = ignoreSys,
@@ -1441,7 +1435,7 @@ fun A11yScreen(a: MainActivity) {
     PageShell {
         SectionTitle("开关")
         Card(Modifier.fillMaxWidth()) {
-            HxSwitch(
+            HxSwitchRow(
                 title = "无障碍守护",
                 summary = "系统一关就立刻拦下来并写回，退出应用也不会掉",
                 checked = on,
