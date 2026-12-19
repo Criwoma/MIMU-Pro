@@ -629,16 +629,25 @@ object IslandHook {
                         if (i == null || i.getIntExtra("op", -1) != OP_CAMERA) return
                         val on = i.getBooleanExtra("on", false)
                         val pkg = i.getStringExtra("pkg") ?: return
+                        var changed = false
                         if (on) {
-                            cameraPkgs.add(pkg)
-                            cameraPkg = pkg
+                            if (cameraPkgs.add(pkg)) {
+                                cameraPkg = pkg
+                                changed = true
+                            }
                         } else {
-                            cameraPkgs.remove(pkg)
-                            cameraPkg = cameraPkgs.firstOrNull()
+                            if (cameraPkgs.remove(pkg)) {
+                                cameraPkg = cameraPkgs.firstOrNull()
+                                changed = true
+                            }
                         }
+                        // ★ 2026-12-19：相机活跃期间 system_server 每 2 秒发一次 on=true 心跳，
+                        //   心跳只续命 cameraAt 不再刷日志/重复 refresh。
                         cameraAt = SystemClock.uptimeMillis()
-                        log("privacy broadcast: on=$on pkg=$pkg count=${cameraPkgs.size}")
-                        queueRefresh()
+                        if (changed) {
+                            log("privacy broadcast: on=$on pkg=$pkg count=${cameraPkgs.size}")
+                            queueRefresh()
+                        }
                     } catch (_: Throwable) {
                     }
                 }
@@ -822,7 +831,8 @@ object IslandHook {
 
         // 相机状态兜底：广播可能丢（system_server 被杀 / 进程重启），120 秒无动静就清掉
         val now = SystemClock.uptimeMillis()
-        if (cameraPkgs.isNotEmpty() && now - cameraAt > 120_000L) {
+        // 心跳每 2 秒一次，6 秒收不到说明 system_server 已经没在推相机状态，自动清掉假黄点
+        if (cameraPkgs.isNotEmpty() && now - cameraAt > 6_000L) {
             try {
                 cameraPkgs.clear()
             } catch (_: Throwable) {

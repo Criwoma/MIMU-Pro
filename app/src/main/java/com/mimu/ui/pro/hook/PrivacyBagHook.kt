@@ -265,7 +265,7 @@ object PrivacyBagHook {
         // ★ 2026-12-19 灵动岛重写：相机不再弹屏幕中央的卡片，改为通知灵动岛亮黄点。
         if (info.code == OP_CAMERA) {
             Hook.log("$TAG: start camera pkg=${info.pkg} uid=${info.uid}")
-            handleCamera(true, info.pkg, contextOf(service))
+            handleCamera(true, info.pkg, contextOf(service), args?.getOrNull(0) as? android.os.IBinder)
             return
         }
         val text = LABEL[info.code] ?: return
@@ -285,51 +285,154 @@ object PrivacyBagHook {
         if (info.code != OP_CAMERA) return
         if (info.pkg == "android" || info.pkg == "com.mimu.ui.pro") return
         Hook.log("$TAG: finish camera pkg=${info.pkg} uid=${info.uid}")
-        handleCamera(false, info.pkg, contextOf(service))
+        handleCamera(false, info.pkg, contextOf(service), args?.getOrNull(0) as? android.os.IBinder)
     }
 
     /**
-     * 相机开关的计数 + 广播。
-     * 为什么要计数：同一个应用可能连续 startOperation 好几次、finishOperation 只调一次；
-     * 以「0→1 才通知开、1→0 才通知关」为准，岛上的黄点才不会一闪一闪。
+     * 相机实时状态：按 AppOps clientId 记账 + binder 死亡自动回落 + 心跳广播。
+     *
+     * ★ 2026-12-19 修「没开相机还一直显示」：
+     *   之前只靠 startOperation/finishOperation 的包名计数。一旦出现
+     *   「同一 pkg 多次 start 只 finish 一次」或调用方进程被杀 / 少一次 finish，
+     *   pkg 计数就会卡在 >0，岛上黄点永久不灭（旧实现要等 120 秒才兜底清）。
+     *   现在记录每个 clientId(IBinder) 的计数：
+     *     · 每次 start 都把 clientId 对应计数 +1，pkg 总数 +1；
+     *     · 每次 finish 优先按 clientId 精确扣减；
+     *     · 给 clientId 挂 DeathRecipient —— 调用方进程一死立刻把它的计数全扣掉；
+     *     · 相机仍活跃时每 2 秒发一次 on=true 心跳，SystemUI 侧 6 秒内收不到
+     *       心跳就自动清空（就算所有 finish 都丢了也不会常驻假黄点）。
      */
-    private val camCounts = HashMap<String, Int>()
+    private val camLock = Any()
+    private class CamTok(var pkg: String, var count: Int) {
+        var death: android.os.IBinder.DeathRecipient? = null
+    }
+    private val camTokens = HashMap<android.os.IBinder, CamTok>()
+    private val camTotals = HashMap<String, Int>()
 
-    private fun handleCamera(start: Boolean, pkg: String, ctx: Context?) {
-        var change = 0
-        synchronized(camCounts) {
-            val cur = camCounts[pkg] ?: 0
-            if (start) {
-                camCounts[pkg] = cur + 1
-                if (cur == 0) change = 1
-            } else {
-                if (cur <= 1) {
-                    camCounts.remove(pkg)
-                    change = -1
-                } else {
-                    camCounts[pkg] = cur - 1
+    /** 上一次 startOperation 拿到的上下文，用于 binder 死亡时补发熄灯广播。 */
+    @Volatile
+    private var camCtx: Context? = null
+
+    private val camHeartbeat = object : Runnable {
+        override fun run() {
+            try {
+                val snap: List<String> = synchronized(camLock) {
+                    camTotals.entries.filter { it.value > 0 }.map { it.key }
                 }
+                val c = camCtx
+                if (snap.isNotEmpty() && c != null) {
+                    for (p in snap) sendPrivacyBroadcast(c, true, p, log = false)
+                    main.removeCallbacks(this)
+                    main.postDelayed(this, 2000L)
+                }
+            } catch (_: Throwable) {
             }
         }
-        if (change == 0) return
-        val c = ctx ?: run {
-            Hook.log("$TAG: camera ctx=null pkg=$pkg change=$change")
-            return
-        }
+    }
+
+    private fun sendPrivacyBroadcast(c: Context, on: Boolean, pkg: String, log: Boolean = true) {
         try {
-            // ★ 2026-12-19 实时性修复：普通广播会排在后台广播队列里，手表上实测能延迟 1 分钟！
-            //   加 FLAG_RECEIVER_FOREGROUND 走前台队列，SystemUI 的动态接收器几乎立刻收到。
             c.sendBroadcast(
                 Intent(ACTION_PRIVACY)
                     .putExtra("op", OP_CAMERA)
-                    .putExtra("on", change > 0)
+                    .putExtra("on", on)
                     .putExtra("pkg", pkg)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             )
-            Hook.log("$TAG: camera broadcast on=${change > 0} pkg=$pkg")
+            if (log) Hook.log("$TAG: camera broadcast on=$on pkg=$pkg")
         } catch (t: Throwable) {
             Hook.log("$TAG: 相机广播失败 ${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    private fun onCamDelta(pkg: String, delta: Int): Int {
+        val old = camTotals[pkg] ?: 0
+        val now = (old + delta).coerceAtLeast(0)
+        if (now <= 0) camTotals.remove(pkg) else camTotals[pkg] = now
+        return when {
+            old <= 0 && now > 0 -> 1
+            old > 0 && now <= 0 -> -1
+            else -> 0
+        }
+    }
+
+    private fun handleCamera(start: Boolean, pkg: String, ctx: Context?, token: android.os.IBinder?) {
+        val c = ctx ?: camCtx
+        if (c != null) camCtx = c
+        var change = 0
+        var emptied = false
+        synchronized(camLock) {
+            if (start) {
+                if (token != null) {
+                    val rec = camTokens[token]
+                    if (rec != null) {
+                        rec.count += 1
+                    } else {
+                        val nr = CamTok(pkg, 1)
+                        camTokens[token] = nr
+                        try {
+                            val dr = android.os.IBinder.DeathRecipient {
+                                onCamTokenDied(token)
+                            }
+                            nr.death = dr
+                            token.linkToDeath(dr, 0)
+                        } catch (_: Throwable) {
+                            // 已经死了就直接当没发生过，不计入
+                            camTokens.remove(token)
+                            return
+                        }
+                    }
+                    change = onCamDelta(pkg, 1)
+                } else {
+                    change = onCamDelta(pkg, 1)
+                }
+            } else {
+                val rec = if (token != null) camTokens[token] else null
+                if (rec != null) {
+                    // finish 的 pkg 偶尔和 start 不一致，以 start 记下的为准
+                    rec.count -= 1
+                    change = onCamDelta(rec.pkg, -1)
+                    if (rec.count <= 0) {
+                        camTokens.remove(token)
+                        try {
+                            rec.death?.let { token?.unlinkToDeath(it, 0) }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                } else if (token == null || camTotals.containsKey(pkg)) {
+                    // 未知 token（可能是进程重启后的配对）：按 pkg 兜底扣一次
+                    change = onCamDelta(pkg, -1)
+                }
+            }
+            emptied = camTotals.isEmpty()
+        }
+        if (change == 0) return
+        if (c == null) {
+            Hook.log("$TAG: camera ctx=null pkg=$pkg change=$change")
+            return
+        }
+        sendPrivacyBroadcast(c, change > 0, pkg, log = true)
+        if (change > 0) {
+            main.removeCallbacks(camHeartbeat)
+            main.postDelayed(camHeartbeat, 2000L)
+        } else if (emptied) {
+            main.removeCallbacks(camHeartbeat)
+        }
+    }
+
+    private fun onCamTokenDied(token: android.os.IBinder) {
+        var pkgOut: String? = null
+        var emptied = false
+        synchronized(camLock) {
+            val rec = camTokens.remove(token) ?: return
+            val ch = onCamDelta(rec.pkg, -rec.count)
+            if (ch < 0) pkgOut = rec.pkg
+            emptied = camTotals.isEmpty()
+        }
+        val p = pkgOut ?: return
+        Hook.log("$TAG: camera client died -> off pkg=$p")
+        camCtx?.let { sendPrivacyBroadcast(it, false, p, log = true) }
+        if (emptied) main.removeCallbacks(camHeartbeat)
     }
 
     // ------------------------------------------------------------------
