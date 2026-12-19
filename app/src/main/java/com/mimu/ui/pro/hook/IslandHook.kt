@@ -949,6 +949,9 @@ object IslandHook {
                 //   浮到灵动通知里（使用者看到"侧边栏常驻中"那条），既打扰又莫名其妙。
                 //   岛是给"别的应用"的通知用的，自己的状态不该占这个位置。
                 if (pkg == a.packageName) continue
+                // ★ 2026-12-19：系统（pkg=android）的「正在使用位置信息 / USB 调试 / 充电」等通知也不进岛，
+                //   否则相机启动时系统位置提示会顶着绿色齿轮图标抢主卡位（实测）。
+                if (pkg == "android") continue
                 // 前台应用过滤：正在用的应用不占岛
                 if (fgPkg != null && pkg == fgPkg) continue
                 alive.add(key)

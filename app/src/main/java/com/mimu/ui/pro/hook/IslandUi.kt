@@ -1339,7 +1339,8 @@ object IslandUi {
          */
         fun captureNow(a: Application, crop: Rect, outW: Int, outH: Int) {
             try {
-                val shot = shot(crop, outW, outH)
+                val dm = a.resources.displayMetrics
+                val shot = shot(crop, outW, outH, dm.widthPixels, dm.heightPixels)
                 if (shot == null) {
                     log("captureNow: shot=null")
                     return
@@ -1351,9 +1352,12 @@ object IslandUi {
                     cp
                 }
                 val out = Bitmap.createBitmap(argb.width, argb.height, Bitmap.Config.ARGB_8888)
+                val px = argb.getPixel(argb.width / 2, argb.height / 2)
                 boxBlur(argb, out, 12)
                 stage.setBackdrop(out)
-                log("captureNow ok ${argb.width}x${argb.height}")
+                val msg = "captureNow ok ${argb.width}x${argb.height} src=${shot.width}x${shot.height} px=${Integer.toHexString(px)}"
+                log(msg)
+                android.util.Log.i("MIMUIsland", msg)
             } catch (t: Throwable) {
                 log("captureNow ${t.javaClass.simpleName}: ${t.message}")
             }
@@ -1363,28 +1367,36 @@ object IslandUi {
             generation++
         }
 
-        // API 27：SurfaceControl.screenshot(Rect sourceCrop, int dstWidth, int dstHeight) —— 直接出缩放小图
-        private fun shot(crop: Rect, outW: Int, outH: Int): Bitmap? {
+        // ★ 2026-12-19 修正（第三次）：Android 8.1 上 `SurfaceControl.screenshot(int,int)` 返回的是**整屏缩放到参数尺寸**
+        //   的图；传 117x98 再按全分辨率坐标裁 → 裁到画布外得到全黑（之前"黑胶囊/透明"的根因）。
+        //   正确做法：传整屏尺寸 368x448 拿 1:1 整屏图，再自己 crop + 缩放到 117x98。
+        private fun shot(crop: Rect, outW: Int, outH: Int, fullW: Int = 0, fullH: Int = 0): Bitmap? {
             try {
                 val cls = Class.forName("android.view.SurfaceControl")
                 val INT = java.lang.Integer.TYPE
+                val fw = if (fullW > 0) fullW else android.content.res.Resources.getSystem().displayMetrics.widthPixels
+                val fh = if (fullH > 0) fullH else android.content.res.Resources.getSystem().displayMetrics.heightPixels
+                try {
+                    val m = cls.getMethod("screenshot", INT, INT)
+                    val b = m.invoke(null, fw, fh) as? Bitmap
+                    if (b != null && b.width > 0 && b.height > 0) {
+                        android.util.Log.i("MIMUIsland", "shot(i,i) ${b.width}x${b.height} cfg=${b.config}")
+                        return scaleCrop(b, crop, outW, outH)
+                    }
+                } catch (t: Throwable) {
+                    android.util.Log.i("MIMUIsland", "shot(i,i) fail ${t.javaClass.simpleName}: ${t.message}")
+                }
                 try {
                     val m = cls.getMethod("screenshot", Rect::class.java, INT, INT)
                     val b = m.invoke(null, crop, outW, outH) as? Bitmap
                     if (b != null) return b
                 } catch (_: Throwable) {
                 }
-                try {
-                    val m = cls.getMethod("screenshot", INT, INT)
-                    val b = m.invoke(null, outW, outH) as? Bitmap
-                    if (b != null) return scaleCrop(b, crop, outW, outH)
-                } catch (_: Throwable) {
-                }
                 val m = cls.getMethod("screenshot")
                 val b = m.invoke(null) as? Bitmap
                 if (b != null) return scaleCrop(b, crop, outW, outH)
             } catch (t: Throwable) {
-                log("shot ${t.javaClass.simpleName}: ${t.message}")
+                android.util.Log.i("MIMUIsland", "shot fail ${t.javaClass.simpleName}: ${t.message}")
             }
             return null
         }
@@ -1436,6 +1448,10 @@ object IslandUi {
             val p1 = IntArray(np)
             val p2 = IntArray(np)
             src.getPixels(p1, 0, w, 0, 0, w, h)
+            // ★ 2026-12-19：SurfaceControl.screenshot 返回的 Bitmap 像素 alpha 是 0（RGBX 被当成 ARGB），
+            //   直接模糊后整张图全透明 → 画上去等于没画，只能透出壁纸原图（看起来像"没模糊"）。
+            //   这里强制把 alpha 补成 255，模糊结果才是真正不透明的背景。
+            for (i in 0 until np) p1[i] = p1[i] or 0xFF000000.toInt()
             val r = radius.coerceIn(1, 20)
             for (pass in 0 until 3) {
                 blurH(p1, p2, w, h, r)
