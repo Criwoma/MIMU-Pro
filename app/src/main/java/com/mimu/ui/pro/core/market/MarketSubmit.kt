@@ -128,16 +128,15 @@ object MarketSubmit {
         }.toSet()
     }
 
-    /** 一条投稿。 */
+    /** 一条投稿。★ 2026-12-19：只接受 APK 附件，链接投稿已整体去掉。 */
     data class Draft(
         val name: String,
         val summary: String,
         val category: String,
         val version: String,
         val author: String,
-        val url: String,
-        /** 本地安装包路径；空串表示只交链接。 */
-        val apkPath: String = ""
+        /** 本地安装包路径（必填）。 */
+        val apkPath: String
     )
 
     /**
@@ -162,18 +161,12 @@ object MarketSubmit {
                 val summary = d.summary.trim()
                 val version = d.version.trim()
                 val author = d.author.trim().ifBlank { "匿名" }
-                val url = d.url.trim()
                 if (name.isBlank()) throw IllegalStateException("缺少名称")
                 if (summary.isBlank()) throw IllegalStateException("缺少简介")
-                if (url.isNotBlank() && !url.startsWith("http://") && !url.startsWith("https://")) {
-                    throw IllegalStateException("下载直链需以 http(s) 开头")
-                }
-                val file: File? = if (d.apkPath.isNotBlank()) File(d.apkPath) else null
-                if (file != null) {
-                    if (!file.exists() || file.length() == 0L) throw IllegalStateException("选中的文件读不到")
-                    if (file.length() > 40L * 1024 * 1024) throw IllegalStateException("安装包超过 40MB")
-                }
-                if (file == null && !url.startsWith("http")) throw IllegalStateException("没有附件时必须填写下载直链")
+                if (d.apkPath.isBlank()) throw IllegalStateException("请选择要上传的 APK 安装包")
+                val file = File(d.apkPath)
+                if (!file.exists() || file.length() == 0L) throw IllegalStateException("选中的文件读不到")
+                if (file.length() > 40L * 1024 * 1024) throw IllegalStateException("安装包超过 40MB")
 
                 val boundary = "----MimuSubmit" + System.currentTimeMillis().toString(36) +
                         Integer.toHexString((Math.random() * 1e8).toInt())
@@ -198,8 +191,8 @@ object MarketSubmit {
                     field("category", d.category)
                     field("version", version)
                     field("author", author)
-                    field("url", url)
-                    if (file != null) {
+                    // ★ 2026-12-19：不再提交 url 字段，只传 APK 附件
+                    run {
                         out.write(("--$boundary\r\n" +
                                 "Content-Disposition: form-data; name=\"apk\"; filename=\"upload.apk\"\r\n" +
                                 "Content-Type: application/vnd.android.package-archive\r\n\r\n")

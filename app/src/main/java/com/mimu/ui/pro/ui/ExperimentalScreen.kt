@@ -69,12 +69,19 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
 
             Spacer(Modifier.height(12.dp))
 
-            // 当前唯一的实验项：计步步数改写
+            // 计步步数改写
             ExpItem(
                 title = "步数改写",
                 summary = "改写计步应用最近七天的记录（实验）",
                 theme = theme,
                 onClick = { onOpen("walk-steps") }
+            )
+            // ★ 2026-12-19 需求：无障碍保活从「系统增强」挪进实验性功能。
+            ExpItem(
+                title = "无障碍保活",
+                summary = "系统关掉无障碍服务时当场拦回 · 保活服务（实验）",
+                theme = theme,
+                onClick = { onOpen("a11y") }
             )
 
             Spacer(Modifier.height(12.dp))

@@ -65,12 +65,10 @@ object Catalog {
         key = "sys",
         title = "系统增强",
         short = "系统",
-        summary = "无障碍 · 性能 · 快充 · 侧边栏 · 投屏",
+        summary = "性能 · 快充 · 侧边栏 · 投屏 · 权限窗",
         icon = Icons.Rounded.Bolt,
         items = listOf(
-            // ★ 2026-11-27 需求：灵动通知功能尚不成熟，从日常入口撤下，
-            //   入口移到「开发者选项」里（代码与功能都保留，只是不对外露出）。
-            Feature("a11y", "无障碍守护", "系统关掉就当场拦回 · 保活", Icons.Rounded.Accessibility),
+            // ★ 2026-12-19 需求：无障碍保活挪进「设置 → 实验性」（不再放系统增强）。
             // 2026-11-29：任意命令 + su 授权状态（之前 root 失败只能靠猜）
             Feature("root-console", "Root 控制台", "执行任意命令 · 查看 su 是否授权", Icons.Rounded.Build),
             Feature("perf", "性能选择", "三档频率上限 · 节能/均衡锁频 · 高性能动态", Icons.Rounded.Bolt),
@@ -78,7 +76,7 @@ object Catalog {
             Feature("chargeboost", "快充加速", "强制充电电流 400–1200 mA · 需 Root", Icons.Rounded.Bolt),
             // ★ 2026-11-28 需求：灵动通知已经稳定，从开发者选项**移出来**当正式功能。
             //   它本来就是这套 App 的招牌（「有通知就浮出来」），藏在开发者选项里没道理。
-            Feature("island", "灵动通知", "通知浮出胶囊 · 尺寸/透明/背景可调", Icons.Rounded.Notifications),
+            Feature("island", "灵动通知", "苹果形态 · 实时模糊 · 有消息才弹出 · 相机黄点", Icons.Rounded.Notifications),
             // ★ 2026-12-04 修复：这里原来还有一条 Feature("console", "root 控制台"),
             //   和上面的 root-console 是同一个东西 —— 列表里出现两行一模一样的入口，
             //   点进去也是同一页。已删掉重复项，只保留 root-console。
@@ -86,7 +84,9 @@ object Catalog {
             // ★ 2026-12-04 需求：无线投屏从「应用与投屏」搬进「系统增强」。
             //   那个分类删掉了 WebView 锁定与系统伪装之后只剩投屏一项，
             //   单独占一个底栏格子不划算；投屏本身就是"跟系统较劲"，归这里更顺。
-            Feature("cast", "无线投屏", "应用内直接搜索并连接设备", Icons.Rounded.Cast)
+            Feature("cast", "无线投屏", "应用内直接搜索并连接设备", Icons.Rounded.Cast),
+            // ★ 2026-12-19 需求：权限窗（全屏权限确认）挪到「系统增强」，不再放在设置里。
+            Feature("perm-sheet", "权限窗", "权限确认改成全屏 · 一键开启", Icons.Rounded.Visibility)
         )
     )
 
@@ -151,7 +151,7 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置捷径 · 应用更新 · 实验性 · 权限窗",
+        summary = "关于 · 设置捷径 · 应用更新 · 实验性",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
@@ -166,8 +166,6 @@ object Catalog {
             Feature("scope", "作用域", "哪些进程要勾选 · 一键前往", Icons.Rounded.Info),
             // ★ 2026-12-18：实验性功能收进独立入口 —— 步数改写从设置组挪进「实验性」子页。
             Feature("experimental", "实验性", "通常不能正常使用 · 开发者正在排查", Icons.Rounded.Build),
-            // 2026-12-12：权限询问窗换成全屏界面（由本应用的无障碍服务接管）
-            Feature("perm-sheet", "权限窗", "权限确认改成全屏 · 一键开启", Icons.Rounded.Visibility)
         )
     )
 
@@ -196,8 +194,10 @@ object Catalog {
         "theme-center" to "主题中心",
         "theme-maker" to "主题制作器",
         // ★ 2026-12-18：实验性及其内部的步数改写不在首页分组里，这里补上顶栏标题。
+        // ★ 2026-12-19：无障碍保活已从系统增强挪进「实验性」，同样不在首页分组里。
         "experimental" to "实验性",
-        "walk-steps" to "步数改写"
+        "walk-steps" to "步数改写",
+        "a11y" to "无障碍保活"
     )
 
     /** 顶栏标题：分类页用分类名，功能页用功能名，二级页用 [SUB_TITLES]。 */

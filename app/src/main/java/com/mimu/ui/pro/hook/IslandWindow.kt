@@ -252,7 +252,13 @@ object IslandWindow {
                 // Android 7+ 的状态栏窗口是全屏尺寸（下拉通知栏也画在里面），
                 // 只有这种才装得下展开态的岛；矮的那种直接放弃，回落独立窗口。
                 if (v.height > 0 && v.height < v.resources.displayMetrics.heightPixels * 0.6f) {
-                    Hook.log("MIMUPro/Island: 状态栏窗口只有 ${v.height}px，装不下 → 回落独立窗口")
+                    // ★ 2026-12-19：这种 ROM 的状态栏窗口永远只有 1px，反复探测只会每秒刷一条日志、
+                    //   还白白做一次反射；标记 upgradeDead 后就不再尝试迁回 SystemUI。
+                    upgradeDead = true
+                    if (!probed) {
+                        probed = true
+                        Hook.log("MIMUPro/Island: 状态栏窗口只有 ${v.height}px，装不下 → 回落独立窗口")
+                    }
                     continue
                 }
                 return v
@@ -281,6 +287,10 @@ object IslandWindow {
     /** 诊断只打一次，避免每秒心跳刷日志。 */
     @Volatile
     private var probed = false
+
+    /** 确认过状态栏窗口装不下之后置 true，不再每秒尝试迁回。 */
+    @Volatile
+    private var upgradeDead = false
 
     // ------------------------------------------------------------------
     //  挂载
@@ -332,7 +342,8 @@ object IslandWindow {
                 view,
                 FrameLayout.LayoutParams(w, h).apply {
                     gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    topMargin = 0
+                    // ★ 2026-12-19：原来恒为 0，岛会压住状态栏时钟；新 UI 必须落在状态栏下方
+                    topMargin = top
                 }
             )
             sysuiParent = parent
@@ -356,6 +367,7 @@ object IslandWindow {
      * 下一秒心跳会再试 —— 不阻塞、不打日志噪音。
      */
     private fun tryUpgradeToSystemUi(a: Application, view: FrameLayout, w: Int, h: Int, top: Int) {
+        if (upgradeDead) return
         val parent = statusBarRoot() ?: return
         val manager = wm ?: return
         try {

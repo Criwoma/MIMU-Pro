@@ -95,12 +95,6 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
             )
         }
 
-        // ── ④ 诊断：一个按钮，结果直接铺在下面 ──
-        enter(3) {
-            AboutSection("诊断")
-            AboutDiag(a)
-        }
-
         // ── ⑤ 致谢：分组标题 + 每条一行 ──
         item {
             AboutSection("开源致谢")
@@ -298,44 +292,6 @@ private fun AboutKvCard(rows: List<Pair<String, String>>) {
                     textAlign = TextAlign.End
                 )
             }
-        }
-    }
-}
-
-/** 诊断：一个按钮 + 结果文本（结果自带滚动，不撑破卡片）。 */
-@Composable
-private fun AboutDiag(a: MainActivity) {
-    var report by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(AboutCard)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        // ★ 2026-11-28：按钮换成 MD3 官方 Button（以前是手拼的 Box + 无涟漪点击）
-        WM3Button(
-            text = if (busy) "采集中…" else "采集状态",
-            primary = true
-        ) {
-            if (!busy) {
-                busy = true
-                report = "采集中…"
-                Root.exec(AboutData.diagCommand(), dedupKey = "wear:about-diag") { out ->
-                    report = out.ifBlank { "(没有输出)" }
-                    busy = false
-                }
-            }
-        }
-        if (report.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = report.take(1200),
-                style = MaterialTheme.typography.caption3,
-                color = AboutSub
-            )
         }
     }
 }

@@ -4,11 +4,16 @@ import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +60,6 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
     val summary = rememberTextFieldState()
     val version = rememberTextFieldState()
     val author = rememberTextFieldState()
-    val url = rememberTextFieldState()
 
     // 选安装包：复用内置文件浏览器
     if (browsing) {
@@ -70,91 +74,118 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
 
     val categories = listOf("应用", "主题", "工具")
 
+    // ★ 2026-12-19：只收 APK 附件，链接投稿整体去掉。
     fun canSubmit(): Boolean {
-        if (name.text.isBlank() || summary.text.isBlank() || version.text.isBlank()) return false
-        // 没有附件时必须有链接，否则上架了也点不开
-        if (apk.isBlank() && !url.text.trim().startsWith("http")) return false
-        return true
+        return name.text.isNotBlank() && summary.text.isNotBlank() &&
+                version.text.isNotBlank() && apk.isNotBlank()
     }
 
-    PageShell {
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
-        }
-
-        HxSectionTitle("投稿")
-        Card(Modifier.fillMaxWidth()) {
-            TextField(
-                state = name,
-                label = "名称",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-            TextField(
-                state = summary,
-                label = "一句话简介",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-            TextField(
-                state = version,
-                label = "版本",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-            TextField(
-                state = author,
-                label = "作者",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-            TextField(
-                state = url,
-                label = "链接（选了安装包可留空）",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-        }
-
-        HxSectionTitle("分类")
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+    // ★ 2026-12-19 修复「提交按钮太下点不到」：
+    //   整页塞进可滚动 Column，提交按钮单独固定在屏幕底部 —— 无论表单多长都一眼可见、
+    //   一伸手就能点到；列表底部留出 96dp 空白避免最后一行被按钮压住。
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
         ) {
-            categories.forEach { c ->
-                HxChip(text = c, selected = category == c, onClick = { category = c })
+            Spacer(Modifier.height(10.dp))
+            Card(Modifier.fillMaxWidth()) {
+                BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "安装包",
-                summary = if (apk.isBlank()) "不选就按链接提交" else File(apk).name,
-                onClick = { browsing = true }
-            )
-        }
-
-        if (busy && pct >= 0) {
-            Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    // ★ 2026-12-18：轨道原来用 secondaryContainer（半透明近白），
-                    //   压在白色卡片上几乎看不见，进度条只剩一截蓝色；改用 secondaryVariant 实色浅灰。
-                    .background(MiuixTheme.colorScheme.secondaryVariant)
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(pct / 100f)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(MiuixTheme.colorScheme.primary)
+            HxSectionTitle("投稿")
+            Card(Modifier.fillMaxWidth()) {
+                TextField(
+                    state = name,
+                    label = "名称",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+                TextField(
+                    state = summary,
+                    label = "一句话简介",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+                TextField(
+                    state = version,
+                    label = "版本",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+                TextField(
+                    state = author,
+                    label = "作者",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
+
+            HxSectionTitle("分类")
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { c ->
+                    HxChip(text = c, selected = category == c, onClick = { category = c })
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Card(Modifier.fillMaxWidth()) {
+                BasicComponent(
+                    title = "安装包",
+                    summary = if (apk.isBlank()) "必须选择一个 .apk 文件" else File(apk).name,
+                    onClick = { browsing = true }
+                )
+            }
+
+            if (busy && pct >= 0) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MiuixTheme.colorScheme.secondaryVariant)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(pct / 100f)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MiuixTheme.colorScheme.primary)
+                    )
+                }
+            }
+
+            if (msg.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                BasicText(
+                    text = msg,
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        color = if (msg.startsWith("已提交")) MiuixTheme.colorScheme.primary
+                        else MiuixTheme.colorScheme.error
+                    )
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+            BasicText(
+                text = "上传后会先进行审核，通过后才会出现在市场里。",
+                style = TextStyle(
+                    fontSize = 10.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            )
+            Spacer(Modifier.height(96.dp))
         }
 
-        Spacer(Modifier.height(8.dp))
         MxButton(
             text = if (busy) "提交中… ${if (pct > 0) "$pct%" else ""}" else "提交",
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             enabled = !busy && canSubmit(),
             onClick = {
                 busy = true
@@ -168,7 +199,6 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                         category = category,
                         version = version.text.toString(),
                         author = author.text.toString(),
-                        url = url.text.toString(),
                         apkPath = apk
                     ),
                     onProgress = { pct = it }
@@ -180,30 +210,8 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                 }
             }
         )
-
-        if (msg.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                text = msg,
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    color = if (msg.startsWith("已提交")) MiuixTheme.colorScheme.primary
-                    else MiuixTheme.colorScheme.error
-                )
-            )
-        }
-
-        Spacer(Modifier.height(6.dp))
-        BasicText(
-            text = "上传后会先进行审核，通过后才会出现在市场里。",
-            style = TextStyle(
-                fontSize = 10.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-        )
     }
 }
-
 
 /**
  * MarketMineScreen —— 我的投稿。

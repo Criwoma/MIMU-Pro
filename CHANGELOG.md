@@ -41,16 +41,35 @@
   - 分类 / 设置列表行（`CategoryRow`）手写 Row + 自绘箭头 → 官方 `ArrowPreference`；
   - Root 控制台手写可点文本与 `BasicTextField` → 官方 `BasicComponent` / `TextField` / `MxButton`；
   - 主题制作器的返回行、底板选择行与功能行 → 官方 `BasicComponent`。
-- **市场整体迁移到 Cloudflare Worker + KV**：部署 `mimu-market` Worker（`https://mimu-market.prj180.workers.dev`），
-  清单、APK、待审投稿、被拒记录全部存进 Cloudflare KV（绑定 `MARKET`），清单与 APK 同域边缘缓存；
+- **灵动通知（灵动岛）整体重写**：旧版卡片 / 堆叠 / 外观自定义代码全部移除，换成全新自绘灵动岛：
+  - 苹果灵动岛形态：顶部居中黑色胶囊（36dp），轻点弹簧形变展开成大圆角卡片，再点空白处或 10 秒无操作自动收起；
+  - **有消息才弹出**，没消息时完全隐藏（窗口都不挂）；**相机被调用时弹出**，并在右侧显示呼吸发光的黄色小点；
+  - 半透明毛玻璃材质：Android 8.1 没有系统实时模糊 API，改为「SurfaceControl 抓屏 → 1/3 缩略 → RenderScript 高斯模糊 → 暗色玻璃蒙层 + 顶部高光 + 细描边」；RenderScript 不可用时自动退回自写三次盒式模糊；抓屏连续失败 4 次退化为纯半透明深色玻璃；
+  - 相机状态由 `PrivacyBagHook` 在 system_server 钩 `AppOpsService.startOperation / finishOperation` 后广播给 SystemUI；相机不再弹屏幕中央提示卡（麦克风 / 定位保持原样）；
+  - 三套设置界面的旧外观自定义项（宽度 / 透明度 / 自定义背景 / 堆叠 / 停留时间等）暂时隐藏，只保留总开关与测试入口；旧 `persist.mimupro.island_*` 属性只保留总开关兼容。
+  - 胶囊放大到 42dp 高（非媒体 146dp 宽 / 媒体 160dp 宽），整体下移避开顶部时间；
+  - 毛玻璃改为**每次弹出前同步抓一次屏**（此时窗口还没挂上），用自写三次盒式模糊（实测本机 Android 8.1 的 RenderScript 模糊静默返回原图），不再周期性隐藏自己截屏 —— 修掉「一闪一闪」；
+  - 修正本机 `status_bar_height` 只有 1px 导致胶囊 almost 贴顶的问题：小于 16dp 时回落 24dp+8dp，并停止每秒无意义的「迁回状态栏窗口」探测与日志刷屏；
+  - 新增行为开关「打开普通通知后自动消失」（默认开）：普通通知点开后自动从岛上移除，媒体 / 常驻 / 进度类保留；
+  - 新增行为开关「侧滑删除通知」（默认关）：关闭时岛上不能左右滑走或长按移除通知，贴近原生灵动岛体验。
+- **设置页与投稿整理（2026-12-19）**：
+  - 「无障碍保活」从系统增强挪进 设置 → 实验性；
+  - 「权限窗」从设置组挪到 系统增强；
+  - 设置页移除「侧边栏保活」开关（侧边栏自己的页面里仍有开关）；
+  - AI 版 / 手表版「关于」页移除诊断与「采集状态」入口，与 MIMUX 关于页保持一致；
+  - 应用内投稿彻底去掉链接投稿：只允许上传 APK 安装包，去掉「链接」输入框与相关 https 校验提示；后端 `/market/submit` 拒绝无附件投稿、`/admin/approve` 拒绝无附件旧条目；审核台不再显示外链且无附件条目不能点通过；
+  - 投稿页提交按钮固定在屏幕底部，不再被长表单挤出屏幕。
+- **市场整体迁移到 Cloudflare Pages（高级模式 `_worker.js`）+ KV**：线上地址 `https://mimu-market.pages.dev`
+  （`*.workers.dev` 在部分网络会被 DNS 投毒并重置 TLS、设备无法访问，`*.pages.dev` 可达；后端仍是同一份代码，
+  继续绑定 KV 命名空间 `MARKET`），清单、APK、待审投稿、被拒记录全部存进 Cloudflare KV，清单与 APK 同域边缘缓存；
   不再依赖 GitHub 市场仓库与任何 GitHub 凭据。
   - 公开接口：`GET /market/market.json`（清单）、`GET /market/apk/<file>`（安装包）、
     `GET /market/status`（投稿状态快照）、`POST /market/submit`（multipart 投稿，`X-Submit-Key` 校验）。
   - 管理接口（`X-Admin-Key` 校验）：待审列表、通过、拒绝、已上架、下架、待审附件下载；
-    通过时由 Worker 搬运附件并写入清单，下架时连 APK 字节一起清理。
+    通过时由后端搬运附件并写入清单，下架时连 APK 字节一起清理。
   - 清单缺失时直接返回 `503 仓库不可用`，应用端也不再加载内置清单兜底（`assets/market.json` 已移除），
     拉取失败统一提示「仓库不可用」。
-  - 应用内投稿（`MarketSubmit.kt`）改为直接向 Worker 发起 multipart 上传，状态查询改为
+  - 应用内投稿（`MarketSubmit.kt`）改为直接向市场后端发起 multipart 上传，状态查询改为
     `/market/status` 一次取回三张表；数据源收为「官方源 · Cloudflare / 自定义地址」二选一，
     GitHub 镜像加速与 raw 回退链路全部移除，旧配置自动归一到官方源。
   - 主仓库里遗留的 `market/` 目录（旧清单与 Beta1 APK 副本）一并删除。

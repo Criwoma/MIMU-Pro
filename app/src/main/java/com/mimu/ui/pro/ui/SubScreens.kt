@@ -1009,73 +1009,22 @@ private fun IslandSlider(
 fun IslandScreen(a: MainActivity) {
     val p = a.prefs()
     var on by remember { mutableStateOf(p.getBoolean("island_on", true)) }
-    var max by remember { mutableStateOf(p.getInt("island_max", IslandCfg.DEF_MAX)) }
-    var item by remember { mutableStateOf(p.getInt("island_item", IslandCfg.DEF_ITEM)) }
-    var peek by remember { mutableStateOf(p.getInt("island_peek", IslandCfg.DEF_PEEK)) }
-    var margin by remember { mutableStateOf(p.getInt("island_margin", IslandCfg.DEF_MARGIN)) }
-    var text by remember { mutableStateOf(p.getInt("island_text", IslandCfg.DEF_TEXT)) }
-    var timeout by remember { mutableStateOf(p.getInt("island_timeout", IslandCfg.DEF_TIMEOUT)) }
-    var ignoreSys by remember { mutableStateOf(p.getBoolean("island_ignore_sys", true)) }
-    var media by remember { mutableStateOf(p.getBoolean("island_media", true)) }
-    var actions by remember { mutableStateOf(p.getBoolean("island_actions", true)) }
-    var progress by remember { mutableStateOf(p.getBoolean("island_progress", true)) }
-    // ★ 2026-11-28 新增：宽度 / 透明度 / 自定义背景
-    var width by remember { mutableStateOf(p.getInt("island_width", IslandCfg.DEF_WIDTH)) }
-    var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
-    var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
-    var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
-    // ★ 2026-11-29 新增：应用在前台时不显示它的通知（默认关闭）
-    var hideFg by remember { mutableStateOf(p.getBoolean("island_hide_fg", false)) }
-    // ★ 2026-11-29：无操作自动隐藏（秒），0 = 不隐藏
-    var autoHide by remember { mutableStateOf(p.getInt("island_auto_hide", IslandCfg.DEF_AUTO_HIDE)) }
-    var bgMsg by remember { mutableStateOf("") }
-    val pickBg = rememberIslandBgPicker(a) { ok, msg ->
-        bgMsg = msg
-        if (ok) {
-            bgOn = true
-            p.edit().putBoolean("island_bg_on", true).apply()
-            Root.setProp(IslandCfg.P_BG_ON, 1)
-        }
+    fun propOn(key: String, def: Boolean): Boolean = runCatching {
+        val cl = Class.forName("android.os.SystemProperties")
+        val raw = cl.getMethod("get", String::class.java, String::class.java)
+            .invoke(null, key, if (def) "1" else "0") as? String
+        (raw ?: if (def) "1" else "0") == "1"
+    }.getOrDefault(def)
+    var autoDismiss by remember {
+        mutableStateOf(propOn("persist.mimupro.island_auto_dismiss", true))
+    }
+    var swipeDel by remember {
+        mutableStateOf(propOn("persist.mimupro.island_swipe_delete", false))
     }
 
     fun persist() {
-        p.edit()
-            .putBoolean("island_on", on)
-            .putInt("island_max", max)
-            .putInt("island_item", item)
-            .putInt("island_peek", peek)
-            .putInt("island_margin", margin)
-            .putInt("island_text", text)
-            .putInt("island_timeout", timeout)
-            .putBoolean("island_ignore_sys", ignoreSys)
-            .putBoolean("island_media", media)
-            .putBoolean("island_actions", actions)
-            .putBoolean("island_progress", progress)
-            .putInt("island_width", width)
-            .putInt("island_alpha", alphaPct)
-            .putBoolean("island_bg_on", bgOn)
-            .putInt("island_bg_mode", bgMode)
-            .putBoolean("island_hide_fg", hideFg)
-            .putInt("island_auto_hide", autoHide)
-            .apply()
-        // SystemUI 侧每次心跳重读这些属性 —— 松手即生效，不用重启
+        p.edit().putBoolean("island_on", on).apply()
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
-        Root.setProp(IslandCfg.P_MAX, max)
-        Root.setProp(IslandCfg.P_ITEM, item)
-        Root.setProp(IslandCfg.P_PEEK, peek)
-        Root.setProp(IslandCfg.P_MARGIN, margin)
-        Root.setProp(IslandCfg.P_TEXT, text)
-        Root.setProp(IslandCfg.P_TIMEOUT, timeout)
-        Root.setProp(IslandCfg.P_IGNORE_SYS, if (ignoreSys) 1 else 0)
-        Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
-        Root.setProp(IslandCfg.P_ACTIONS, if (actions) 1 else 0)
-        Root.setProp(IslandCfg.P_PROGRESS, if (progress) 1 else 0)
-        Root.setProp(IslandCfg.P_WIDTH, width)
-        Root.setProp(IslandCfg.P_ALPHA, alphaPct)
-        Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
-        Root.setProp(IslandCfg.P_BG_MODE, bgMode)
-        Root.setProp(IslandCfg.P_HIDE_FG, if (hideFg) 1 else 0)
-        Root.setProp(IslandCfg.P_AUTO_HIDE, autoHide)
     }
 
     fun fire(n: Int) {
@@ -1083,7 +1032,7 @@ fun IslandScreen(a: MainActivity) {
             val it = Intent(TestNotiReceiver.ACTION)
                 .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
                 .putExtra("t", "灵动通知测试 ${i + 1}")
-                .putExtra("c", "第 ${i + 1} 条 · 堆叠验证")
+                .putExtra("c", "第 ${i + 1} 条 · 灵动岛")
             a.sendBroadcast(it)
         }
     }
@@ -1095,194 +1044,51 @@ fun IslandScreen(a: MainActivity) {
         )
     }
 
-    // 接收者是 SystemUI 进程里动态注册的，必须用隐式广播；不能 setPackage 到本 App
-    fun restoreHidden() {
-        a.sendBroadcast(Intent("com.mimu.ui.pro.ISLAND_RESET"))
-    }
-
+    // ★ 2026-12-19 灵动岛整体重写：苹果形态胶囊 + 半透明实时模糊 + 有消息才弹出
+    //   + 相机调用亮黄点。旧版的外观 / 尺寸 / 背景自定义全部暂时隐藏，
+    //   只保留总开关和验证入口 —— 那些旧参数新 UI 已经不读了，留着只会误导。
     PageShell {
-        SectionTitle("基础（最低标准）")
+        InfoCard(
+            "灵动岛已整体重写：苹果灵动岛形态、半透明毛玻璃实时模糊；" +
+                    "有通知才弹出，没消息完全隐藏；相机被调用时弹出并亮黄色小点。" +
+                    "旧版外观自定义暂时隐藏。"
+        )
+        SectionTitle("基础")
         Card(Modifier.fillMaxWidth()) {
             HxSwitchRow(
-                title = "有通知就直接显示",
-                summary = "忽略包名 / 重要度 / 渠道 / 系统开关等全部触发条件",
+                title = "有通知 / 相机时弹出",
+                summary = "没消息时完全不显示；相机调用时右侧显示黄色小点",
                 checked = on,
                 onCheckedChange = { v -> on = v; persist() }
             )
         }
-
-        SectionTitle("尺寸与外观")
-        // ★ 2026-11-28 需求：灵动通知要能调长宽、更透明、并且支持自定义背景。
-        IslandSlider(
-            "卡片宽度", "dp", width, 0..IslandCfg.MAX_WIDTH,
-            { width = it }, { persist() }
-        )
-        InfoCard("宽度 0 = 自动（左右各留边）；往下滑到 0 之后就是最宽。")
-        IslandSlider(
-            "整体透明度", "%", alphaPct,
-            IslandCfg.MIN_ALPHA..IslandCfg.MAX_ALPHA,
-            { alphaPct = it }, { persist() }
-        )
+        SectionTitle("行为")
         Card(Modifier.fillMaxWidth()) {
             HxSwitchRow(
-                title = "自定义背景",
-                summary = if (bgOn) "已启用 · 图片来自你选的那张" else "关闭时是纯色卡片",
-                checked = bgOn,
+                title = "打开普通通知后自动消失",
+                summary = "普通通知点开后自动解除灵动岛状态；媒体 / 常驻 / 进度类保留",
+                checked = autoDismiss,
                 onCheckedChange = { v ->
-                    bgOn = v
-                    if (!v) IslandBg.clear(a) { _, m -> bgMsg = m }
-                    persist()
+                    autoDismiss = v
+                    p.edit().putBoolean("island_auto_dismiss", v).apply()
+                    Root.setProp("persist.mimupro.island_auto_dismiss", if (v) 1 else 0)
                 }
             )
-            if (bgOn) {
-                HxDivider()
-                // 三选一：不透明 / 半透明 / 纯背景
-                // ★ 2026-12-18：原来是 BasicComponent + 裸 Switch 手拼（整行点击与开关各自为政，
-                //   样式也跟别处不一致），改为统一的 HxSwitchRow —— 整行可点、配色同一份。
-                listOf(
-                    IslandCfg.DEF_BG_MODE to "半透明（推荐）· 背景图 + 暗色蒙版",
-                    0 to "不透明 · 背景图完全盖住，字最清楚",
-                    2 to "纯背景 · 只用背景图，不加蒙版"
-                ).forEach { (mode, label) ->
-                    HxSwitchRow(
-                        title = label,
-                        checked = bgMode == mode,
-                        onCheckedChange = { v -> if (v) { bgMode = mode; persist() } }
-                    )
+            HxSwitchRow(
+                title = "侧滑删除通知",
+                summary = "在岛上左右滑走通知（只从岛上移除，通知栏不动）· 默认关闭",
+                checked = swipeDel,
+                onCheckedChange = { v ->
+                    swipeDel = v
+                    p.edit().putBoolean("island_swipe_delete", v).apply()
+                    Root.setProp("persist.mimupro.island_swipe_delete", if (v) 1 else 0)
                 }
-                HxDivider()
-                BasicComponent(
-                    title = "选择背景图片",
-                    summary = bgMsg.ifBlank { "从相册选一张，选完立即生效" },
-                    onClick = { pickBg() }
-                )
-            }
-        }
-
-        SectionTitle("媒体接入")
-        Card(Modifier.fillMaxWidth()) {
-            HxSwitchRow(
-                title = "音乐大卡片",
-                summary = "封面 · 歌名 · 歌手 · 进度 · 播放暂停 · 上一首 / 下一首",
-                checked = media,
-                onCheckedChange = { v -> media = v; persist() }
-            )
-            HxDivider()
-            HxSwitchRow(
-                title = "播放进度条",
-                summary = "显示当前播放位置 / 总时长",
-                checked = progress,
-                onCheckedChange = { v -> progress = v; persist() }
             )
         }
-
-        SectionTitle("通知行为")
-        Card(Modifier.fillMaxWidth()) {
-            HxSwitchRow(
-                title = "通知自带快捷操作",
-                summary = "卡片上直接放通知的按钮，点一下就执行",
-                checked = actions,
-                onCheckedChange = { v -> actions = v; persist() }
-            )
-            HxDivider()
-            // ★ 2026-11-29：新的显示策略 —— 正在用的应用不占岛
-            HxSwitchRow(
-                title = "应用在前台时不显示",
-                summary = "比如正在用网易云音乐，它的通知就不浮出来；退出后才出现",
-                checked = hideFg,
-                onCheckedChange = { v -> hideFg = v; persist() }
-            )
-            HxDivider()
-            HxSwitchRow(
-                title = "忽略系统常驻提示",
-                summary = "USB 调试 / 开发者选项 / 框架状态不进灵动通知",
-                checked = ignoreSys,
-                onCheckedChange = { v -> ignoreSys = v; persist() }
-            )
-        }
-        IslandSlider(
-            "无操作自动隐藏", "秒", autoHide, 0..IslandCfg.MAX_AUTO_HIDE,
-            { autoHide = it }, { persist() }
-        )
-        IslandSlider(
-            "普通通知停留", "秒", timeout,
-            IslandCfg.MIN_TIMEOUT..IslandCfg.MAX_TIMEOUT,
-            { timeout = it }, { persist() }
-        )
-
-        SectionTitle("交互")
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "侧滑关闭卡片，不关通知",
-                summary = "向左或向右滑任意一张卡片，只把它从灵动通知移除，通知栏原封不动",
-                onClick = { }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "点一下打开通知对应的应用",
-                summary = "展开后向下滑选择，点卡片直接打开对应通知",
-                onClick = { }
-            )
-        }
-
-        SectionTitle("堆叠与尺寸")
-        IslandSlider(
-            "最多堆叠", "条", max,
-            IslandCfg.MIN_MAX..IslandCfg.MAX_MAX,
-            { max = it }, { persist() }
-        )
-        IslandSlider(
-            "卡片高度（原小卡 2 倍）", "dp", item,
-            IslandCfg.MIN_ITEM..IslandCfg.MAX_ITEM,
-            { item = it }, { persist() }
-        )
-        IslandSlider(
-            "堆叠露边", "dp", peek,
-            IslandCfg.MIN_PEEK..IslandCfg.MAX_PEEK,
-            { peek = it }, { persist() }
-        )
-        IslandSlider(
-            "左右留白", "dp", margin,
-            IslandCfg.MIN_MARGIN..IslandCfg.MAX_MARGIN,
-            { margin = it }, { persist() }
-        )
-        IslandSlider(
-            "标题字号", "sp", text,
-            IslandCfg.MIN_TEXT..IslandCfg.MAX_TEXT,
-            { text = it }, { persist() }
-        )
-
         SectionTitle("验证")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MxButton(text = "连发 3 条", onClick = { fire(3) })
             MxButton(text = "清掉测试通知", onClick = { clear() })
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MxButton(text = "恢复被滑走的通知", onClick = { restoreHidden() })
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "恢复默认",
-                summary = "3 条 / 92dp / 14dp / 6dp / 15sp / 5 秒",
-                onClick = {
-                    max = IslandCfg.DEF_MAX
-                    item = IslandCfg.DEF_ITEM
-                    peek = IslandCfg.DEF_PEEK
-                    margin = IslandCfg.DEF_MARGIN
-                    text = IslandCfg.DEF_TEXT
-                    timeout = IslandCfg.DEF_TIMEOUT
-                    ignoreSys = IslandCfg.DEF_IGNORE_SYS == 1
-                    media = IslandCfg.DEF_MEDIA == 1
-                    actions = IslandCfg.DEF_ACTIONS == 1
-                    progress = IslandCfg.DEF_PROGRESS == 1
-                    persist()
-                }
-            )
         }
     }
 }
@@ -1642,7 +1448,7 @@ fun MarketScreen(a: MainActivity) {
                     // ★ 2026-12-18：市场改由 Cloudflare Worker + KV 承载，GitHub 镜像项随源仓一并移除
                     BasicComponent(
                         title = "官方源 · Cloudflare",
-                        summary = "Worker + KV 托管 · 清单、安装包与投稿一体",
+                        summary = "Cloudflare + KV 托管 · 清单、安装包与投稿一体",
                         endActions = { if (source == Market.SRC_GITHUB) BasicText("当前") },
                         onClick = { persist(Market.SRC_GITHUB); dlg = false }
                     )
@@ -1705,8 +1511,8 @@ fun MarketScreen(a: MainActivity) {
         }
         InfoCard(
             "清单格式：{ \"items\": [ { \"id\", \"name\", \"summary\", \"version\", \"url\" } ] }\n\n" +
-                    "· 数据源二选一：官方源（Cloudflare Worker）/ 自定义地址。\n" +
-                    "· 官方源由 Worker + KV 托管，清单与安装包同域提供，不依赖 GitHub。\n" +
+                    "· 数据源二选一：官方源（Cloudflare Pages）/ 自定义地址。\n" +
+                    "· 官方源由 Cloudflare Pages + KV 托管，清单与安装包同域提供，不依赖 GitHub。\n" +
                     "· 地址也可以填**一个列出了 .apk 的目录页**（静态目录页等），\n" +
                     "  App 会自动扫出条目（代价是没有简介，只有文件名）。\n" +
                     "· apk 类型走 root 静默安装；link 类型用浏览器打开。\n" +

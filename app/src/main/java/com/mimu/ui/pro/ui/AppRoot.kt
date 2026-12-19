@@ -209,7 +209,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_SIDEBAR -> "侧边栏"
     R_ABOUT -> "关于"
     R_ISLAND -> "灵动通知"
-    R_A11Y -> "无障碍守护"
+    R_A11Y -> "无障碍保活"
     R_ROOT -> "Root 控制台"
     R_MARKET -> "市场"
     R_THEME -> "主题中心"
@@ -1333,47 +1333,6 @@ private fun SettingsScreen(
                     lineHeight = 20.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
-            )
-        }
-
-        SectionTitleMx("保活")
-        var sidebarOn by remember { mutableStateOf(Sidebar.isOn(a)) }
-        val notiOk = remember(sidebarOn) {
-            androidx.core.app.NotificationManagerCompat.from(a).areNotificationsEnabled()
-        }
-        // ★ 2026-11-22 UI 重写：手拼 BasicComponent+Switch → 官方 SwitchPreference（经 HxSwitch）。
-        //   SwitchPreference 自带整行点击切换，原来的 onClick 重复逻辑直接删掉。
-        //   条件的"通知权限未开启"行从同一张卡里拆出来单独一张（官方 ArrowPreference 跳转行），
-        //   它本质是个跳转入口不是开关，塞在开关卡里语义是错的。
-        HxSwitch(
-            title = "侧边栏保活",
-            summary = if (sidebarOn) {
-                "前台服务 + 常驻通知，任何界面都能唤出侧边栏"
-            } else {
-                "已关闭 —— 侧边栏不会出现，进程也可能被回收"
-            },
-            checked = sidebarOn,
-            onCheckedChange = { v ->
-                sidebarOn = v
-                Sidebar.set(a, v)
-            }
-        )
-        if (!notiOk) {
-            HxRow(
-                title = "通知权限未开启",
-                summary = "保活通知发不出去，进程更容易被系统回收 · 点这里去开启",
-                onClick = {
-                    runCatching {
-                        a.startActivity(
-                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(
-                                    android.provider.Settings.EXTRA_APP_PACKAGE,
-                                    a.packageName
-                                )
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
             )
         }
 

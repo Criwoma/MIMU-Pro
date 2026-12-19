@@ -2,6 +2,7 @@ package com.mimu.ui.pro.hook
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -54,6 +55,7 @@ object PrivacyBagHook {
     private const val OP_GPS = 2
     private const val OP_CAMERA = 26
     private const val OP_RECORD_AUDIO = 27
+    private const val ACTION_PRIVACY = "com.mimu.ui.pro.PRIVACY_OP"
 
     /** 操作码 → 文案。只列我们关心的，其余直接忽略（否则弹窗会太吵）。 */
     private val LABEL = mapOf(
@@ -92,7 +94,15 @@ object PrivacyBagHook {
                     }
                 }
             })
-            Hook.log("$TAG: ${cls.name}.startOperation hooked")
+            Hook.hookAllMethods(cls, "finishOperation", object : MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        onFinish(param.thisObject, param.args)
+                    } catch (_: Throwable) {
+                    }
+                }
+            })
+            Hook.log("$TAG: ${cls.name}.startOperation / finishOperation hooked")
         } catch (t: Throwable) {
             Hook.log("$TAG: hook 失败 ${t.javaClass.simpleName}: ${t.message}")
         }
@@ -140,23 +150,23 @@ object PrivacyBagHook {
         return null
     }
 
+    private class OpInfo(val code: Int, val uid: Int, val pkg: String)
+
     /**
-     * 从 startOperation 的参数里尽力认出 (操作码, uid, 包名)。
+     * 从 AppOpsService 的方法参数里尽力认出 (操作码, uid, 包名)。
      *
-     * 8.1 上有三个重载：
-     *   startOperation(Op op, int uid, String packageName, boolean startIfModeDefault)
-     *   startOperation(IBinder clientId, Op op, int uid, String pkg, boolean ...)
-     *   startOperation(int code, int uid, String packageName)
+     * 8.1 上 startOperation / finishOperation 各有三个重载：
+     *   (Op op, int uid, String packageName, ...)
+     *   (IBinder clientId, Op op, int uid, String pkg, ...)
+     *   (int code, int uid, String packageName)
      * 共同的规律：**一定有一个 String 包名**，其它按类型挑。
      */
-    private fun onStart(service: Any?, args: Array<Any?>?) {
-        if (args == null || args.isEmpty()) return
-
+    private fun parse(args: Array<Any?>?): OpInfo? {
+        if (args == null || args.isEmpty()) return null
         var pkg: String? = null
         var opCode = -1
         var uid = -1
         val ints = ArrayList<Int>()
-
         for (a in args) {
             when (a) {
                 is String -> if (pkg == null) pkg = a
@@ -171,7 +181,7 @@ object PrivacyBagHook {
                 }
             }
         }
-        if (pkg == null) return
+        if (pkg == null) return null
         if (opCode < 0) {
             // 没有 Op 对象：按「先 code 后 uid」的顺序取（三个重载都是这个顺序）
             if (ints.size >= 2) {
@@ -183,17 +193,73 @@ object PrivacyBagHook {
         } else if (ints.isNotEmpty()) {
             uid = ints[0]
         }
-        val text = LABEL[opCode] ?: return
-        if (pkg == "android" || pkg == "com.mimu.ui.pro") return
+        if (opCode < 0) return null
+        return OpInfo(opCode, uid, pkg!!)
+    }
 
-        val key = "$pkg|$opCode"
+    private fun onStart(service: Any?, args: Array<Any?>?) {
+        val info = parse(args) ?: return
+        if (info.pkg == "android" || info.pkg == "com.mimu.ui.pro") return
+
+        // ★ 2026-12-19 灵动岛重写：相机不再弹屏幕中央的卡片，改为通知灵动岛亮黄点。
+        if (info.code == OP_CAMERA) {
+            handleCamera(true, info.pkg, contextOf(service))
+            return
+        }
+        val text = LABEL[info.code] ?: return
+
+        val key = "${info.pkg}|${info.code}"
         val now = System.currentTimeMillis()
         val prev = lastShown[key] ?: 0L
         if (now - prev < 3000L) return
         lastShown[key] = now
 
         val ctx = contextOf(service) ?: return
-        main.post { show(ctx, pkg, text) }
+        main.post { show(ctx, info.pkg, text) }
+    }
+
+    private fun onFinish(service: Any?, args: Array<Any?>?) {
+        val info = parse(args) ?: return
+        if (info.code != OP_CAMERA) return
+        if (info.pkg == "android" || info.pkg == "com.mimu.ui.pro") return
+        handleCamera(false, info.pkg, contextOf(service))
+    }
+
+    /**
+     * 相机开关的计数 + 广播。
+     * 为什么要计数：同一个应用可能连续 startOperation 好几次、finishOperation 只调一次；
+     * 以「0→1 才通知开、1→0 才通知关」为准，岛上的黄点才不会一闪一闪。
+     */
+    private val camCounts = HashMap<String, Int>()
+
+    private fun handleCamera(start: Boolean, pkg: String, ctx: Context?) {
+        var change = 0
+        synchronized(camCounts) {
+            val cur = camCounts[pkg] ?: 0
+            if (start) {
+                camCounts[pkg] = cur + 1
+                if (cur == 0) change = 1
+            } else {
+                if (cur <= 1) {
+                    camCounts.remove(pkg)
+                    change = -1
+                } else {
+                    camCounts[pkg] = cur - 1
+                }
+            }
+        }
+        if (change == 0) return
+        val c = ctx ?: return
+        try {
+            c.sendBroadcast(
+                Intent(ACTION_PRIVACY)
+                    .putExtra("op", OP_CAMERA)
+                    .putExtra("on", change > 0)
+                    .putExtra("pkg", pkg)
+            )
+        } catch (t: Throwable) {
+            Hook.log("$TAG: 相机广播失败 ${t.javaClass.simpleName}: ${t.message}")
+        }
     }
 
     // ------------------------------------------------------------------

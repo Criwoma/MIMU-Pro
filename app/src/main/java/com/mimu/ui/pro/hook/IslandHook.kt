@@ -109,6 +109,11 @@ object IslandHook {
     private const val SIDE_SLOP_DP = 14f         // 判定为「侧滑」的水平位移（左、右都算）
     private const val SIDE_COMMIT_RATIO = 0.32f  // 松手时水平位移超过卡片宽度的这个比例才真的移除
 
+    // ★ 2026-12-19 灵动岛重写：相机状态由 PrivacyBagHook（system_server）广播过来。
+    //   岛自己拿不到 AppOps 的调用栈，只能靠系统服务把「谁开了相机」告诉 SystemUI。
+    private const val ACTION_PRIVACY = "com.mimu.ui.pro.PRIVACY_OP"
+    private const val OP_CAMERA = 26
+
     @Volatile private var app: Application? = null
     @Volatile private var statusBar: Any? = null
     @Volatile private var handler: Handler? = null
@@ -138,6 +143,12 @@ object IslandHook {
     @Volatile private var expandedSig = ""       // 展开态内容签名，避免每秒重建打断滚动
     @Volatile private var expandedScroll = 0     // 重建后恢复滚动位置
     @Volatile private var stackSig = ""          // 堆叠态内容签名，避免每秒重建清掉按压态
+
+    // ★ 2026-12-19：正在使用相机的包名集合（可能不止一个应用同时占用）。
+    //   超过 120 秒没有任何广播就自动清空，避免进程被杀 / 广播丢失导致黄点常亮。
+    private val cameraPkgs = java.util.Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var cameraPkg: String? = null
+    @Volatile private var cameraAt = 0L
 
     private val icons = HashMap<String, Drawable?>()
     private val firstSeen = HashMap<String, Long>()       // key -> 首次出现(uptimeMillis)
@@ -609,6 +620,32 @@ object IslandHook {
             log("reset receiver failed: $t")
         }
 
+        // ★ 2026-12-19：接收 system_server 的隐私广播 —— 相机被调用时亮黄点，
+        //   停止时熄灭。只认 op==26（相机），麦克风/定位仍走原来的中心提示卡。
+        try {
+            a.registerReceiver(object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, i: Intent?) {
+                    try {
+                        if (i == null || i.getIntExtra("op", -1) != OP_CAMERA) return
+                        val on = i.getBooleanExtra("on", false)
+                        val pkg = i.getStringExtra("pkg") ?: return
+                        if (on) {
+                            cameraPkgs.add(pkg)
+                            cameraPkg = pkg
+                        } else {
+                            cameraPkgs.remove(pkg)
+                            cameraPkg = cameraPkgs.firstOrNull()
+                        }
+                        cameraAt = SystemClock.uptimeMillis()
+                        queueRefresh()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }, IntentFilter(ACTION_PRIVACY))
+        } catch (t: Throwable) {
+            log("privacy receiver failed: $t")
+        }
+
         val h = Handler(Looper.getMainLooper())
         handler = h
         h.postDelayed(object : Runnable {
@@ -775,67 +812,55 @@ object IslandHook {
             return
         }
 
-        // 自动隐藏的抑制期：通知集合没变化就一直不出现（见 hiddenKeys 注释）
-        hiddenKeys?.let { hk ->
-            if (keysSignature() == hk) return
-            hiddenKeys = null
-            lastActiveAt = SystemClock.uptimeMillis()
-        }
-
-        // ★ 2026-11-29 新增（需求）：**下拉通知栏时岛自动隐藏**。
-        //   岛的意义是"不打扰地看一眼"，使用者主动拉开通知栏时，
-        //   真正的通知列表已经铺满屏幕，岛再压在上面就是重复信息。
-        //   shadeOpen 由 IStatusBar$Stub.onTransact 的事务码维护（见 installShadeWatcher）。
+        // ★ 2026-12-19：新版岛只有一个总开关。旧版「自动隐藏 / 堆叠 / 尺寸 / 背景」
+        //   全部暂时隐藏不读；「下拉通知栏时收起」保留，否则会压住通知列表。
         if (shadeOpen || IslandWindow.shadeExpanded(a)) {
             releaseAll()
             return
         }
 
-        // ★ 2026-11-29 新增：无操作 N 秒自动隐藏（默认 30，可关）。
-        //   计时基准是 lastActiveAt —— 任何一次点击/长按都会把它顶到当下，
-        //   所以"正在看岛"的时候不会突然消失。
-        if (style.autoHideSec > 0) {
-            val idle = SystemClock.uptimeMillis() - lastActiveAt
-            if (holding && idle > style.autoHideSec * 1000L) {
-                log("auto hide after ${style.autoHideSec}s idle")
-                hiddenKeys = keysSignature()
-                releaseAll()
-                return
+        // 相机状态兜底：广播可能丢（system_server 被杀 / 进程重启），120 秒无动静就清掉
+        val now = SystemClock.uptimeMillis()
+        if (cameraPkgs.isNotEmpty() && now - cameraAt > 120_000L) {
+            try {
+                cameraPkgs.clear()
+            } catch (_: Throwable) {
             }
+            cameraPkg = null
         }
-        // ★ 2026-11-21 关键修复：这里原来有一行 `val sb = statusBar ?: return`。
-        //
-        //   statusBar 是 SystemUI 那个 StatusBar 对象的实例，靠 hook 它的构造函数拿到 ——
-        //   这台设备的类名对不上（statusbar.phone.StatusBar 不存在），于是 statusBar 永远是 null，
-        //   refresh() 在第一行就 return 了，**collect() 一次都没被执行过**。
-        //   表现就是：通知来了、日志也没报错、但灵动通知永远不出现。
-        //
-        //   现在通知数据来自自己维护的 notiCache（AOSP 标准回调），
-        //   已经不需要 StatusBar 实例了，所以这个前置条件整个去掉。
+        val cam = cameraPkgs.isNotEmpty()
 
         // null = 读取失败，保持上一轮状态，不误判成「通知栏空了」
-        val list = try {
+        val raw = try {
             collect(a, style)
         } catch (t: Throwable) {
             log("collect: $t")
             null
-        } ?: return
+        }
+        val list: List<Noti> = raw ?: if (cam) emptyList() else return
 
-        holding = list.isNotEmpty()
-        if (list.isEmpty()) {
-            expanded = false
-            wasExpanded = false
-            expandedSig = ""
-            expandedScroll = 0
-            topKey = null
+        if (list.isEmpty() && !cam) {
             releaseAll()
             return
         }
 
+        // ★ 2026-12-19：两个行为开关（设置页可改，默认：打开普通通知后自动消失 / 侧滑删除关闭）
+        val swipeDel = propInt("persist.mimupro.island_swipe_delete", 0) == 1
+        val autoDismiss = propInt("persist.mimupro.island_auto_dismiss", 1) == 1
+        holding = true
         try {
-            render(a, style, list)
+            val items = ArrayList<IslandUi.Item>(5)
+            for (n in list) {
+                if (items.size >= 5) break
+                try {
+                    items.add(uiItem(a, n, style, autoDismiss))
+                } catch (t: Throwable) {
+                    log("uiItem ${n.pkg}: ${t.message}")
+                }
+            }
+            IslandUi.submit(a, IslandUi.Model(items, cam, if (cam) cameraLabel(a) else null, swipeDel))
         } catch (t: Throwable) {
-            log("render: $t")
+            log("island submit: $t")
         }
     }
 
@@ -1197,850 +1222,79 @@ object IslandHook {
         }
     }
 
-    // ------------------------------------------------------------------
-    //  窗口与堆叠容器
-    // ------------------------------------------------------------------
     /**
-     * 真正的堆叠：所有卡片叠在同一个 FrameLayout 里，越靠后越往下错位、越窄越暗，
-     * 只露出一条边；最上层(最后 addView)是当前通知。窗口高度只比单张卡片高一点。
+     * 把一条通知包装成新 UI 的条目（2026-12-19 灵动岛重写）。
+     * 媒体卡优先用 MediaSession 的歌名/歌手/封面/进度；普通通知直接取标题和正文。
      */
-    private fun render(a: Application, s: IslandCfg.Style, list: List<Noti>) {
-        // ★ 记下进入本次渲染前的展开状态：只有「展开态 ↔ 堆叠态」真的切换时才播
-        //   弹出 / 收回动效。内容变化（来新通知、进度刷新）不弹 —— 否则每秒心跳都会弹一下。
-        val wasExpBefore = wasExpanded
-        // 心跳 1s 一次；展开态若每次都重建，正在下滑选择的 ScrollView 会被拆掉、跳回顶部。
-        // 所以展开态只在「通知内容 / 尺寸参数」真变了才重画，并记住滚动位置。
-        if (expanded) {
-            if (!wasExpanded) expandedScroll = 0
-            val sig = list.joinToString(";") {
-                // 媒体卡不带 text（里面是每秒变化的播放时间），否则展开态也每秒重建
-                val body = if (it.media) "" else it.text
-                "${it.key}|${it.title}|$body|" +
-                        (if (it.media) (if (mediaOf(a, it)?.playing == true) "1" else "0") else "-")
-            } +
-                    "|${s.max}|${s.itemDp}|${s.peekDp}|${s.marginDp}|${s.textSp}|" +
-                    "${s.media}|${s.actions}|${s.progress}|${s.timeoutSec}|${s.ignoreSys}"
-            wasExpanded = true
-            // 展开态和堆叠态是两套不同的树，切回来时必须强制重建
-            stackSig = ""
-            if (sig == expandedSig) {
-                // ★★ 2026-11-28 关键修复：这里原来直接 `return` —— 展开状态下
-                //   心跳每秒进来一次、签名没变就直接退出，**进度条再也不刷新**，
-                //   于是"展开后音乐进度停在某一秒"。现在退出前先把进度同步一次：
-                //   只改两根 View 的宽度和一个时间文本，代价可以忽略。
-                IslandWindow.canvas?.let { cv -> syncMediaProgress(a, cv, list) }
-                return
-            }
-            expandedSig = sig
-        } else {
-            wasExpanded = false
-            expandedSig = ""
-            expandedScroll = 0
-        }
-
-        val dm = a.resources.displayMetrics
-        // ★ 2026-11-29：**展开态用独立高度**。
-        //   收起态 92dp 是"扫一眼"的尺寸；展开后要塞下歌名/歌手/进度条/三个播放键，
-        //   两者共用一个值时，展开后的卡片高度不变 → 内容被压扁、控件几乎看不见。
-        //   这里一处切换，下游 ensure()/renderExpanded()/关闭按钮全部自动跟着变。
-        val itemPx = ((if (expanded) s.itemExpDp else s.itemDp) * dm.density).toInt()
-        // 背景开关/模式先落到字段上，卡片取色时要用（见 cardColorNow）
-        bgOn = s.bgOn
-        bgMode = s.bgMode
-
-        val peekPx = (s.peekDp * dm.density).toInt()
-        // ★ 2026-11-21：收起态要「窄」（使用者要短灵动通知），展开态要「宽」（要放内容）。
-        //   以前两者共用一个 marginDp，结果要么岛太宽、要么展开时内容挤成一团。
-        //   现在展开态固定 8dp 贴边，收起态用配置值（默认 52dp → 胶囊约 264px）。
-        val marginDp = if (expanded) 8 else s.marginDp
-        val marginPx = (marginDp * dm.density).toInt()
-        val padPx = (3 * dm.density).toInt()
-        val screenW = dm.widthPixels
-        // ★ 2026-11-28 需求「灵动通知可以调长度、宽度」：
-        //   widthDp > 0 时用使用者设的固定宽度（居中），否则沿用"左右留 margin"的老算法。
-        //   展开态仍然贴边（内容多，撑满更好读）。
-        val winW = if (!expanded && s.widthDp > 0) {
-            (s.widthDp * dm.density).toInt().coerceAtMost(screenW)
-        } else if (marginPx <= 0) {
-            screenW
-        } else {
-            (screenW - marginPx * 2).coerceAtLeast(120)
-        }
-        // ★ 堆叠圆：收起态且不止一条时，右侧留出圆的宽度 —— 使用者要的是
-        //   「一个窄胶囊 + 旁边一个圆」，没有堆叠时这个圆不出现。
-        val badgePx = if (!expanded && list.size > 1) (26 * dm.density).toInt() else 0
-        val baseW = (winW - padPx * 2 - badgePx).coerceAtLeast(100)
-        // 贴在状态栏下面，留 4dp 呼吸
-        val topPx = IslandWindow.statusBarHeight(a) + (4 * dm.density).toInt()
-
-        // 先按「单张卡」开窗，render 完再按真实内容高度 update
-        val stack = IslandWindow.ensure(a, winW, itemPx + padPx * 2, topPx) ?: return
-
-        // ★ 2026-11-28 需求：更透明 + 支持自定义背景（不透明 / 半透明 / 纯背景）。
-        //   实现放在"窗口这一层"，而不是每张卡片各画一遍：
-        //     · 背景图铺满整块画布，卡片改成半透明黑压在上面 —— 一张图一个观感；
-        //     · 透明度（alphaPct）作用在整块画布上，滑杆一拉立刻见效，不用重建卡片。
-        try {
-            stack.alpha = (s.alphaPct / 100f).coerceIn(0.2f, 1f)
-            IslandWindow.applyBackground(a, s)
-        } catch (_: Throwable) {
-        }
-
-        if (expanded) {
-            renderExpanded(
-                a, s, list, stack, itemPx, peekPx, padPx, winW, baseW,
-                pop = !wasExpBefore
-            )
-            return
-        }
-
-        IslandWindow.setBackdrop(false)
-        val shown = list.take(s.max)
-
-        // 内容没变就别重建。心跳是 1 秒一次，以前每次 removeAllViews + 重建全部卡片：
-        //   · 会把「按下态 / 长按计时」一起清掉，正好落在一次点击的 DOWN 与 UP 之间就丢点击；
-        //   · 每秒钟新建几十个 View，白白耗电、耗 CPU（这块手表只有 780mAh）。
-        // 媒体卡片带进度条，把秒数算进签名，进度才会继续走。
-        // 媒体卡片的进度不再算进内容签名：播放时每秒重建整棵叠层，既费电，
-        // 又正好落在一次点击的 DOWN/UP 之间就会把点击吃掉。
-        // 签名只区分「在播 / 暂停」，位置交给 syncMediaProgress 就地刷新。
-        val sigNow = buildString {
-            append(s.max).append('|').append(s.itemDp).append('|').append(s.peekDp)
-            append('|').append(s.marginDp).append('|').append(s.textSp)
-            append('|').append(s.media).append('|').append(s.actions).append('|').append(s.progress)
-            shown.forEach { n ->
-                append('\n').append(n.key).append('|').append(n.title)
-                // ★★ 2026-11-29 修「灵动通知一闪一闪」：
-                //   媒体卡的正文里带播放时间（0:26 / 3:55），**每秒都在变**。
-                //   它进了签名 → 签名每秒不同 → 每秒整块重建卡片 → 肉眼就是闪。
-                //   时间不进签名，进度改由 syncMediaProgress 就地改宽度（不重建视图）。
-                if (!n.media) append('|').append(n.text)
-                if (n.media) append('|').append(if (mediaOf(a, n)?.playing == true) "1" else "0")
-            }
-        }
-        if (sigNow == stackSig) {
-            // 内容没变：只改进度条，其它视图一个都不动（保住按压态与点击）
-            syncMediaProgress(a, stack, shown)
-            return
-        }
-        stackSig = sigNow
-
-        stack.removeAllViews()
-
-        // shown 已按重要度/时间排好，倒序后「最不重要先加=最底层，最重要最后加=最上层」
-        val ordered = shown.asReversed()
-        ordered.forEachIndexed { i, n ->
-            val level = ordered.size - 1 - i     // 0 = 最上层
-            val w = (baseW - level * (5 * dm.density).toInt()).coerceAtLeast(100)
-            val lp = FrameLayout.LayoutParams(w, itemPx, Gravity.TOP or Gravity.START)
-            lp.topMargin = padPx + level * peekPx
-            lp.leftMargin = padPx
-
-            val card = if (n.media && s.media) {
-                buildMediaCard(a, n, mediaOf(a, n), s, itemPx, level, list.size, false)
-            } else {
-                buildNotiCard(a, n, s, itemPx, level, list.size, false)
-            }
-            bindSideSwipe(card, n.key)
-            card.scaleX = (1f - level * 0.035f).coerceAtLeast(0.82f)
-            card.scaleY = (1f - level * 0.035f).coerceAtLeast(0.82f)
-            card.alpha = if (level == 0) 1f else (1f - level * 0.12f).coerceAtLeast(0.5f)
-            stack.addView(card, lp)
-        }
-
-        // ── 堆叠计数圆 ──
-        // ★ 原话：窄灵动通知旁边画一个圆，没有堆叠时这个圆不出现。
-        //   这里做成「蓝色实心圆 + 白色数字」，圆和胶囊等高居中，视觉上像
-        //   灵动通知的「次要活动」。数字超过 9 显示 9+。
-        if (badgePx > 0) {
-            val d = (22 * dm.density).toInt()
-            val badge = TextView(a).apply {
-                text = if (shown.size > 9) "9+" else shown.size.toString()
-                setTextColor(0xFFFFFFFF.toInt())
-                textSize = 9f
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0xFF0A84FF.toInt())
-                    setStroke((1 * dm.density).toInt(), 0x40FFFFFF)
-                }
-            }
-            val blp = FrameLayout.LayoutParams(d, d, Gravity.TOP or Gravity.END)
-            blp.topMargin = padPx + (itemPx - d) / 2
-            blp.rightMargin = padPx
-            stack.addView(badge, blp)
-        }
-
-        val h = itemPx + (shown.size - 1).coerceAtLeast(0) * peekPx + padPx * 2
-        // 刚从展开态收回来 → 播「缩回」；否则只是内容变化，直接改尺寸
-        IslandWindow.updateAnimated(winW, h, if (wasExpBefore) 2 else 0)
-        // 刚建好的树也同步一次播放位置（进度条初值可能与当前进度差半秒）
-        syncMediaProgress(a, stack, shown)
-    }
-
-    /**
-     * 媒体进度就地刷新：只改进度条权重与时间文字，**不重建任何视图**。
-     *
-     * 为什么必须这么做：指纹里带「播放秒数」的旧写法，播歌时每秒把整棵叠层
-     * removeAllViews 再重建一遍 —— 一块 780mAh 的表上这是实打实的耗电，
-     * 而且一旦重建正好落在一次点击的 DOWN 与 UP 之间，点击就丢了。
-     * 现在改成按 tag 找控件原地改数值，开销只有两次 setLayoutParams。
-     */
-    /**
-     * 就地刷新媒体进度（不重建卡片）。
-     *
-     * ★ 2026-11-28：改成只更新 [MediaBar] 与时间文本。
-     *   上一版是靠改两个子 View 的 weight 实现的，换掉视图类型后那段就废了；
-     *   现在一次 findViewWithTag 拿到底层视图，直接把比例/时间塞进去。
-     */
-    private fun syncMediaProgress(a: Application, stack: ViewGroup, list: List<Noti>) {
-        list.forEach { n ->
-            if (!n.media) return@forEach
-            try {
-                val m = mediaOf(a, n) ?: return@forEach
-                if (m.durMs <= 0L) return@forEach
-                val pct = ((m.posMs * 100f) / m.durMs).coerceIn(0f, 100f)
-
-                val mb = stack.findViewWithTag<View>("bar:${n.key}") as? MediaBar
-                mb?.setProgress(pct / 100f, m.playing, m.posMs, m.durMs)
-
-                val timeText = stack.findViewWithTag<View>("time:${n.key}") as? TextView
-                val line = "${ms(m.posMs)} / ${ms(m.durMs)}"
-                if (timeText != null && timeText.text.toString() != line) {
-                    timeText.text = line
-                }
-            } catch (_: Throwable) {
-                // 单张卡片刷新失败不影响其它卡片，更不影响通知栏
-            }
-        }
-    }
-
-    /**
-     * 展开态：按一下堆叠后显示全部通知，放进 ScrollView 里向下滑挑选。
-     * 每张卡片右侧有 ×，侧滑（左右都行）也能关；纵向拖动一律交给 ScrollView 滚动。
-     */
-    private fun renderExpanded(
-        a: Application, s: IslandCfg.Style, list: List<Noti>,
-        stack: FrameLayout, itemPx: Int, peekPx: Int, padPx: Int, winW: Int, baseW: Int, pop: Boolean = false) {
-        val ctx = a
-        val density = ctx.resources.displayMetrics.density
-        stack.removeAllViews()
-        // 展开态需要一块底：否则半透明列表压在桌面 / 应用上，字看不清
-        // ★ 2026-11-21：展开态底板的圆角 20 → 26dp，配合「圆润一点」的要求；
-        //   卡片本身已经是 itemPx 半径的全胶囊，不需要再动
-        IslandWindow.setBackdrop(true, (26 * density).toInt())
-
-        val scroll = IslandScrollView(ctx).apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padPx, padPx, padPx, padPx)
-        }
-
-        box.addView(
-            TextView(ctx).apply {
-                text = "▴ 收起（${list.size} 条 · 向下滑选择 · 侧滑 / × 只关卡片）"
-                setTextColor(Color.argb(220, 150, 205, 255))
-                textSize = (s.textSp - 3).coerceAtLeast(9).toFloat()
-                setPadding((4 * density).toInt(), 0, 0, (6 * density).toInt())
-                isClickable = true
-                setOnClickListener {
-                    expanded = false
-                    queueRefresh()
-                }
-            },
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        val closeW = (22 * density).toInt()
-        list.forEach { n ->
-            val card = if (n.media && s.media) {
-                buildMediaCard(ctx, n, mediaOf(a, n), s, itemPx, 0, list.size, true)
-            } else {
-                buildNotiCard(ctx, n, s, itemPx, 0, list.size, true)
-            }
-            val row = FrameLayout(ctx).apply { tag = n.key }
-            row.addView(
-                card,
-                FrameLayout.LayoutParams(
-                    (baseW - closeW).coerceAtLeast(100), itemPx,
-                    Gravity.TOP or Gravity.START
+    private fun uiItem(a: Application, n: Noti, s: IslandCfg.Style, autoDismiss: Boolean): IslandUi.Item {
+        val m = if (n.media && s.media) mediaOf(a, n) else null
+        val pct = if (n.progressMax > 0) {
+            (n.progressCur.toFloat() / n.progressMax).coerceIn(0f, 1f)
+        } else null
+        val acts = ArrayList<IslandUi.Action>(2)
+        if (s.actions) {
+            for (ac in n.actions) {
+                val label = ac.label.toString().trim()
+                if (label.isEmpty()) continue
+                acts.add(
+                    IslandUi.Action(label, isDestructive(label)) {
+                        try {
+                            ac.intent?.send()
+                        } catch (t: Throwable) {
+                            log("action failed: ${t.message}")
+                        }
+                        hideCard(n.key)
+                    }
                 )
-            )
-            row.addView(
-                TextView(ctx).apply {
-                    text = "×"
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.argb(225, 255, 165, 165))
-                    textSize = (s.textSp + 2).toFloat()
-                    background = roundedBg(closeW, density, 0x33FFFFFF.toInt())
-                    isClickable = true
-                    setOnClickListener { hideCard(n.key) }
-                },
-                FrameLayout.LayoutParams(closeW, closeW, Gravity.TOP or Gravity.END).apply {
-                    topMargin = (3 * density).toInt()
-                }
-            )
-            // 侧滑整行关闭：手势挂在卡片上（它自己会处理 DOWN），平移的是整行（卡片 + ×）。
-            // 横向手势和纵向滚动天然不冲突，所以展开态不需要再靠「快速 / 时间窗」来猜意图。
-            bindSideSwipe(card, n.key, row)
-            box.addView(
-                row,
-                LinearLayout.LayoutParams(baseW, itemPx).apply {
-                    setMargins(0, 0, 0, peekPx)
-                }
-            )
-        }
-
-        scroll.addView(
-            box,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        scroll.onScroll = { expandedScroll = it }
-        stack.addView(
-            scroll,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        if (expandedScroll > 0) {
-            scroll.post {
-                try {
-                    scroll.scrollTo(0, expandedScroll)
-                } catch (_: Throwable) {
-                }
             }
         }
-
-        val wanted = padPx * 2 + (itemPx + peekPx) * list.size + (30 * density).toInt()
-        val maxH = (a.resources.displayMetrics.displayHeight()).toInt()
-        // 刚展开 → 播「弹出」；其余（内容变化）直接改尺寸
-        IslandWindow.updateAnimated(winW, wanted.coerceAtMost(maxH), if (pop) 1 else 0)
-
-        // ★ 2026-11-21 反馈「展开的时候不够美观，还卡」。
-        //   原来只有窗口尺寸在变，里面的内容是一下子出现的 —— 看着像"啪"地糊上去。
-        //   这里补一段内容层的入场：从顶部为轴心、纵向压到 80% 再弹回来，
-        //   同时淡入。用 ViewPropertyAnimator（跑在 RenderThread 上，不占主线程），
-        //   所以不会加重展开时的卡顿。
-        if (pop) {
-            // ★ 2026-11-21 第二次改：上一版用 scaleY(0.80→1) 做入场，有两个问题 ——
-            //   ① 纵向缩放会把文字压扁再弹回，看着"软"；
-            //   ② 缩放整个子树要重新栅格化，和窗口尺寸补间撞在一起就是卡顿源。
-            //   现在只做 alpha + 6dp 位移：两者都在 RenderThread 上合成，
-            //   不触发布局、不重绘内容，主线程只发一条动画指令。
-            stack.alpha = 0f
-            stack.translationY = -6 * density
-            stack.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(180)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f))
-                .start()
-        }
-    }
-
-    private fun android.util.DisplayMetrics.displayHeight(): Int =
-        (heightPixels * 0.66f).toInt()
-
-    // ------------------------------------------------------------------
-    //  卡片：普通通知
-    // ------------------------------------------------------------------
-    private fun buildNotiCard(
-        ctx: Context, n: Noti, s: IslandCfg.Style,
-        itemPx: Int, level: Int, total: Int, expandedMode: Boolean
-    ): View {
-        val dm = ctx.resources.displayMetrics
-        val density = dm.density
-        val pad = (10 * density).toInt()
-        // ★ 2026-11-29：封面不再跟着卡片高度线性放大。
-        //   展开态卡片从 92 → 164dp 后，0.46 的系数把封面撑到 75dp，
-        //   一张图占了卡片一半，歌名反倒被挤。改成封顶 52dp（约 0.32 比例）。
-        val iconPx = (itemPx * 0.32f).toInt().coerceIn(28, (52 * density).toInt())
-        val interactive = expandedMode || level == 0
-
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(pad, (6 * density).toInt(), pad, (6 * density).toInt())
-            background = roundedBg(itemPx, density)
-            isClickable = true
-            isLongClickable = true
-        }
-
-        // 通知自带颜色 → 左侧色条
-        if (n.color != 0) {
-            card.addView(View(ctx).apply { setBackgroundColor(n.color) },
-                LinearLayout.LayoutParams((3 * density).toInt(), itemPx - (12 * density).toInt()))
-        }
-
-        card.addView(
-            ImageView(ctx).apply {
-                setImageDrawable(n.icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            },
-            LinearLayout.LayoutParams(iconPx, iconPx).apply {
-                setMargins((4 * density).toInt(), 0, (9 * density).toInt(), 0)
-            }
-        )
-
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        top.addView(
-            TextView(ctx).apply {
-                text = n.title
-                setTextColor(Color.WHITE)
-                textSize = s.textSp.toFloat()
-                typeface = Typeface.DEFAULT_BOLD
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        // 顶层卡直接告诉你「还有一堆」，点一下就能展开全部
-        val badge = when {
-            !expandedMode && level == 0 && total > 1 -> "共 $total 条 ▾"
-            else -> SimpleDateFormat("HH:mm", Locale.US).format(Date(n.time))
-        }
-        top.addView(
-            TextView(ctx).apply {
-                text = badge
-                setTextColor(Color.argb(170, 235, 235, 235))
-                textSize = (s.textSp - 4).coerceAtLeast(8).toFloat()
-            },
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        col.addView(top, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        col.addView(
-            TextView(ctx).apply {
-                text = n.text
-                setTextColor(Color.argb(210, 232, 232, 232))
-                textSize = (s.textSp - 3).coerceAtLeast(9).toFloat()
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        // ★ 2026-11-29 新增：**非媒体通知的进度条**（下载类）。
-        //   VIA 浏览器的下载通知带 EXTRA_PROGRESS / EXTRA_PROGRESS_MAX，
-        //   以前只在卡片上显示一行"正在下载 45%"，看不见进度本身。
-        //   这里复用 MediaBar（同一套蓝青渐变 + 三颗小球），把 pct 喂进去、
-        //   playing=false 就不会自驱动画，静止停在当前进度。
-        try {
-            val maxP = n.progressMax
-            val curP = n.progressCur
-            if (!n.media && maxP > 0 && curP in 0..maxP) {
-                val bar = MediaBar(ctx).apply {
-                    tag = "bar:${n.key}"
-                    setProgress(curP.toFloat() / maxP.toFloat(), false, 0L, 0L)
-                }
-                col.addView(bar, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, (7 * density).toInt().coerceAtLeast(4)
-                ).apply { setMargins(0, (4 * density).toInt(), 0, 0) })
-            }
-        } catch (_: Throwable) {
-        }
-
-        if (interactive && n.actions.isNotEmpty()) {
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            n.actions.forEach { ac ->
-                // ★ 2026-11-21 反馈「挂断控件太小、太丑」。
-                //   旧版是 9sp 字 + 上下 2dp 内边距，实际高度不到 18dp，
-                //   在 184dp 的表盘上几乎点不中；颜色又是统一的淡蓝，
-                //   「挂断」这种危险操作和「接听」长得一样，容易误触。
-                //   现在：字 13sp、上下 7dp（高度约 30dp）、最小高 30dp；
-                //   挂断/拒接类单独用红底白字，其他保持半透明白底蓝字。
-                val label = ac.label?.toString()?.ifEmpty { "操作" } ?: "操作"
-                val lower = label.lowercase()
-                val isEnd = label.contains("挂断") || label.contains("拒接") ||
-                        label.contains("结束") || lower.contains("end") ||
-                        lower.contains("hang") || lower.contains("decline")
-                val bgColor = if (isEnd) 0xE6FF3B30.toInt() else 0x66FFFFFF.toInt()
-                val fgColor = if (isEnd) 0xFFFFFFFF.toInt() else 0xFF9EC5FF.toInt()
-
-                val b = TextView(ctx).apply {
-                    text = label
-                    setTextColor(fgColor)
-                    textSize = (s.textSp - 1).coerceAtLeast(11).toFloat()
-                    background = roundedBg((15 * density).toInt(), density, bgColor)
-                    setPadding((13 * density).toInt(), (7 * density).toInt(),
-                        (13 * density).toInt(), (7 * density).toInt())
-                    minHeight = (30 * density).toInt()
-                    gravity = Gravity.CENTER
-                    isClickable = true
-                    setOnClickListener { try { ac.intent?.send() } catch (_: Throwable) {} }
-                }
-                row.addView(b, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, (4 * density).toInt(), (8 * density).toInt(), 0) })
-            }
-            col.addView(row, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-
-        card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bindCardClicks(card, n, expandedMode)
-        return card
-    }
-
-    // ------------------------------------------------------------------
-    //  卡片：媒体（封面 / 歌名 / 进度 / 播放控制）
-    // ------------------------------------------------------------------
-    private fun buildMediaCard(
-        ctx: Context, n: Noti, m: Media?, s: IslandCfg.Style,
-        itemPx: Int, level: Int, total: Int, expandedMode: Boolean
-    ): View {
-        val density = ctx.resources.displayMetrics.density
-        val pad = (9 * density).toInt()
-        // ★ 2026-11-29：展开态封面不再占满卡片高度。
-        //   164dp 的卡片里封面会是 150dp 见方 —— 一张图吃掉半个岛。
-        //   收起态保持原样（胶囊高度就是图的高度），展开态封顶 56dp。
-        val cover = if (expandedMode) {
-            minOf(itemPx - (14 * density).toInt(), (56 * density).toInt()).coerceAtLeast(30)
-        } else {
-            (itemPx - (14 * density).toInt()).coerceAtLeast(30)
-        }
-        val interactive = expandedMode || level == 0
-
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(pad, (5 * density).toInt(), pad, (5 * density).toInt())
-            background = roundedBg(itemPx, density)
-            isClickable = true
-            isLongClickable = true
-        }
-
-        card.addView(
-            ImageView(ctx).apply {
-                if (m?.art != null) setImageBitmap(m.art) else setImageDrawable(n.icon)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = roundedBg(cover, density, 0x22FFFFFF.toInt())
-                clipToOutline = true
-            },
-            LinearLayout.LayoutParams(cover, cover).apply {
-                setMargins(0, 0, (10 * density).toInt(), 0)
-            }
-        )
-
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-
-        val titleRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        titleRow.addView(
-            TextView(ctx).apply {
-                text = m?.title ?: n.title
-                setTextColor(Color.WHITE)
-                textSize = s.textSp.toFloat()
-                typeface = Typeface.DEFAULT_BOLD
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        if (!expandedMode && level == 0 && total > 1) {
-            titleRow.addView(
-                TextView(ctx).apply {
-                    text = "共 $total 条 ▾"
-                    setTextColor(Color.argb(170, 235, 235, 235))
-                    textSize = (s.textSp - 4).coerceAtLeast(8).toFloat()
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-        col.addView(titleRow, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        col.addView(
-            TextView(ctx).apply {
-                text = m?.artist ?: n.appLabel
-                setTextColor(Color.argb(205, 230, 230, 230))
-                textSize = (s.textSp - 3).coerceAtLeast(9).toFloat()
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        // 进度条：weight 按比例分配，避免依赖未测量的宽度
-        if (s.progress && m != null && m.durMs > 0) {
-            val pct = ((m.posMs * 100f) / m.durMs).coerceIn(0f, 100f)
-            // ★ 2026-11-28 重做进度条：
-            //   ① 从 3dp 加粗到 6dp（原来细得像一条分隔线，看不出是进度）；
-            //   ② 用自绘 View 在推进端画 3 颗小球，随进度往前"推"，播放时持续滚动 ——
-            //      这一套同时适用于播放进度 / 下载进度（见 MediaBar 的注释）；
-            //   ③ tag 仍是 `bar:<key>`，syncMediaProgress 靠它就地刷新，不重建卡片。
-            val bar = MediaBar(ctx).apply {
-                tag = "bar:${n.key}"
-                // 高度由下面 addView 的 LayoutParams 决定（View.height 是只读的 getter）
-                setProgress(pct / 100f, m.playing, m.posMs, m.durMs)
-            }
-            col.addView(bar, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (9 * density).toInt().coerceAtLeast(6)
-            ).apply { setMargins(0, (5 * density).toInt(), 0, (1 * density).toInt()) })
-
-            col.addView(
-                TextView(ctx).apply {
-                    tag = "time:${n.key}"
-                    text = "${ms(m.posMs)} / ${ms(m.durMs)}"
-                    setTextColor(Color.argb(160, 220, 220, 220))
-                    textSize = (s.textSp - 5).coerceAtLeast(8).toFloat()
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-
-        // ★ 2026-11-28 需求：**控件只在展开态显示**。
-        //   收起态的胶囊本来就只有 92dp 高，塞三个按钮会挤掉歌名；
-        //   而且收起态的主操作是"点一下打开应用"，按钮反而容易误触。
-        if (!expandedMode) {
-            card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            bindCardClicks(card, n, expandedMode)
-            return card
-        }
-
-        // 上一首 / 播放·暂停 / 下一首
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        // ★ 2026-11-29：按钮从 0.26 缩到 0.20，右边距 12 → 8dp。
-        //   164dp 的卡片里三个按钮原来排到右边缘外，第三个（下一首）会被裁掉。
-        val btnPx = (itemPx * 0.20f).toInt().coerceIn(22, (34 * density).toInt())
-        val playing = m?.playing == true
-        val specs = arrayOf(
-            android.R.drawable.ic_media_previous,
-            if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-            android.R.drawable.ic_media_next
-        )
-        specs.forEachIndexed { which, res ->
-            val b = ImageButton(ctx).apply {
-                setImageResource(res)
-                background = null
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                isClickable = interactive
-                isEnabled = interactive
-                alpha = if (interactive) 1f else 0.6f
-                if (interactive) {
-                    setOnClickListener { control(n, which) }
-                }
-            }
-            row.addView(b, LinearLayout.LayoutParams(btnPx, btnPx).apply {
-                setMargins(0, (2 * density).toInt(), (8 * density).toInt(), 0)
-            })
-        }
-        col.addView(row, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bindCardClicks(card, n, expandedMode)
-        return card
-    }
-
-    /** 堆叠态：点任意卡片 = 展开全部；展开态：点 = 打开对应通知。 */
-    private fun bindCardClicks(card: View, n: Noti, expandedMode: Boolean) {
-        card.setOnClickListener {
-            lastActiveAt = SystemClock.uptimeMillis()
-            log("card click (expandedMode=$expandedMode, key=${n.key})")
-            // ★ 2026-11-29 按新的交互定义改回：**点击 = 展开**。
-            //   岛的第一职责是"看一眼、再决定"，不是"一点就跳走"——
-            //   跳转放到长按（明确的意图），打开应用仍由长按 / 展开后的卡片负责。
-            if (expandedMode) {
+        return IslandUi.Item(
+            key = n.key,
+            appLabel = n.appLabel.toString(),
+            title = (m?.title ?: n.title).toString(),
+            text = (m?.artist ?: n.text).toString(),
+            time = n.time,
+            icon = n.icon,
+            color = n.color,
+            media = n.media,
+            art = m?.art,
+            playing = m?.playing ?: false,
+            posMs = m?.posMs ?: 0L,
+            durMs = m?.durMs ?: 0L,
+            progressPct = pct,
+            actions = acts,
+            onOpen = {
                 openNotification(n)
-            } else {
-                expanded = true
-                topKey = n.key
-                queueRefresh()
-                log("stack expanded by tap")
-            }
-        }
-        card.setOnLongClickListener {
-            lastActiveAt = SystemClock.uptimeMillis()
-            log("card long press (expandedMode=$expandedMode, key=${n.key})")
-            if (expandedMode) {
-                hideCard(n.key)
-            } else {
-                // 收起态长按 = 直接打开该通知对应的应用
-                openNotification(n)
-            }
-            true
-        }
-    }
-
-    /**
-     * 侧滑（左或右）：只把这张卡片从灵动通知移除。
-     * 绝不调用 NotificationManager.cancel / deleteIntent.send —— 通知栏里的通知原封不动。
-     *
-     * 堆叠态的卡片和展开态的列表行共用这一套：
-     *   · 只认「水平位移够大、且明显大于纵向位移」的手势，纵向拖动仍然归 ScrollView 滚动；
-     *   · DOWN / 未判定的 MOVE / 未提交的 UP 一律返回 false，点击与长按完全不受影响
-     *     （这也是坑：# 提前 setPressed(false) 会把点击吃掉，见下面 UP 分支的注释）。
-     *
-     * @param v      挂手势的视图（必须是自己会处理 DOWN 的那个，否则事件根本到不了这里）
-     * @param moving 真正跟着手指平移、跟着淡出的视图。展开态里手势挂在卡片上，
-     *               但要让「卡片 + ×」整行一起走，所以两者分开传。
-     */
-    private fun bindSideSwipe(v: View, key: String, moving: View = v) {
-        val density = v.resources.displayMetrics.density
-        val slop = SIDE_SLOP_DP * density
-        var x0 = 0f
-        var y0 = 0f
-        var baseAlpha = 1f
-        var baseScaleX = 1f
-        var baseScaleY = 1f
-        var active = false
-        var swiping = false
-
-        v.setOnTouchListener { _, ev ->
-            try {
-                when (ev.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        // 排查「点不动」用：能到这一行说明事件已经进了卡片
-                        if (IslandWindow.touchDebugOn()) {
-                            log("card touch DOWN $key @${ev.x.toInt()},${ev.y.toInt()}")
-                        }
-                        // ★ 必须用 rawX / rawY（屏幕坐标），不能用 ev.x / ev.y：
-                        //   ev.x 是这个视图的局部坐标，视图一旦被 translationX 平移，
-                        //   后续事件的 ev.x 会跟着反向补偿 —— dx 越算越小、卡片「黏住」不动，
-                        //   松手时 dx 也回不到阈值，侧滑永远提交不了（2026-11-14 踩到）。
-                        x0 = ev.rawX
-                        y0 = ev.rawY
-                        baseAlpha = moving.alpha
-                        // 按下反馈：卡片整体缩到 97%。没有这层反馈时使用者会觉得「点不动」
-                        baseScaleX = moving.scaleX
-                        baseScaleY = moving.scaleY
-                        pressScale(moving, baseScaleX, baseScaleY, down = true)
-                        active = true
-                        swiping = false
-                        false
-                    }
-                    MotionEvent.ACTION_MOVE -> if (!active) false else {
-                        val dx = ev.rawX - x0
-                        val adx = Math.abs(dx)
-                        val ady = Math.abs(ev.rawY - y0)
-                        // 横向为主才认：|dx| 过阈值且明显大于 |dy|，否则一律交回给滚动 / 点击
-                        if (!swiping && adx > slop && adx > ady * 1.4f) {
-                            swiping = true
-                            try {
-                                // 手势归我们了，别让外面的 ScrollView 抢走纵向解释权
-                                v.parent?.requestDisallowInterceptTouchEvent(true)
-                            } catch (_: Throwable) {
-                            }
-                        }
-                        if (swiping) {
-                            moving.translationX = dx
-                            val w = moving.width.coerceAtLeast(1)
-                            moving.alpha = (baseAlpha - adx / (w * 1.6f)).coerceAtLeast(0.35f)
-                            true
-                        } else false
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        val was = swiping
-                        active = false
-                        swiping = false
-                        // 松开就回到原始大小（先恢复，再决定是点击还是吃掉抬起）
-                        pressScale(moving, baseScaleX, baseScaleY, down = false)
-                        if (!was) {
-                            // ★ 绝对不能在这里 setPressed(false)（踩过的坑，现象是「点了没反应」）：
-                            //   OnTouchListener 比 View.onTouchEvent 先执行，而
-                            //   View.onTouchEvent(ACTION_UP) 里点击的分支是
-                            //     if ((mPrivateFlags & PFLAG_PRESSED) != 0 || prepressed) { ... performClick() }
-                            //   提前清掉按下态 → 这个 if 不成立 → 一次点击都发不出来。
-                            //   不打算吃掉抬起时直接返回 false，让 View 自己收尾。
-                            false
-                        } else {
-                            // 真正在滑动：这条手势归我们，清掉按下态避免松手时误触发点击
-                            moving.isPressed = false
-                            val w = moving.width.coerceAtLeast(1)
-                            val dx = ev.rawX - x0
-                            val commit = ev.actionMasked == MotionEvent.ACTION_UP &&
-                                    Math.abs(dx) > w * SIDE_COMMIT_RATIO
-                            val reduced = StylePref.reducedMotionSystem()
-                            val ip = PathInterpolator(
-                                MotionSpec.EASE_OUT_X1, MotionSpec.EASE_OUT_Y1,
-                                MotionSpec.EASE_OUT_X2, MotionSpec.EASE_OUT_Y2
-                            )
-                            if (commit) {
-                                // 顺着手指的方向甩出去，动画结束才从数据源移除；通知栏始终不动
-                                val dir = if (dx > 0f) 1f else -1f
-                                moving.animate()
-                                    .translationX(dir * w.toFloat())
-                                    .alpha(0f)
-                                    .setDuration(if (reduced) MotionSpec.REDUCED_MS else MotionSpec.STANDARD_MS)
-                                    .setInterpolator(ip)
-                                    .withEndAction { hideCard(key) }
-                                    .start()
-                            } else {
-                                // 没滑够 / 取消：从当前呈现值弹回，不瞬间归零
-                                moving.animate()
-                                    .translationX(0f).alpha(baseAlpha)
-                                    .setDuration(MotionSpec.HINT_MS)
-                                    .setInterpolator(ip)
-                                    .start()
-                            }
-                            true        // 吃掉这次抬起，避免侧滑后又误触发点击
-                        }
-                    }
-                    else -> false
+                // ★ 2026-12-19：普通通知点开后自动解除岛上的状态（媒体 / 常驻 / 进度类保留）
+                if (autoDismiss && !n.media && !n.persistent && n.progressMax <= 0) {
+                    hideCard(n.key)
                 }
-            } catch (_: Throwable) {
-                false
-            }
-        }
+            },
+            onMediaControl = { which -> control(n, which) },
+            onDismiss = { hideCard(n.key) }
+        )
     }
 
-    /**
-     * 按下 / 松开的缩放反馈。
-     *
-     * 只动 scale，不动 alpha —— alpha 在侧滑过程中另有用途（跟手淡出），
-     * 两边都改会互相打架。基准值从按下那一刻的 scale 取，所以叠层里
-     * 下层卡片本来就缩放过的比例不会被这层反馈破坏。
-     */
-    private fun pressScale(v: View, baseX: Float, baseY: Float, down: Boolean) {
-        try {
-            val reduced = StylePref.reducedMotionSystem()
-            val target = if (down) MotionSpec.PRESS_SCALE else 1f
-            v.animate()
-                .scaleX(baseX * target)
-                .scaleY(baseY * target)
-                .setDuration(if (down) MotionSpec.PRESS_MS else MotionSpec.HINT_MS)
-                .setInterpolator(
-                    if (reduced) null else PathInterpolator(
-                        MotionSpec.EASE_OUT_X1, MotionSpec.EASE_OUT_Y1,
-                        MotionSpec.EASE_OUT_X2, MotionSpec.EASE_OUT_Y2
-                    )
-                )
-                .start()
+    /** 红色危险按钮的判定：挂断 / 拒接 / 结束之类会中断对方的操作。 */
+    private fun isDestructive(label: String): Boolean {
+        val l = label.lowercase()
+        return l.contains("挂断") || l.contains("拒接") || l.contains("结束") ||
+                l.contains("拒绝") || l.contains("end") || l.contains("hang") ||
+                l.contains("decline")
+    }
+
+    private fun cameraLabel(a: Application): String? {
+        val pkg = cameraPkg ?: cameraPkgs.firstOrNull() ?: return null
+        return try {
+            val pm = a.packageManager
+            val name = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            "$name 正在使用相机"
         } catch (_: Throwable) {
+            pkg
         }
     }
 
+    /** 只把这条通知从岛上移除（通知栏原封不动）。 */
     private fun hideCard(key: String) {
         hidden.add(key)
         if (topKey == key) topKey = null
@@ -2048,29 +1302,6 @@ object IslandHook {
         log("card swiped away, notification kept: $key")
     }
 
-    /**
-     * 展开态容器：纵向拖动全部交给 ScrollView（向下滑选择），
-     * 横向手势由每一行的 bindSideSwipe 处理 —— 两者方向正交，不会互相抢，
-     * 所以这里不需要任何拦截逻辑，只负责把滚动位置报出去（重建后要恢复）。
-     */
-    private class IslandScrollView(ctx: Context) : ScrollView(ctx) {
-        var onScroll: ((Int) -> Unit)? = null
-
-        override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
-            try {
-                super.onScrollChanged(l, t, oldl, oldt)
-            } catch (_: Throwable) {
-            }
-            try {
-                onScroll?.invoke(t)
-            } catch (_: Throwable) {
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------
-    //  小工具
-    // ------------------------------------------------------------------
     /**
      * 监听「通知栏被拉下 / 收起」（2026-11-29 新增）。
      *
@@ -2157,160 +1388,6 @@ object IslandHook {
     }
 
     /**
-     * 有自定义背景时，卡片要半透明，否则背景图被卡片整块盖住等于没设。
-     * 这两个值在每次 render 开头按配置刷新（见 [bgCardAlpha]）。
-     */
-    @Volatile private var bgOn = false
-    @Volatile private var bgMode = 1
-
-    private fun cardColorNow(): Int = when {
-        !bgOn -> viewTokens(StylePref.system()).cardBg
-        // 纯背景模式给得更透（要让图完整露出来）；带蒙版的模式留一点黑保证字能读
-        // 注意：0x4D000000 / 0xB3000000 超过 Int 范围，必须 toInt()
-        bgMode == 2 -> 0x4D000000.toInt()
-        else -> 0xB3000000.toInt()
-    }
-
-    /**
-     * MediaBar —— 灵动通知里的进度条（2026-11-28 重做）。
-     *
-     * ══════════════════════════════════════════════════════════════════
-     *  为什么要自己画
-     * ══════════════════════════════════════════════════════════════════
-     *  ① 上一版是"两个 View 按 weight 分配宽度"，只能做一条 3dp 的细线 ——
-     *     在 92dp 高的媒体卡里几乎看不见。
-     *  ② 使用者要"几颗小球跟着推动"：这需要沿推进端画几个带相位差的圆，
-     *     用 View 拼是拼不出来的，必须上 Canvas。
-     *
-     *  ★ 这一套是**通用进度条**，不只为播放：
-     *    调用方只要给 `progress`（0..1）+ `playing`，就能用于
-     *    播放进度、下载进度、充电动画等任何"正在进行"的进度场景。
-     *  ★ 小球只在播放中才动（`playing=true` 时 onDraw 里 postInvalidateOnAnimation），
-     *    暂停时立刻静止 —— 静止状态零重绘，省电。
-     */
-    private class MediaBar(ctx: Context) : View(ctx) {
-
-        private var progress = 0f
-        private var playing = false
-        private var posMs = 0L
-        private var durMs = 0L
-
-        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x3DFFFFFF
-            style = Paint.Style.FILL
-        }
-        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
-        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
-        private val rect = RectF()
-
-        /**
-         * ★ 2026-11-28：播放中**自驱重绘**。
-         *
-         *   原来只有在 setProgress 收到新值时才 invalidate，而心跳是 1 秒一次 ——
-         *   小球的相位和进度都只在这 1 秒里跳一下，观感就是"卡住不动"。
-         *   现在播放状态挂一个逐帧回调：位置按 uptime 推算（不依赖下一次回调），
-         *   每一帧都重绘。暂停/停止时立刻摘掉回调，静止时零开销。
-         */
-        private val frameTick = object : Runnable {
-            override fun run() {
-                if (!playing) return
-                invalidate()
-                postInvalidateOnAnimation()
-            }
-        }
-
-        private fun startFrames() {
-            removeCallbacks(frameTick)
-            postInvalidateOnAnimation()
-            post(frameTick)
-        }
-
-        private fun stopFrames() {
-            removeCallbacks(frameTick)
-        }
-
-        override fun onDetachedFromWindow() {
-            stopFrames()
-            super.onDetachedFromWindow()
-        }
-
-        fun setProgress(p: Float, play: Boolean, pos: Long, dur: Long) {
-            val np = p.coerceIn(0f, 1f)
-            // 只在真的变了才 invalidate：心跳每秒一次，静止时一次都不重绘
-            if (np == progress && play == playing && pos == posMs && dur == durMs) return
-            val wasPlaying = playing
-            progress = np
-            playing = play
-            posMs = pos
-            durMs = dur
-            if (play && !wasPlaying) startFrames() else if (!play && wasPlaying) stopFrames()
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            if (w <= 0f || h <= 0f) return
-            val r = h / 2f
-
-            // 轨道
-            rect.set(0f, 0f, w, h)
-            canvas.drawRoundRect(rect, r, r, trackPaint)
-
-            // 已播放部分：蓝色 → 青色渐变（比纯色更有"流动"感）
-            val fw = (w * progress).coerceAtLeast(if (progress > 0f) h else 0f)
-            if (fw > 0f) {
-                fillPaint.shader = LinearGradient(
-                    0f, 0f, w.coerceAtLeast(1f), 0f,
-                    intArrayOf(0xFF4C8DF6.toInt(), 0xFF5FD4FF.toInt()),
-                    null, Shader.TileMode.CLAMP
-                )
-                rect.set(0f, 0f, fw, h)
-                canvas.drawRoundRect(rect, r, r, fillPaint)
-            }
-
-            // 三颗小球：贴着推进端往前"推"，播放时按时间相位前后摆动
-            val phase = if (playing) {
-                ((SystemClock.uptimeMillis() % 900L) / 900f)
-            } else 0f
-            val dotR = h * 0.72f
-            for (i in 0 until 3) {
-                // 小球依次落后，越往后越小越淡 —— 像被推着走的一串气泡
-                val back = i * (h * 1.55f)
-                val wobble = if (playing) (kotlin.math.sin((phase + i * 0.28f) * 2 * Math.PI).toFloat() * h * 0.22f) else 0f
-                val cx = (fw - back + wobble).coerceIn(dotR, w - dotR)
-                dotPaint.color = when (i) {
-                    0 -> 0xFFFFFFFF.toInt()
-                    1 -> 0xB3C9E8FF.toInt()
-                    else -> 0x66C9E8FF.toInt()
-                }
-                canvas.drawCircle(cx, h / 2f, dotR * (1f - i * 0.18f), dotPaint)
-            }
-
-            // 播放中才继续要下一帧；暂停时到此为止
-            if (playing) postInvalidateOnAnimation()
-        }
-    }
-
-    private fun roundedBg(
-        itemPx: Int, density: Float,
-        color: Int = cardColorNow()
-    ): GradientDrawable = GradientDrawable().apply {
-        setColor(color)
-        val tk = viewTokens(StylePref.system())
-        cornerRadius = (tk.cardRadiusDp * density).coerceAtMost(itemPx / 2f)
-    }
-
-    private fun ms(v: Long): String {
-        val sec = (v / 1000L).coerceAtLeast(0L)
-        return "%d:%02d".format(Locale.US, sec / 60L, sec % 60L)
-    }
-
-    /**
      * 收自己的窗口。系统那张 Dialog 我们不碰：它本来就被 show() 拦掉了，
      * 也从没被我们创建过，所以不需要"还原"。
      */
@@ -2324,7 +1401,16 @@ object IslandHook {
         // 清掉签名强制重画一遍，否则会被「内容没变」的短路跳过，窗口高度就少了。
         stackSig = ""
         topKey = null
-        IslandWindow.hide()
+        IslandUi.hide()
+    }
+
+    /** 读系统属性（新 UI 的两个行为开关由设置页写在这里）。 */
+    private fun propInt(key: String, def: Int): Int = try {
+        val cl = Class.forName("android.os.SystemProperties")
+        val get = cl.getMethod("get", String::class.java, String::class.java)
+        (get.invoke(null, key, def.toString()) as? String)?.trim()?.toIntOrNull() ?: def
+    } catch (_: Throwable) {
+        def
     }
 
     private fun log(s: String) {

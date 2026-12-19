@@ -85,10 +85,6 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
         }
         WHint("本应用需要 Root 权限才能使用：启动时会自动检测，未获取或未授权时会弹窗拦截，请先在 Root 管理器中为 MIMU Pro 授权。")
 
-        // ── 诊断 ──
-        AASection("诊断")
-        AAiDiag(a)
-
         // ── 致谢 ──
         AASection("开源致谢")
         WHint(AboutData.creditsSummary())
@@ -247,41 +243,6 @@ private fun AAiKv(k: String, v: String) {
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 2
         )
-    }
-}
-
-/** 诊断：一枚主按钮 + 结果文本。 */
-@Composable
-private fun AAiDiag(a: MainActivity) {
-    var report by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-
-    WCard {
-        Column(Modifier.padding(12.dp)) {
-            // ★ 2026-12-06：AI 版的按钮统一换成 AiCapsule（34dp 胶囊，见 AiButtons.kt）。
-            //   采集过程中直接禁用，比"文字变成采集中…还能再点"更清楚。
-            AiCapsule(
-                text = if (busy) "采集中…" else "采集状态",
-                primary = true,
-                enabled = !busy
-            ) {
-                if (!busy) {
-                    busy = true
-                    report = "采集中…"
-                    Root.exec(AboutData.diagCommand(), dedupKey = "ai:about-diag") { out ->
-                        report = out.ifBlank { "(没有输出)" }
-                        busy = false
-                    }
-                }
-            }
-            if (report.isNotEmpty() && report != "采集中…") {
-                Spacer(Modifier.height(8.dp))
-                BasicText(
-                    text = report.take(1200),
-                    style = TextStyle(fontSize = 11.5.sp, color = WC.sub)
-                )
-            }
-        }
     }
 }
 

@@ -683,99 +683,45 @@ private fun styleIcon(s: UiStyle): ImageVector = when (s) {
 private fun WIsland(a: MainActivity, back: () -> Unit) {
     val p = a.prefs()
     var on by remember { mutableStateOf(p.getBoolean("island_on", true)) }
-    var media by remember { mutableStateOf(p.getBoolean("island_media", true)) }
-    var ignoreSys by remember { mutableStateOf(p.getBoolean("island_ignore_sys", true)) }
-    var max by remember { mutableStateOf(p.getInt("island_max", IslandCfg.DEF_MAX)) }
-    var item by remember { mutableStateOf(p.getInt("island_item", IslandCfg.DEF_ITEM)) }
-    var timeout by remember { mutableStateOf(p.getInt("island_timeout", IslandCfg.DEF_TIMEOUT)) }
-    // ★ 2026-11-28 新增：宽度 / 透明度 / 自定义背景（与 MIMUX 那份一一对应）
-    var width by remember { mutableStateOf(p.getInt("island_width", IslandCfg.DEF_WIDTH)) }
-    var alphaPct by remember { mutableStateOf(p.getInt("island_alpha", IslandCfg.DEF_ALPHA)) }
-    var bgOn by remember { mutableStateOf(p.getBoolean("island_bg_on", false)) }
-    var bgMode by remember { mutableStateOf(p.getInt("island_bg_mode", IslandCfg.DEF_BG_MODE)) }
-    var hideFg by remember { mutableStateOf(p.getBoolean("island_hide_fg", false)) }
-    var autoHide by remember { mutableStateOf(p.getInt("island_auto_hide", IslandCfg.DEF_AUTO_HIDE)) }
-    var bgMsg by remember { mutableStateOf("") }
-    val pickBg = com.mimu.ui.pro.ui.rememberIslandBgPicker(a) { ok, msg ->
-        bgMsg = msg
-        if (ok) {
-            bgOn = true
-            p.edit().putBoolean("island_bg_on", true).apply()
-            Root.setProp(IslandCfg.P_BG_ON, 1)
-        }
+    fun propOn(key: String, def: Boolean): Boolean = runCatching {
+        val cl = Class.forName("android.os.SystemProperties")
+        val raw = cl.getMethod("get", String::class.java, String::class.java)
+            .invoke(null, key, if (def) "1" else "0") as? String
+        (raw ?: if (def) "1" else "0") == "1"
+    }.getOrDefault(def)
+    var autoDismiss by remember {
+        mutableStateOf(propOn("persist.mimupro.island_auto_dismiss", true))
+    }
+    var swipeDel by remember {
+        mutableStateOf(propOn("persist.mimupro.island_swipe_delete", false))
     }
 
     fun persist() {
-        p.edit()
-            .putBoolean("island_on", on)
-            .putBoolean("island_media", media)
-            .putBoolean("island_ignore_sys", ignoreSys)
-            .putInt("island_max", max)
-            .putInt("island_item", item)
-            .putInt("island_timeout", timeout)
-            .putInt("island_width", width)
-            .putInt("island_alpha", alphaPct)
-            .putBoolean("island_bg_on", bgOn)
-            .putInt("island_bg_mode", bgMode)
-            .putBoolean("island_hide_fg", hideFg)
-            .putInt("island_auto_hide", autoHide)
-            .apply()
+        p.edit().putBoolean("island_on", on).apply()
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
-        Root.setProp(IslandCfg.P_MEDIA, if (media) 1 else 0)
-        Root.setProp(IslandCfg.P_IGNORE_SYS, if (ignoreSys) 1 else 0)
-        Root.setProp(IslandCfg.P_MAX, max)
-        Root.setProp(IslandCfg.P_ITEM, item)
-        Root.setProp(IslandCfg.P_TIMEOUT, timeout)
-        Root.setProp(IslandCfg.P_WIDTH, width)
-        Root.setProp(IslandCfg.P_ALPHA, alphaPct)
-        Root.setProp(IslandCfg.P_BG_ON, if (bgOn) 1 else 0)
-        Root.setProp(IslandCfg.P_BG_MODE, bgMode)
-        Root.setProp(IslandCfg.P_HIDE_FG, if (hideFg) 1 else 0)
-        Root.setProp(IslandCfg.P_AUTO_HIDE, autoHide)
     }
 
     WearPage("灵动通知", if (on) "已启用" else "已关闭", back) {
         enter(0) {
-            WToggle("有通知就直接显示", "忽略一切触发条件", Icons.Rounded.Notifications, on) {
+            WToggle("有通知 / 相机时弹出", "没消息自动隐藏", Icons.Rounded.Notifications, on) {
                 on = it; persist()
             }
         }
         enter(1) {
-            WToggle("音乐大卡片", "封面 · 歌名 · 播放控制", Icons.Rounded.PlayArrow, media) {
-                media = it; persist()
+            WToggle("打开普通通知后自动消失", "媒体 / 常驻 / 进度类保留", Icons.Rounded.Notifications, autoDismiss) {
+                autoDismiss = it
+                p.edit().putBoolean("island_auto_dismiss", it).apply()
+                Root.setProp("persist.mimupro.island_auto_dismiss", if (it) 1 else 0)
             }
         }
         enter(2) {
-            WToggle("忽略系统提示", "USB 调试 / 开发者选项", Icons.Rounded.BugReport, ignoreSys) {
-                ignoreSys = it; persist()
+            WToggle("侧滑删除通知", "只从岛上移走，默认关闭", Icons.Rounded.Notifications, swipeDel) {
+                swipeDel = it
+                p.edit().putBoolean("island_swipe_delete", it).apply()
+                Root.setProp("persist.mimupro.island_swipe_delete", if (it) 1 else 0)
             }
         }
-        enter(14) {
-            // 应用在前台时不占岛（默认关闭）
-            WToggle("前台应用不显示", "正在用的应用不弹岛", Icons.Rounded.Visibility, hideFg) {
-                hideFg = it; persist()
-            }
-        }
-        WSliderItem(3, "最多显示", max, IslandCfg.MIN_MAX..IslandCfg.MAX_MAX, " 条") {
-            max = it; persist()
-        }
-        // ★ 2026-11-28：尺寸 / 透明度（需求岛能调长短、更透）
-        WSliderItem(15, "自动隐藏", autoHide, 0..IslandCfg.MAX_AUTO_HIDE, " 秒") {
-            autoHide = it; persist()
-        }
-        WSliderItem(8, "卡片宽度", width, 0..IslandCfg.MAX_WIDTH, " dp") {
-            width = it; persist()
-        }
-        WSliderItem(9, "整体透明度", alphaPct, IslandCfg.MIN_ALPHA..IslandCfg.MAX_ALPHA, " %") {
-            alphaPct = it; persist()
-        }
-        WSliderItem(4, "卡片高度", item, IslandCfg.MIN_ITEM..IslandCfg.MAX_ITEM, " dp") {
-            item = it; persist()
-        }
-        WSliderItem(5, "普通通知停留", timeout, IslandCfg.MIN_TIMEOUT..IslandCfg.MAX_TIMEOUT, " 秒") {
-            timeout = it; persist()
-        }
-        enter(6) {
+        enter(3) {
             Button(
                 onClick = {
                     repeat(3) { i ->
@@ -783,14 +729,14 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                             Intent(TestNotiReceiver.ACTION)
                                 .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
                                 .putExtra("t", "灵动通知测试 ${i + 1}")
-                                .putExtra("c", "第 ${i + 1} 条 · 堆叠")
+                                .putExtra("c", "第 ${i + 1} 条 · 灵动岛")
                         )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("连发 3 条测试通知") }
         }
-        enter(7) {
+        enter(4) {
             Button(
                 onClick = {
                     a.sendBroadcast(
@@ -800,43 +746,6 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("清除测试通知") }
-        }
-
-        // ── 自定义背景（2026-11-28 新增）──
-        enter(10) {
-            WToggle(
-                "自定义背景",
-                if (bgOn) bgMsg.ifBlank { "已启用" } else "关闭时是纯色卡片",
-                Icons.Rounded.Visibility,
-                bgOn
-            ) { v ->
-                bgOn = v
-                if (!v) {
-                    com.mimu.ui.pro.ui.IslandBg.clear(a) { _, m -> bgMsg = m }
-                }
-                persist()
-            }
-        }
-        if (bgOn) {
-            enter(11) {
-                WToggle("半透明背景", "背景图 + 暗色蒙版（推荐）", Icons.Rounded.Visibility, bgMode == 1) { v ->
-                    bgMode = if (v) 1 else 0; persist()
-                }
-            }
-            enter(12) {
-                WToggle("纯背景", "只用背景图，不加蒙版", Icons.Rounded.Visibility, bgMode == 2) { v ->
-                    bgMode = if (v) 2 else 1; persist()
-                }
-            }
-            enter(13) {
-                // WNav 的第一个参数是**排序号**（入场动画用），不是标题
-                WNav(
-                    13,
-                    "选择背景图片",
-                    bgMsg.ifBlank { "从相册选一张，立即生效" },
-                    Icons.Rounded.Visibility
-                ) { pickBg() }
-            }
         }
     }
 }
@@ -1394,7 +1303,7 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
         item { WM3Section("数据源") }
         val sources = listOf(
             // ★ 2026-12-18：市场改由 Cloudflare Worker + KV 承载，GitHub 镜像项已随源仓移除
-            Triple(Market.SRC_GITHUB, "官方源 · Cloudflare", "Worker + KV 托管，清单与安装包一体"),
+            Triple(Market.SRC_GITHUB, "官方源 · Cloudflare", "Cloudflare + KV 托管，清单与安装包一体"),
             Triple(Market.SRC_CUSTOM, "自定义地址", Market.remoteUrl(a).ifBlank { "还没填地址" })
         )
         sources.forEachIndexed { i, (s, name, tip) ->

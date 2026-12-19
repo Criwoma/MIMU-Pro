@@ -24,8 +24,8 @@ import java.util.concurrent.Executors
  *   ③ 内置清单（assets/market.json，只有几条引导条目）
  *
  * ★ 为什么不做「应用内直接改市场」：手表上编辑 JSON 不现实。
- *   清单与安装包统一由 Cloudflare Worker（mimu-market）托管，数据存放在 Worker 的 KV 空间，
- *   投稿、审核、上下架都通过 Worker 接口完成（2026-12-18 起不再依赖 GitHub 市场仓库）。
+ *   清单与安装包统一由 Cloudflare Pages 高级模式后端（mimu-market，绑定 KV 命名空间）托管，数据存放在 KV 空间，
+ *   投稿、审核、上下架都通过同一套后端接口完成（2026-12-18 起不再依赖 GitHub 市场仓库）。
  *   App 里只负责「看 + 装」。
  *
  * ★ 下载与安装：
@@ -116,16 +116,19 @@ object Market {
     const val SRC_REMOTE = SRC_CUSTOM
 
     /**
-     * Cloudflare Workers 市场托管域（2026-12-18 启用）。
+     * 市场托管域（Cloudflare Pages 高级模式 `_worker.js` + KV，2026-12-19 上线）。
      *
-     * ★ 市场整条链路已迁到 Cloudflare：清单、APK、待审队列、被拒记录都在 Worker 的 KV 空间里，
-     *   Worker 同时提供公开读取接口与投稿接口；不再从 GitHub 仓库拉取或写入任何内容。
+     * ★ 市场整条链路都在 Cloudflare：清单、APK、待审队列、被拒记录全部在 KV 空间里，
+     *   后端脚本同时提供公开读取接口与投稿接口；不再从 GitHub 仓库拉取或写入任何内容。
      *     · /market/market.json —— 清单（KV 原样返回 + 60s 边缘缓存）
      *     · /market/apk/        —— 安装包（KV 二进制 + 24h 边缘缓存）
      *     · /market/status      —— 投稿状态快照（待审 / 被拒 / 已上架）
      *     · POST /market/submit —— 应用内投稿（见 MarketSubmit）
+     *
+     * 为什么不用 workers.dev：该域名在部分网络会被 DNS 投毒并重置 TLS，设备根本连不上；
+     * pages.dev 实测可达，且 Pages 高级模式能直接绑定同一个 KV 命名空间，接口与数据完全不变。
      */
-    const val WORKER_BASE = "https://mimu-market.prj180.workers.dev"
+    const val WORKER_BASE = "https://mimu-market.pages.dev"
 
     /**
      * 旧版清单里的 GitHub raw 前缀（2026-12-18 前的历史地址）。
@@ -134,7 +137,7 @@ object Market {
     private const val LEGACY_RAW_PREFIX =
         "https://raw.githubusercontent.com/Criwoma/MIMU-Market/main/"
 
-    /** 官方源的实际地址：Cloudflare Worker 的清单接口。 */
+    /** 官方源的实际地址：Cloudflare 市场后端的清单接口。 */
     private fun officialUrl(): String =
         WORKER_BASE.trimEnd('/') + "/market/market.json"
 
