@@ -242,6 +242,21 @@ object IslandHook {
     //  安装入口
     // ------------------------------------------------------------------
     fun installAll() {
+        // ★ 2026-12-19：本机 SystemUI 还带一个常驻子进程 com.android.systemui:ImageWallpaper。
+        //   框架按包名（com.android.systemui）注入，会把灵动岛也装进这个壁纸进程，
+        //   结果同一个岛有两个进程各建一个 overlay 窗口：退出相机后主进程的窗口收掉了，
+        //   壁纸进程那份幽灵窗口还留在屏幕上（就是「没开相机黄点还在」的另一半根因）。
+        //   只在主进程装；子进程直接跳过。只在进程名明确带 ':' 时跳过，进程名还没设好的
+        //   早期阶段不误杀。
+        try {
+            val cmd = java.io.File("/proc/self/cmdline").readBytes()
+                .toString(Charsets.ISO_8859_1).trim { it <= ' ' || it == '\u0000' }
+            if (cmd.startsWith("$SYSUI:")) {
+                Hook.log("MIMUPro/Island: skip subprocess $cmd")
+                return
+            }
+        } catch (_: Throwable) {
+        }
         try {
             Hook.hookAllMethods(
                 Hook.findClass("android.content.ContextWrapper", null),
