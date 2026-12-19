@@ -1269,8 +1269,11 @@ object IslandHook {
             onOpen = {
                 openNotification(n)
                 // ★ 2026-12-19：普通通知点开后自动解除岛上的状态（媒体 / 常驻 / 进度类保留）
+                //   开关关闭时保留在岛上，只把展开卡片收回成胶囊，不盖住刚打开的应用。
                 if (autoDismiss && !n.media && !n.persistent && n.progressMax <= 0) {
                     hideCard(n.key)
+                } else {
+                    IslandUi.collapse()
                 }
             },
             onMediaControl = { which -> control(n, which) },
@@ -1381,13 +1384,8 @@ object IslandHook {
         } catch (t: Throwable) {
             log("openNotification failed: ${t.javaClass.simpleName}: ${t.message}")
         }
-        // 打开后收起，避免盖住应用界面
-        try {
-            expanded = false
-            topKey = null
-            releaseAll()
-        } catch (_: Throwable) {
-        }
+        // ★ 2026-12-19 修 bug：这里原来无条件 releaseAll()，导致「打开普通通知后自动消失」
+        //   开关关掉后点开通知岛还是会消失。现在收起/消失只由 onOpen 回调按开关决定。
     }
 
     /**

@@ -3,9 +3,6 @@
     <!-- libxposed API 101 模块描述：framework 从 android:description 读取 -->
     <string name="module_desc">MIMU Pro 界面增强</string>
 
-    <!-- 保活探针服务的说明（系统设置 → 无障碍 里显示这段文字） -->
-    <string name="a11y_keepalive_desc">MIMU Pro 保活探针：只订阅窗口状态变化，不读取任何界面内容。用于验证「无障碍守护」能否在被系统关闭后自动写回。</string>
-
     <!--
       Vector 作用域声明。
 
@@ -33,10 +30,8 @@
         <item>com.hsc.launchers</item>
         <item>com.android.phone</item>
         <item>com.android.systemui</item>
-        <!--
-          包安装器不再需要注入：权限询问窗改为由独立应用 permguard 用无障碍服务接管，
-          本模块不再碰这个进程。
-        -->
+        <!-- 包安装器：权限窗 Hook 系统 GrantPermissionsActivity 后叠自绘界面，必须注入。 -->
+        <item>com.android.packageinstaller</item>
         <!--
           计步应用：步数改写要在它自己的进程里用自己的偏好 API 写
           （从外面改文件会被 SELinux 拦住，见 WalkHook 的注释）。

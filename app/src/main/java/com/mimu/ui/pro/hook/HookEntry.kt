@@ -61,6 +61,8 @@ class HookEntry : IYukiHookXposedInit {
             "com.hsc.walk" to setOf("WalkSteps"),
             "system_server" to setOf("A11y", "Privacy"),
             "android" to setOf("A11y", "Privacy"),
+            "com.android.packageinstaller" to setOf("PermSheet"),
+            "com.google.android.permissioncontroller" to setOf("PermSheet"),
             "com.mimu.ui.pro" to setOf("LaunchAnim")
         )
 
@@ -114,9 +116,10 @@ class HookEntry : IYukiHookXposedInit {
             safe("Beautify") { SystemUiBeautifyHook.installAll() }
             // 隐私袋：切到相机/麦克风/定位时，屏幕正中弹一张卡（仅 system_server）
             if (need("Privacy")) safe("Privacy") { PrivacyBagHook.installAll() }
-            // ★ 权限询问窗不再由这里换皮：改成独立应用 permguard，用无障碍服务接管。
-            //   原因：注入系统权限页要框架、要作用域，系统一改内部类名就失效；
-            //   无障碍是系统公开能力，不碰系统进程，也就不会拖慢任何进程的启动。
+            // ★ 2026-12-19：权限询问窗改回 Hook 方案 —— 在 com.android.packageinstaller 里
+            //   hook GrantPermissionsActivity.onResume，按文字找原按钮后盖一层 Canvas 自绘全屏界面。
+            //   只在该进程启用（PROC_SCOPE），其它进程不装，启动开销为零。
+            if (need("PermSheet")) safe("PermSheet") { PermissionDialogHook.installAll() }
             // 系统设置列表的入场动画：给 RecyclerView 挂布局动画，不接管滚动
             if (need("SettingsList")) safe("SettingsList") { SettingsListAnimHook.installAll() }
             // 计步步数改写：只在该应用进程里写它自己的偏好（实验）

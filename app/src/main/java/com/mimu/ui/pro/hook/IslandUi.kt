@@ -172,6 +172,14 @@ object IslandUi {
         }
     }
 
+    /** 只把展开卡片收回胶囊（不隐藏窗口；自动消失关闭时点开通知后调用）。 */
+    fun collapse() {
+        try {
+            stage?.collapseNow()
+        } catch (_: Throwable) {
+        }
+    }
+
     /** 收起整个岛（没消息 / 关开关 / 下拉通知栏时调用）。 */
     fun hide() {
         visible = false
@@ -521,6 +529,10 @@ object IslandUi {
             animateTo(1f)
             armCollapse()
             invalidate()
+        }
+
+        fun collapseNow() {
+            collapse()
         }
 
         private fun collapse() {

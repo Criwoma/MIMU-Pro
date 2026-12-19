@@ -79,7 +79,7 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
             // ★ 2026-12-19 需求：无障碍保活从「系统增强」挪进实验性功能。
             ExpItem(
                 title = "无障碍保活",
-                summary = "系统关掉无障碍服务时当场拦回 · 保活服务（实验）",
+                summary = "系统关掉无障碍服务时当场拦回（实验）",
                 theme = theme,
                 onClick = { onOpen("a11y") }
             )

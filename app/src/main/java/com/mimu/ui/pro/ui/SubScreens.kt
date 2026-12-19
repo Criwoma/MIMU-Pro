@@ -1244,31 +1244,6 @@ fun A11yScreen(a: MainActivity) {
         }
 
         SectionTitle("操作")
-        // 保活探针：MIMU Pro 自带一个空壳无障碍服务，用来在本机闭环验证「关掉→写回」。
-        // 只订阅窗口状态、不读界面内容，开关都在系统设置的「无障碍」里也能看到。
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MxButton(text = "开启保活服务", onClick = {
-                Root.exec(
-                    "settings put secure ${A11yCfg.K_SERVICES} " +
-                            "'${a.packageName}/${a.packageName}.core.KeepAliveA11yService'; " +
-                            "settings put secure ${A11yCfg.K_ENABLED} 1",
-                    dedupKey = "a11y:probe_on"
-                ) {
-                    msg = "已开启保活服务（若系统未绑定，去「设置→无障碍」手动打开一次）"
-                    scope.launch { refresh() }
-                }
-            }, modifier = Modifier.weight(1f))
-            MxButton(text = "关闭服务", onClick = {
-                Root.exec(
-                    "settings put secure ${A11yCfg.K_SERVICES} ''; " +
-                            "settings put secure ${A11yCfg.K_ENABLED} 0",
-                    dedupKey = "a11y:probe_off"
-                ) {
-                    msg = "已关闭保活服务"
-                    scope.launch { refresh() }
-                }
-            }, modifier = Modifier.weight(1f))
-        }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MxButton(text = "立即恢复", onClick = { restoreNow() })

@@ -119,8 +119,11 @@ android {
         //   启动 Root 闸门弹窗、启动/向导自动检测权限并拉起系统授权窗口。
         // ★ 2026-12-18：3.0.8 尚未对外发布，与随后的向导浮空化、移除自带字体、官网改版
         //   合并成同一版对外，版本名提到 3.0.9，versionCode 同步 +1。
-        versionCode = 40
-        versionName = "3.0.9"
+        // ★ 2026-12-19 大更新：市场迁 Cloudflare Pages、投稿去链接、设置整理、
+        //   灵动岛全新重写（苹果形态 + 毛玻璃实时模糊 + 行为开关）、权限窗改 Hook 自绘、
+        //   无障碍保活移入实验性。版本名提到 3.1.0，versionCode 同步 +1。
+        versionCode = 41
+        versionName = "3.1.0"
     }
 
     buildFeatures {

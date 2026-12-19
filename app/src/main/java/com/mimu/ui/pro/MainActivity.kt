@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * 特殊权限的串行引导阶段：
-     *   0 = 空闲；1 = 等系统悬浮窗授权页返回；2 = 等系统无障碍设置页返回。
+     *   0 = 空闲；1 = 等系统悬浮窗授权页返回。
      */
     private var pendingPermStage = 0
 
@@ -403,10 +403,9 @@ class MainActivity : ComponentActivity() {
      *
      * 顺序：
      *   ① 运行时权限（存储 / 心率传感器）→ 系统默认 requestPermissions 对话框；
-     *   ② 悬浮窗 → 系统「显示在其他应用上层」授权页；
-     *   ③ 无障碍 → 系统无障碍设置页。
-     * ②③ 属于特殊权限，系统没有可编程的请求对话框，只能直接打开对应的授权页。
-     * 每一轮串行进行：从上一个系统页返回后（onResume）再接着检查下一个。
+     *   ② 悬浮窗 → 系统「显示在其他应用上层」授权页。
+     * ② 属于特殊权限，系统没有可编程的请求对话框，只能直接打开对应的授权页。
+     * 不再检查无障碍：权限窗已改由模块 Hook 系统权限页后自绘，不依赖任何无障碍服务。
      */
     fun ensurePermissions() {
         if (pendingRuntimePerm || pendingPermStage != 0) return
@@ -435,7 +434,7 @@ class MainActivity : ComponentActivity() {
         continueSpecialPermissions()
     }
 
-    /** 运行时权限处理完之后，继续检查悬浮窗与无障碍。 */
+    /** 运行时权限处理完之后，继续检查悬浮窗（不再检查无障碍）。 */
     private fun continueSpecialPermissions() {
         if (pendingPermStage != 0) return
         if (!android.provider.Settings.canDrawOverlays(this)) {
@@ -448,36 +447,16 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }.isSuccess
-            if (!ok) {
-                // 某些 ROM 没有这个页面：别卡在等待状态，继续往下一项
-                pendingPermStage = 0
-                openA11ySettingsIfNeeded()
-            }
+            // 某些 ROM 没有这个页面：别卡在等待状态，直接结束本轮
+            if (!ok) pendingPermStage = 0
             return
         }
-        openA11ySettingsIfNeeded()
-    }
-
-    /** 无障碍服务没开启时，直接打开系统无障碍设置页。 */
-    private fun openA11ySettingsIfNeeded() {
-        if (com.mimu.ui.pro.core.PermFlow.isAccessibilityEnabled(this)) return
-        pendingPermStage = 2
-        val ok = runCatching {
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }.isSuccess
-        if (!ok) pendingPermStage = 0
     }
 
     override fun onResume() {
         super.onResume()
-        // 从系统悬浮窗授权页返回：接着检查无障碍
-        if (pendingPermStage == 1) {
-            pendingPermStage = 0
-            openA11ySettingsIfNeeded()
-        } else if (pendingPermStage == 2) {
-            // 从无障碍设置页返回：本轮引导结束
-            pendingPermStage = 0
-        }
+        // 从系统悬浮窗授权页返回：本轮引导结束（不再检查无障碍）
+        if (pendingPermStage == 1) pendingPermStage = 0
     }
 
     /** 两套界面共用的唯一切换入口：写偏好 + 同步系统侧属性 + 触发重组。 */
@@ -558,7 +537,7 @@ class MainActivity : ComponentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        // 启动 / 向导阶段的自动权限申请：继续检查悬浮窗与无障碍
+        // 启动 / 向导阶段的自动权限申请：继续检查悬浮窗（不检查无障碍）
         if (requestCode == REQ_PERM_BOOT) {
             pendingRuntimePerm = false
             continueSpecialPermissions()

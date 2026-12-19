@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- 无障碍服务在系统设置里的显示名与说明。使用者看到的就这几行，别写成术语。 -->
-    <string name="perm_label">权限窗</string>
-    <string name="perm_service_summary">把系统权限确认窗换成全屏界面</string>
-    <string name="perm_service_desc">应用申请权限时，在屏幕上显示一个全屏确认页。授权结果与回调仍由系统处理，本服务不保存任何信息、不联网。</string>
-</resources>

@@ -324,7 +324,8 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
         //   所以右上角那个齿轮删掉了 —— 同一个目的地挂两个入口，
         //   使用者会分不清「设置」和「分类页里的设置」有什么不一样。
         // ★ 手电筒页不画标题栏：整屏纯白才是灯，顶上留一条深色标题栏就废了。
-        val showHeader = if (inSub) route != R_TORCH else true
+        // 使用向导自带顶部标题与底部按钮，不叠 AppRoot 的标题栏，否则 224dp 的表盘上会被挤乱。
+        val showHeader = if (inSub) route != R_TORCH && route != R_GUIDE else true
         if (showHeader) {
             Row(
                 Modifier
@@ -536,7 +537,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 }
             // 手表版：内容滚到 Dock 前自然淡出（Wear / watchOS 的 scroll edge 处理）
             val fadeH = LocalWatch.current.edgeFade
-            if (fadeH > 0.dp) {
+            if (fadeH > 0.dp && route != R_GUIDE) {
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
