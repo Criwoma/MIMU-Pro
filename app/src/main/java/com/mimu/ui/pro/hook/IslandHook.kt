@@ -120,6 +120,8 @@ object IslandHook {
     @Volatile private var islandCls: Class<*>? = null
     @Volatile private var booted = false
     @Volatile private var holding = false
+    /** 上一轮提交的模型是否带相机：无通知且相机关闭时用它决定是否收起岛。 */
+    @Volatile private var lastCamShown = false
     @Volatile private var owned = false
     @Volatile private var refreshQueued = false
     @Volatile private var topKey: String? = null
@@ -841,14 +843,24 @@ object IslandHook {
         }
         val cam = cameraPkgs.isNotEmpty()
 
-        // null = 读取失败，保持上一轮状态，不误判成「通知栏空了」
+        // null = 读取失败 / 当前确实没有任何通知，保持上一轮通知状态，不误判成「通知栏空了」。
+        // ★ 2026-12-19 关键修复：相机刚关闭时通知缓存是空的，collect() 返回 null；
+        //   旧逻辑直接 return 永远不会执行 releaseAll()，相机胶囊（黄点）就常驻不消失，
+        //   看起来就是「没开相机还显示正在使用」。raw=null 且 cam=false 且上一轮是相机撑着时立刻释放。
         val raw = try {
             collect(a, style)
         } catch (t: Throwable) {
             log("collect: $t")
             null
         }
-        val list: List<Noti> = raw ?: if (cam) emptyList() else return
+        if (raw == null && !cam) {
+            if (lastCamShown) {
+                releaseAll()
+                log("camera off + no notifications -> release island")
+            }
+            return
+        }
+        val list: List<Noti> = raw ?: emptyList()
 
         if (list.isEmpty() && !cam) {
             releaseAll()
@@ -870,6 +882,7 @@ object IslandHook {
                 }
             }
             IslandUi.submit(a, IslandUi.Model(items, cam, if (cam) cameraLabel(a) else null, swipeDel))
+            lastCamShown = cam
         } catch (t: Throwable) {
             log("island submit: $t")
         }
@@ -1413,6 +1426,7 @@ object IslandHook {
         // 清掉签名强制重画一遍，否则会被「内容没变」的短路跳过，窗口高度就少了。
         stackSig = ""
         topKey = null
+        lastCamShown = false
         IslandUi.hide()
     }
 
