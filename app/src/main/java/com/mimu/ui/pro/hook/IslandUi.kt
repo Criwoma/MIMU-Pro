@@ -131,7 +131,8 @@ object IslandUi {
             //   小于 16dp 视为不可信，回落到 24dp + 8dp。
             val sbH0 = IslandWindow.statusBarHeight(a)
             val sbH = if (sbH0 >= (16 * d).toInt()) sbH0 else 0
-            val top = (if (sbH > 0) sbH else (24 * d).toInt()) + (8 * d).toInt()
+            // ★ 2026-12-19 反馈「灵动岛可以往上移一点」：8dp → 2dp，整体上移约 7px
+            val top = (if (sbH > 0) sbH else (24 * d).toInt()) + (2 * d).toInt()
             if (!loggedMetrics) {
                 loggedMetrics = true
                 log("metrics ${dm.widthPixels}x${dm.heightPixels} d=$d boxW=$boxW maxH=$maxH sb=$sbH top=$top")
@@ -142,10 +143,23 @@ object IslandUi {
                 st = Stage(a)
                 stage = st
             }
+            // ★ 2026-12-19 触控修复：窗口不再固定铺满 352x295dp/px 的大盒子。
+            //   独立 overlay 窗口即使透明，只要按在窗口矩形内，系统就会把这一整段手势
+            //   交给窗口，底下的列表根本收不到 DOWN —— 表现就是「岛一开，列表滑不动」。
+            //   现在窗口紧贴当前实际内容：收起时只有胶囊大小（约 170x58px），
+            //   展开时才临时放大到卡片尺寸，点按窗口外全部穿透给下层应用。
+            st.onWindowBounds = { w, h ->
+                try {
+                    IslandWindow.update(w, h)
+                } catch (_: Throwable) {
+                }
+            }
             // ★ 2026-12-19：在窗口还没挂上去（岛还没画出来）时抓一次屏做毛玻璃底；
             //   抓完直接铺上去 —— 不再「先隐身两帧再截图」，彻底去掉每秒一闪。
             if (!wasVisible) st.beginFreshBackdrop(a, boxW, maxH, top)
-            val root = IslandWindow.ensure(a, boxW, maxH, top) ?: return
+            st.setModel(model, boxW, maxH)
+            val win = st.desiredWindowSize()
+            val root = IslandWindow.ensure(a, win.first, win.second, top) ?: return
             if (st.parent !== root) {
                 try {
                     (st.parent as? ViewGroup)?.removeView(st)
@@ -166,7 +180,6 @@ object IslandUi {
             lastBoxW = boxW
             lastBoxH = maxH
             visible = true
-            st.setModel(model, boxW, maxH)
         } catch (t: Throwable) {
             log("submit ${t.javaClass.simpleName}: ${t.message}")
         }
@@ -239,6 +252,31 @@ object IslandUi {
         private var plan: Plan? = null
         private var boxW = 0
         private var boxH = 0
+        // 窗口当前是否按展开尺寸给（点击展开时立刻放大，收起动画结束才缩回胶囊）
+        private var windowExpanded = false
+        var onWindowBounds: ((Int, Int) -> Unit)? = null
+
+        /** 当前应该给窗口多大：收起 = 胶囊 + 8dp 边距，展开 = 整宽 x 内容高。 */
+        fun desiredWindowSize(): Pair<Int, Int> {
+            val compactH = (dp(COMPACT_H) + dp(8f)).toInt()
+            val m = model
+            if (!windowExpanded || m == null) {
+                val cwPx = if (m != null) compactWidth(m) else dp(146f)
+                val compactW = (cwPx + dp(16f)).toInt()
+                val bw = if (boxW > 0) minOf(compactW, boxW) else compactW
+                return bw to compactH
+            }
+            val expH = plan?.expH?.toInt() ?: boxH
+            return boxW to expH.coerceAtLeast(compactH)
+        }
+
+        private fun notifyWindowBounds() {
+            val s = desiredWindowSize()
+            try {
+                onWindowBounds?.invoke(s.first, s.second)
+            } catch (_: Throwable) {
+            }
+        }
 
         private val dd: Float get() = resources.displayMetrics.density
         private fun dp(v: Float) = v * dd
@@ -320,6 +358,8 @@ object IslandUi {
         }
         private val tmpRect = RectF()
         private val tmpRect2 = RectF()
+        private val tmpSrc = android.graphics.Rect()
+        private val tmpDst = android.graphics.Rect()
         private val pillPath = Path()
         private val iconPath = Path()
         private val st = IntArray(2)
@@ -372,6 +412,7 @@ object IslandUi {
             } catch (_: Throwable) {
             }
             isExpanded = false
+            windowExpanded = false
             p = 0f
             pressK = 1f
             touchActive = false
@@ -470,7 +511,8 @@ object IslandUi {
                 y += dp(13f)
             }
 
-            if (m.camera && hero != null) {
+            // 音乐/媒体正在播放时，相机只在岛上亮黄点，不再额外插一条相机行挡住播放器
+            if (m.camera && hero != null && !hero.media) {
                 pl.rows.add(Row(null, y, dp(30f), true))
                 y += dp(30f)
             }
@@ -526,6 +568,9 @@ object IslandUi {
             scroll = 0f
             swipeItem = null
             swipeDx = 0f
+            // 先放大窗口再跑形变动画：胶囊在整宽里居中，位置不会跳
+            windowExpanded = true
+            notifyWindowBounds()
             animateTo(1f)
             armCollapse()
             invalidate()
@@ -575,6 +620,10 @@ object IslandUi {
                             scroll = 0f
                             swipeItem = null
                             swipeDx = 0f
+                            if (windowExpanded) {
+                                windowExpanded = false
+                                notifyWindowBounds()
+                            }
                         }
                         invalidate()
                     } catch (_: Throwable) {
@@ -858,7 +907,22 @@ object IslandUi {
             canvas.clipPath(pillPath)
             val bgb = backdrop
             if (bgb != null && !bgb.isRecycled) {
-                canvas.drawBitmap(bgb, null, RectF(0f, 0f, w, height.toFloat()), bgPaint)
+                // 窗口现在比抓屏时的整块 box 小（胶囊态）：只取屏幕里对应这一小块背景，
+                // 否则会把整屏挤进胶囊里，模糊出来颜色位置都对不上。
+                if (boxW > 0 && boxH > 0 && (w < boxW - 0.5f || height < boxH - 0.5f)) {
+                    val sx = (((boxW - w) / 2f).coerceAtLeast(0f) / boxW) * bgb.width
+                    val sw = (w / boxW.toFloat()) * bgb.width
+                    val sh = (height / boxH.toFloat()) * bgb.height
+                    tmpSrc.set(
+                        sx.toInt(), 0,
+                        (sx + sw).toInt().coerceAtMost(bgb.width),
+                        sh.toInt().coerceIn(1, bgb.height)
+                    )
+                    tmpDst.set(0, 0, w.toInt(), height)
+                    canvas.drawBitmap(bgb, tmpSrc, tmpDst, bgPaint)
+                } else {
+                    canvas.drawBitmap(bgb, null, RectF(0f, 0f, w, height.toFloat()), bgPaint)
+                }
                 tintPaint.shader = LinearGradient(
                     0f, tmpRect.top, 0f, tmpRect.bottom,
                     intArrayOf(0x94151A23.toInt(), 0xA60A0B0E.toInt()),
@@ -1073,7 +1137,10 @@ object IslandUi {
             val y = dp(15f)
             val artSz = dp(52f)
             drawRoundMedia(c, item.art, item.icon, padH, y, artSz, dp(15f), item.title)
-            drawWaveform(c, w - padH - dp(22f), y + dp(4f), dp(22f), dp(16f), item)
+            val camOn = model?.camera == true
+            val waveX = if (camOn) w - padH - dp(36f) else w - padH - dp(22f)
+            drawWaveform(c, waveX, y + dp(4f), dp(22f), dp(16f), item)
+            if (camOn) drawYellowDot(c, w - padH - dp(5f), y + dp(10f), dp(4.5f))
 
             val tx = padH + artSz + dp(12f)
             val tw = w - tx - padH - dp(30f)

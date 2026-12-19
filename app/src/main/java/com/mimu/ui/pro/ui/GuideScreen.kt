@@ -1,6 +1,7 @@
 package com.mimu.ui.pro.ui
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,67 +32,64 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.center.ThemeCenter
-import androidx.compose.runtime.LaunchedEffect
 
 /**
- * GuideScreen —— 应用使用向导（2026-12-19 重做：纯 Compose 自适应布局）。
+ * GuideScreen —— 应用使用向导（2026-12-19 重做第二版）。
  *
- * ★ 为什么重做：
- *   旧版用 Canvas 按固定 dp 坐标手画浮空盘、助手和气泡，是按「1dp≈1px」的
- *   448dp 高度估的；真机表盘只有约 184×224dp（还要被顶栏吃掉 46dp），
- *   cardTop 50dp + cardBottom 108dp 几乎把卡片高度压成 0，三行条目全部
- *   溢出压到顶部标签 / 底部按钮上，看起来就是「一片混乱」。
- *   现在全部交给 Compose 的 Column/Row + weight 排版，任何高度都不会叠字。
- *
- * ★ 结构：顶部步骤标题 + 跳过 → 中间功能盘（三行定位高亮）→ 底部上一步/下一步。
- *   仍然保留「功能盘 + 定位高亮」的讲解形式，但去掉固定像素和重叠的装饰动画。
+ * ★ 为什么再次重做：
+ *   第一版用固定像素 Canvas，212dp 高度被算成溢出；第二版虽然不重叠了，
+ *   但把三行假列表塞进卡片后下半截全是空白，看起来简陋又阴间。
+ *   这一版改成：顶部进度点 + 跳过 → 中间一张带主题色渐变的圆角卡
+ *   （渐变图标 + 大标题 + 两行说明 + 定位标签）→ 底部上一步/下一步。
+ *   所有尺寸用 BoxWithConstraints 判断紧凑模式，184×224dp 表盘和
+ *   被顶栏占掉 46dp 的界面都能完整显示、不重叠、不留大块空白。
  */
 private data class GuideStep(
     val title: String,
-    val page: String,
-    val rows: List<String>,
-    val targetRow: Int,
-    val hint: String
+    val desc: String,
+    val target: String
 )
 
 private val GUIDE_STEPS = listOf(
     GuideStep(
         title = "三套界面",
-        page = "设置",
-        rows = listOf("应用更新", "外观与动效", "使用向导"),
-        targetRow = 1,
-        hint = "在这里切换 MIMUX / 手表版 / AI 版，功能完全一致"
+        desc = "MIMUX、手表版、AI 版三套界面功能一致，可随时在外观与动效里切换",
+        target = "设置 · 外观与动效"
     ),
     GuideStep(
         title = "权限更简单",
-        page = "权限",
-        rows = listOf("Root 授权", "悬浮窗", "无需无障碍"),
-        targetRow = 1,
-        hint = "只需 Root 与悬浮窗，权限窗由模块自动接管"
+        desc = "只需 Root 与悬浮窗；权限确认窗已由模块直接接管，不需要无障碍服务",
+        target = "设置 · 权限窗"
     ),
     GuideStep(
         title = "侧边栏",
-        page = "侧边栏",
-        rows = listOf("启用侧边栏", "把手位置", "应用白名单"),
-        targetRow = 0,
-        hint = "先打开侧边栏，白名单里挑要挂的应用"
+        desc = "先在侧边栏打开总开关，再去应用白名单里挑选要挂到侧边的应用",
+        target = "设置 · 侧边栏"
     ),
     GuideStep(
         title = "市场与投稿",
-        page = "主题市场",
-        rows = listOf("搜索 · 分类", "列表 · 安装", "投稿 · 我的"),
-        targetRow = 1,
-        hint = "只投 APK 安装包，下载后直接安装"
+        desc = "市场只接收 APK 安装包，下载完成后直接安装；不再支持链接投稿",
+        target = "市场 · 投稿"
     )
 )
 
@@ -105,188 +105,278 @@ fun GuideScreen(a: Context, onDone: () -> Unit) {
         if (step == 1) (a as? MainActivity)?.ensurePermissions()
     }
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(theme.background)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // 顶部：步骤标题 + 进度 + 跳过
-        Row(
-            Modifier.fillMaxWidth().height(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BasicText(
-                text = cur.title,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = theme.onSurface
-                )
-            )
-            BasicText(
-                text = "${step + 1}/${GUIDE_STEPS.size}",
-                style = TextStyle(fontSize = 10.sp, color = theme.primary)
-            )
-            Spacer(Modifier.width(6.dp))
-            GuidePill(
-                text = "跳过",
-                background = theme.surface,
-                textColor = theme.onSurface.copy(alpha = 0.72f),
-                fontSize = 10.sp,
-                modifier = Modifier.width(40.dp).fillMaxHeight(),
-                onClick = { onDone() }
-            )
-        }
+        // 184×224dp 表盘去掉 12~16dp 边距后余量很小；被顶栏占掉 46dp 时更紧
+        val compact = maxHeight < 200.dp
+        val hPad = if (compact) 10.dp else 12.dp
+        val vPad = if (compact) 5.dp else 8.dp
+        val gap = if (compact) 3.dp else 5.dp
 
-        // 中间功能盘：weight(1f) 吃满剩余高度，任何屏幕高度都不会把内容挤出卡片
         Column(
             Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(theme.surface)
-                .border(1.dp, theme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .fillMaxSize()
+                .padding(horizontal = hPad, vertical = vPad),
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                repeat(3) { i ->
-                    if (i > 0) Spacer(Modifier.width(3.dp))
-                    Box(
-                        Modifier
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(theme.onSurface.copy(alpha = 0.18f + i * 0.04f))
-                    )
+            // 顶部：进度点 + 跳过
+            Row(
+                Modifier.fillMaxWidth().height(if (compact) 20.dp else 22.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GUIDE_STEPS.indices.forEach { i ->
+                        val active = i == step
+                        Box(
+                            Modifier
+                                .width(if (active) 16.dp else 6.dp)
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) theme.primary
+                                    else theme.onSurface.copy(alpha = 0.18f)
+                                )
+                        )
+                    }
                 }
-                Spacer(Modifier.width(6.dp))
                 BasicText(
-                    text = cur.page,
-                    maxLines = 1,
-                    style = TextStyle(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = theme.onSurface.copy(alpha = 0.66f)
-                    )
+                    text = "${step + 1}/${GUIDE_STEPS.size}",
+                    style = TextStyle(fontSize = 9.5.sp, color = theme.onSurface.copy(alpha = 0.45f))
+                )
+                Spacer(Modifier.width(6.dp))
+                GuidePill(
+                    text = "跳过",
+                    background = theme.surface,
+                    textColor = theme.onSurface.copy(alpha = 0.72f),
+                    fontSize = 10.sp,
+                    modifier = Modifier.width(42.dp).fillMaxHeight(),
+                    onClick = { onDone() }
                 )
             }
 
-            Spacer(Modifier.height(3.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                cur.rows.forEachIndexed { i, label ->
-                    val focused = i == cur.targetRow
-                    val rowShape = RoundedCornerShape(8.dp)
-                    Row(
+            // 中间主卡：带主题色渐变和图标，内容居中，不再有半张卡片空白
+            val cardShape = RoundedCornerShape(20.dp)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                theme.primary.copy(alpha = if (compact) 0.16f else 0.20f),
+                                theme.surface,
+                                theme.surface
+                            )
+                        )
+                    )
+                    .border(1.dp, theme.primary.copy(alpha = 0.12f), cardShape)
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    val tile = if (compact) 36.dp else 46.dp
+                    Box(
                         Modifier
-                            .fillMaxWidth()
-                            .height(18.dp)
-                            .clip(rowShape)
+                            .size(tile)
+                            .clip(RoundedCornerShape(if (compact) 12.dp else 15.dp))
                             .background(
-                                if (focused) theme.primary.copy(alpha = 0.14f)
-                                else theme.onSurface.copy(alpha = 0.045f)
-                            )
-                            .then(
-                                if (focused) Modifier.border(1.dp, theme.primary, rowShape)
-                                else Modifier
-                            )
-                            .padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                                Brush.linearGradient(
+                                    listOf(
+                                        theme.primary,
+                                        theme.primary.copy(alpha = 0.72f)
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            Modifier
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (focused) theme.primary
-                                    else theme.onSurface.copy(alpha = 0.25f)
-                                )
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        BasicText(
-                            text = label,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                fontSize = 10.5.sp,
-                                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (focused) theme.primary
-                                else theme.onSurface.copy(alpha = 0.75f)
-                            )
-                        )
-                        if (focused) {
-                            BasicText(
-                                text = "在这里",
-                                maxLines = 1,
-                                style = TextStyle(fontSize = 8.sp, color = theme.primary)
-                            )
-                        } else {
-                            BasicText(
-                                text = "›",
-                                maxLines = 1,
-                                style = TextStyle(
-                                    fontSize = 11.sp,
-                                    color = theme.onSurface.copy(alpha = 0.30f)
-                                )
-                            )
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawStepGlyph(step, Color.White)
                         }
+                    }
+                    Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
+                    BasicText(
+                        text = cur.title,
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = if (compact) 14.5.sp else 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = theme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                    Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+                    BasicText(
+                        text = cur.desc,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(
+                            fontSize = if (compact) 9.sp else 10.sp,
+                            lineHeight = if (compact) 12.sp else 13.5.sp,
+                            color = theme.onSurface.copy(alpha = 0.64f),
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                    Spacer(Modifier.height(if (compact) 5.dp else 7.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(theme.primary.copy(alpha = 0.12f))
+                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                    ) {
+                        BasicText(
+                            text = cur.target,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = if (compact) 8.5.sp else 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = theme.primary
+                            )
+                        )
                     }
                 }
             }
 
-            Spacer(Modifier.weight(1f))
-
-            BasicText(
-                text = cur.hint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontSize = 8.5.sp,
-                    lineHeight = 10.5.sp,
-                    color = theme.onSurface.copy(alpha = 0.62f)
-                )
-            )
-        }
-
-        // 底部：上一步 / 下一步（或开始使用）
-        Row(
-            Modifier.fillMaxWidth().height(28.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (step > 0) {
+            // 底部：上一步 / 下一步（或开始使用）
+            Row(
+                Modifier.fillMaxWidth().height(if (compact) 26.dp else 30.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (step > 0) {
+                    GuidePill(
+                        text = "上一步",
+                        background = theme.surface,
+                        textColor = theme.onSurface.copy(alpha = 0.72f),
+                        fontSize = if (compact) 11.sp else 12.sp,
+                        modifier = Modifier.weight(0.8f).fillMaxHeight(),
+                        onClick = { step-- }
+                    )
+                }
                 GuidePill(
-                    text = "上一步",
-                    background = theme.surface,
-                    textColor = theme.onSurface.copy(alpha = 0.72f),
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.weight(0.8f).fillMaxHeight(),
-                    onClick = { step-- }
+                    text = if (last) "开始使用" else "下一步",
+                    background = theme.primary,
+                    textColor = Color.White,
+                    fontSize = if (compact) 11.5.sp else 12.5.sp,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = { if (last) onDone() else step++ }
                 )
             }
-            GuidePill(
-                text = if (last) "开始使用" else "下一步",
-                background = theme.primary,
-                textColor = Color.White,
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { if (last) onDone() else step++ }
-            )
         }
     }
 }
 
-/** 紧凑胶囊按钮：28dp 高也保持完整圆角与按压缩放反馈。 */
+/** 每一步的白色小图标（画在主题色渐变方块里）。坐标按画布尺寸的百分比算，不依赖固定像素。 */
+private fun DrawScope.drawStepGlyph(step: Int, color: Color) {
+    val w = size.width
+    val h = size.height
+    val cx = w / 2f
+    val cy = h / 2f
+    val sw = w * 0.075f
+    val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    when (step) {
+        0 -> {
+            // 三张叠放的界面卡片
+            val r = CornerRadius(w * 0.10f, w * 0.10f)
+            drawRoundRect(
+                color.copy(alpha = 0.42f),
+                topLeft = Offset(cx - w * 0.24f, cy - h * 0.26f),
+                size = Size(w * 0.42f, h * 0.30f),
+                cornerRadius = r
+            )
+            drawRoundRect(
+                color.copy(alpha = 0.68f),
+                topLeft = Offset(cx - w * 0.12f, cy - h * 0.12f),
+                size = Size(w * 0.38f, h * 0.28f),
+                cornerRadius = r
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(cx - w * 0.26f, cy + h * 0.02f),
+                size = Size(w * 0.44f, h * 0.28f),
+                cornerRadius = r
+            )
+        }
+        1 -> {
+            // 盾牌 + 对勾
+            val path = Path().apply {
+                moveTo(cx, cy - h * 0.29f)
+                lineTo(cx + w * 0.24f, cy - h * 0.17f)
+                lineTo(cx + w * 0.24f, cy + h * 0.04f)
+                quadraticBezierTo(cx + w * 0.22f, cy + h * 0.23f, cx, cy + h * 0.31f)
+                quadraticBezierTo(cx - w * 0.22f, cy + h * 0.23f, cx - w * 0.24f, cy + h * 0.04f)
+                lineTo(cx - w * 0.24f, cy - h * 0.17f)
+                close()
+            }
+            drawPath(path, color.copy(alpha = 0.22f))
+            drawPath(path, color, style = stroke)
+            drawLine(color, Offset(cx - w * 0.11f, cy), Offset(cx - w * 0.02f, cy + h * 0.09f), sw, StrokeCap.Round)
+            drawLine(color, Offset(cx - w * 0.02f, cy + h * 0.09f), Offset(cx + w * 0.12f, cy - h * 0.08f), sw, StrokeCap.Round)
+        }
+        2 -> {
+            // 屏幕 + 右侧边栏把手
+            val r = CornerRadius(w * 0.10f, w * 0.10f)
+            drawRoundRect(
+                color.copy(alpha = 0.20f),
+                topLeft = Offset(cx - w * 0.28f, cy - h * 0.25f),
+                size = Size(w * 0.56f, h * 0.50f),
+                cornerRadius = r
+            )
+            drawRoundRect(
+                color,
+                topLeft = Offset(cx - w * 0.28f, cy - h * 0.25f),
+                size = Size(w * 0.56f, h * 0.50f),
+                cornerRadius = r,
+                style = Stroke(width = sw)
+            )
+            drawLine(color, Offset(cx + w * 0.10f, cy - h * 0.20f), Offset(cx + w * 0.10f, cy + h * 0.20f), sw, StrokeCap.Round)
+            drawRoundRect(
+                color,
+                topLeft = Offset(cx + w * 0.15f, cy - h * 0.045f),
+                size = Size(w * 0.065f, h * 0.09f),
+                cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
+            )
+        }
+        else -> {
+            // 安装包：底部盒子 + 向下箭头
+            val r = CornerRadius(w * 0.10f, w * 0.10f)
+            drawRoundRect(
+                color.copy(alpha = 0.22f),
+                topLeft = Offset(cx - w * 0.26f, cy - h * 0.06f),
+                size = Size(w * 0.52f, h * 0.32f),
+                cornerRadius = r
+            )
+            drawRoundRect(
+                color,
+                topLeft = Offset(cx - w * 0.26f, cy - h * 0.06f),
+                size = Size(w * 0.52f, h * 0.32f),
+                cornerRadius = r,
+                style = stroke
+            )
+            drawLine(color, Offset(cx, cy - h * 0.27f), Offset(cx, cy + h * 0.10f), sw, StrokeCap.Round)
+            drawLine(color, Offset(cx - w * 0.10f, cy + h * 0.00f), Offset(cx, cy + h * 0.10f), sw, StrokeCap.Round)
+            drawLine(color, Offset(cx + w * 0.10f, cy + h * 0.00f), Offset(cx, cy + h * 0.10f), sw, StrokeCap.Round)
+        }
+    }
+}
+
+/** 紧凑胶囊按钮：带按压缩放反馈。 */
 @Composable
 private fun GuidePill(
     text: String,
     background: Color,
     textColor: Color,
-    fontSize: androidx.compose.ui.unit.TextUnit,
+    fontSize: TextUnit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -296,7 +386,7 @@ private fun GuidePill(
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(15.dp))
             .background(background)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center

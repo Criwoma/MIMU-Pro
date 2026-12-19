@@ -74,18 +74,71 @@ object PrivacyBagHook {
     /** 当前正在显示的窗口，同一时刻只留一张卡。 */
     private var card: View? = null
 
+    private val appOpsHooked = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun installAll() {
         if (Process.myUid() != Process.SYSTEM_UID) return
         if (prop(P_ON, "1") != "1") {
             Hook.log("$TAG: 已关闭（$P_ON=0）")
             return
         }
+        // ★ 2026-12-19 根因修复：以前在 onHook 最早时机直接 findClass(AppOpsService)，
+        //   此时 system_server 还没加载服务代码（日志实测 "找不到 AppOps 实现类"），
+        //   于是整个隐私 Hook 根本没装上 —— 相机黄点当然永远不触发。
+        //   现在改为先 hook boot classloader 里一定存在的 ServiceManager.addService，
+        //   等系统把 "appops" 服务注册进来时，直接拿到 AppOpsService 实例的 class 再挂钩。
         try {
-            val cls = findAppOps()
-            if (cls == null) {
-                Hook.log("$TAG: 找不到 AppOps 实现类，放弃（不影响系统）")
-                return
+            val sm = Hook.findClass("android.os.ServiceManager", null)
+            Hook.hookAllMethods(sm, "addService", object : MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        val name = param.args?.getOrNull(0) as? String ?: return
+                        if (name == "appops") {
+                            val svc = param.args?.getOrNull(1)
+                            Hook.log("$TAG: addService(appops) -> ${svc?.javaClass?.name}")
+                            hookAppOps(svc?.javaClass)
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+            })
+            Hook.log("$TAG: waiting for appops via ServiceManager.addService")
+        } catch (t: Throwable) {
+            Hook.log("$TAG: hook ServiceManager 失败 ${t.javaClass.simpleName}: ${t.message}")
+        }
+        // 若模块加载较晚、appops 已经注册过，直接向 ServiceManager 取本地实例补挂
+        try {
+            val sm = Hook.findClass("android.os.ServiceManager", null)
+            val gm = sm.getDeclaredMethod("getService", String::class.java)
+            gm.isAccessible = true
+            val svc = gm.invoke(null, "appops")
+            if (svc != null) {
+                Hook.log("$TAG: existing appops ${svc.javaClass.name}")
+                hookAppOps(svc.javaClass)
+            } else {
+                Hook.log("$TAG: appops not registered yet")
             }
+        } catch (t: Throwable) {
+            Hook.log("$TAG: getService(appops) 失败 ${t.javaClass.simpleName}: ${t.message}")
+        }
+        // 旧路径兜底（已经加载到 boot classloader 的 ROM 可用）
+        try {
+            hookAppOps(findAppOps())
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun hookAppOps(cls: Class<*>?) {
+        if (cls == null) {
+            Hook.log("$TAG: hookAppOps cls=null")
+            return
+        }
+        if (!cls.name.contains("AppOpsService")) {
+            Hook.log("$TAG: skip non-AppOps ${cls.name}")
+            return
+        }
+        if (!appOpsHooked.compareAndSet(false, true)) return
+        try {
             Hook.hookAllMethods(cls, "startOperation", object : MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     try {
@@ -103,7 +156,15 @@ object PrivacyBagHook {
                 }
             })
             Hook.log("$TAG: ${cls.name}.startOperation / finishOperation hooked")
+            try {
+                val sig = cls.declaredMethods
+                    .filter { it.name.contains("Operation") || it.name.startsWith("startOp") || it.name.startsWith("finishOp") }
+                    .joinToString("; ") { m -> m.name + "(" + m.parameterTypes.joinToString(",") { it.simpleName } + ")" }
+                Hook.log("$TAG: methods = $sig")
+            } catch (_: Throwable) {
+            }
         } catch (t: Throwable) {
+            appOpsHooked.set(false)
             Hook.log("$TAG: hook 失败 ${t.javaClass.simpleName}: ${t.message}")
         }
     }
@@ -203,6 +264,7 @@ object PrivacyBagHook {
 
         // ★ 2026-12-19 灵动岛重写：相机不再弹屏幕中央的卡片，改为通知灵动岛亮黄点。
         if (info.code == OP_CAMERA) {
+            Hook.log("$TAG: start camera pkg=${info.pkg} uid=${info.uid}")
             handleCamera(true, info.pkg, contextOf(service))
             return
         }
@@ -222,6 +284,7 @@ object PrivacyBagHook {
         val info = parse(args) ?: return
         if (info.code != OP_CAMERA) return
         if (info.pkg == "android" || info.pkg == "com.mimu.ui.pro") return
+        Hook.log("$TAG: finish camera pkg=${info.pkg} uid=${info.uid}")
         handleCamera(false, info.pkg, contextOf(service))
     }
 
@@ -249,14 +312,21 @@ object PrivacyBagHook {
             }
         }
         if (change == 0) return
-        val c = ctx ?: return
+        val c = ctx ?: run {
+            Hook.log("$TAG: camera ctx=null pkg=$pkg change=$change")
+            return
+        }
         try {
+            // ★ 2026-12-19 实时性修复：普通广播会排在后台广播队列里，手表上实测能延迟 1 分钟！
+            //   加 FLAG_RECEIVER_FOREGROUND 走前台队列，SystemUI 的动态接收器几乎立刻收到。
             c.sendBroadcast(
                 Intent(ACTION_PRIVACY)
                     .putExtra("op", OP_CAMERA)
                     .putExtra("on", change > 0)
                     .putExtra("pkg", pkg)
+                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             )
+            Hook.log("$TAG: camera broadcast on=${change > 0} pkg=$pkg")
         } catch (t: Throwable) {
             Hook.log("$TAG: 相机广播失败 ${t.javaClass.simpleName}: ${t.message}")
         }

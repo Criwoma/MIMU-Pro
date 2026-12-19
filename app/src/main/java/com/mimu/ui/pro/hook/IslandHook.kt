@@ -637,6 +637,7 @@ object IslandHook {
                             cameraPkg = cameraPkgs.firstOrNull()
                         }
                         cameraAt = SystemClock.uptimeMillis()
+                        log("privacy broadcast: on=$on pkg=$pkg count=${cameraPkgs.size}")
                         queueRefresh()
                     } catch (_: Throwable) {
                     }
