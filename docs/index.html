@@ -56,7 +56,7 @@
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MIMU Pro — 面向 MIMU UI 智能手表的本地增强套件</title>
-<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件：统一的性能、充电、护眼、通知、主题与市场能力，三套可切换界面，开源 GPL-3.0。">
+<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件：统一的性能、充电、护眼、通知、主题与市场能力，三套可切换界面，MITNC-1.1 源码可用许可。">
 <meta name="theme-color" content="#f5f6f8">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232b5ce6'/><path d='M9 22V10.5l7 7 7-7V22' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
@@ -384,7 +384,7 @@ html.compat .card::after{display:none}
     <div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap">
       <div>
-        <span class="eyebrow"><i>◆</i>Android 8.1 · 智能手表 · 开源 GPL-3.0</span>
+        <span class="eyebrow"><i>◆</i>Android 8.1 · 智能手表 · MITNC-1.1 许可</span>
         <h1>让智能手表的系统能力，<br><em>真正可用</em>。</h1>
         <p class="lead">
           MIMU Pro 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件。
@@ -401,7 +401,7 @@ html.compat .card::after{display:none}
           <div><b data-count="16">16</b><span>项功能</span></div>
           <div><b data-count="3">3</b><span>套界面</span></div>
           <div><b data-count="0">0</b><span>行为采集</span></div>
-          <div><b>GPL-3.0</b><span>开源许可</span></div>
+          <div><b>MITNC-1.1</b><span>许可协议</span></div>
         </div>
       </div>
 
@@ -686,7 +686,7 @@ MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、�
 设置冷启动提速，按进程裁剪钩子并启用代码压缩优化；权限询问窗改为全屏样式；市场接入 GitHub Issues 投稿与审核。</div>
         </div>
         <div class="log reveal">
-          <div class="head"><span class="ver">Beta3.0</span><time>2026-12-05</time></div>
+          <div class="head"><span class="ver">3.0.0</span><time>2026-12-05</time></div>
           <div class="body">三套界面统一到同一份功能清单，切换后不再缺页；主题中心、市场与使用向导成形；
 性能档恢复三档并修正取档方向；底栏与设置页按手表屏幕重新排版。</div>
         </div>
@@ -701,7 +701,7 @@ MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、�
         <div class="log reveal">
           <div class="head"><span class="ver">Beta1</span><time>2026-11-29</time></div>
           <div class="body">首个公开发行版本（v1.0-beta1）：性能调度、快充加速、护眼、投屏、无障碍守护、设置注入、侧边栏与市场；
-三套可切换界面自此起步。GPL-3.0 开源，仅限学习与技术研究。</div>
+三套可切换界面自此起步。当时以 GPL-3.0 开源，后续版本已改用 MITNC-1.1。</div>
         </div>
       </div>
     </div>
@@ -710,7 +710,7 @@ MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、�
   <div class="tail">
     <div class="wrap">
       <div class="notice reveal">
-        <b>许可与风险提示。</b>本项目以 GPL-3.0 发布，仅供学习与技术研究，禁止任何形式的商业盈利行为。
+        <b>许可与风险提示。</b>本项目以 MITNC-1.1（MIT + No Capture）发布，具体条款以 LICENSE 为准。
         模块会注入系统进程，请自行评估风险；遇到问题时先查看「作用域」页与运行日志，
         反馈时附上设备型号与模块版本有助于更快定位。
       </div>
@@ -719,7 +719,7 @@ MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、�
         <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
         <a href="https://github.com/Criwoma/MIMU-Pro/releases">Releases</a>
         <span class="compat-note" id="compatNote" hidden></span>
-        <span class="sp">GPL-3.0 · 仅限学习研究</span>
+        <span class="sp">MITNC-1.1 · 源码可用</span>
       </div>
     </div>
   </div>
@@ -819,14 +819,14 @@ MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、�
   var top = document.getElementById('dlTop');
 
   if (typeof fetch !== 'function') {
-    if (meta) meta.textContent = '开源 · GPL-3.0';
+    if (meta) meta.textContent = 'MITNC-1.1 许可';
     return;
   }
 
   fetch('https://api.github.com/repos/Criwoma/MIMU-Pro/releases/latest', { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (rel) {
-      if (!rel) { if (meta) meta.textContent = '开源 · GPL-3.0'; return; }
+      if (!rel) { if (meta) meta.textContent = 'MITNC-1.1 许可'; return; }
       var t = rel.tag_name || rel.name || '';
       var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
       if (tag) tag.textContent = t;
@@ -847,7 +847,7 @@ MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、�
         list.insertBefore(d, list.firstChild);
       }
     })
-    .catch(function () { if (meta) meta.textContent = '开源 · GPL-3.0'; });
+    .catch(function () { if (meta) meta.textContent = 'MITNC-1.1 许可'; });
 })();
 </script>
 </body>
