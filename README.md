@@ -215,14 +215,14 @@ Material Icons Extended、AOSP（Android 8.1 framework / wifi-display）、Flux 
 
 ## 许可协议
 
-本项目采用 **MIT + No Capture License 1.1（MITNC-1.1）** 发布，全文见 [LICENSE](LICENSE)。
+本项目以 **GNU GPL v3** 为基础发布，并附加 **AI 使用限制**（基于 MITNC，包含对 Anthropic / Claude 与同类行为的排除条款）。
 
-[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
-
-- 允许：使用、复制、修改、合并、发布、分发、再许可和销售。
-- 限制：对符合 LICENSE 第 2 条定义的排除方不授予权利（包括不对称研究限制、不对称 VIP 门槛及为其服务的爬虫、训练、评测管线等），完整定义、安全港与恢复条款以 [LICENSE](LICENSE) 为准。
-- 说明：MITNC-1.1 属于**源码可用（Source-Available）**许可，并非 OSI 开源许可；其 `NC` 指 **No Capture**，不是 Creative Commons NonCommercial，非排除方仍可商业使用。
-- 旧版本已按 GPL-3.0 发布的副本继续适用其原许可；自本次变更起的新版本采用 MITNC-1.1。
+- 基础许可全文：[LICENSE](LICENSE)
+- AI 限制附加条款：[AI-RESTRICTION.md](AI-RESTRICTION.md)
+- 允许：在遵守 GNU GPL v3 的前提下使用、复制、修改、合并、发布、分发、再许可和销售。
+- 限制：禁止 Anthropic PBC 及其关联方、Claude / Claude Code / ClaudeBot 等产品，以及 AI-RESTRICTION.md 定义的排除方抓取、训练、微调、评测、蒸馏或使用本项目；详见 [AI-RESTRICTION.md](AI-RESTRICTION.md)。
+- 说明：GPLv3 不允许附加进一步限制，因此“GPLv3 + AI 限制”属于**非标准自定义许可（Source-Available）**，不是纯 GPLv3，也不应称为 OSI 认可的 GPLv3。
+- 旧版本：此前按 MITNC-1.1 / GPL-3.0 发布的副本继续适用其原许可；自本次变更起的新版本采用 GPLv3 + AI 限制。
 
 ---
 
