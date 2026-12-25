@@ -213,25 +213,21 @@ Material Icons Extended、AOSP（Android 8.1 framework / wifi-display）、Flux 
 
 ---
 
-## 许可与使用声明
+## 许可协议
 
-本项目采用 **GNU General Public License v3.0（GPL-3.0）** 发布，全文见 [LICENSE](LICENSE)。
+本项目采用 **MIT + No Capture License 1.1（MITNC-1.1）** 发布，全文见 [LICENSE](LICENSE)。
 
-**附加使用声明：**
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
 
-本项目仅供**学习、研究和个人使用**。
-
-- 允许：个人学习、技术研究、非商业的二次开发（衍生作品同样须以 GPL-3.0 开源）
-- 不允许：**任何形式的商业盈利行为**，包括但不限于付费分发、捆绑销售、以本项目为基础提供收费服务
-- 不允许：用于违反当地法律法规的用途
-
-> 说明：GPL-3.0 本身不限制商业使用，上述「禁止盈利」是本项目维护者的**明确意图声明**。
-> 如需商业授权，请先联系维护者。
+- 允许：使用、复制、修改、合并、发布、分发、再许可和销售。
+- 限制：对符合 LICENSE 第 2 条定义的排除方不授予权利（包括不对称研究限制、不对称 VIP 门槛及为其服务的爬虫、训练、评测管线等），完整定义、安全港与恢复条款以 [LICENSE](LICENSE) 为准。
+- 说明：MITNC-1.1 属于**源码可用（Source-Available）**许可，并非 OSI 开源许可；其 `NC` 指 **No Capture**，不是 Creative Commons NonCommercial，非排除方仍可商业使用。
+- 旧版本已按 GPL-3.0 发布的副本继续适用其原许可；自本次变更起的新版本采用 MITNC-1.1。
 
 ---
 
 ## 免责声明
 
-本项目会修改系统属性、注入系统进程，存在导致设备异常的风险，使用前请自行评估并做好备份。
+本项目会修改系统属性、注入系统进程，存在导致设备异常的风险，请使用前自行评估并做好备份。
 
 作者不对因使用本项目造成的任何直接或间接损失负责。
