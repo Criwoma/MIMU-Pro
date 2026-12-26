@@ -1,10 +1,16 @@
 package com.mimu.ui.pro.hook.glass
 
 import android.graphics.Bitmap
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.max
 
 /**
- * GlassBlur —— 与桌面 LiquidGlassTextureOverlayView 使用的 C2617x 相同的
- * 纯 Java 两遍滑动盒式模糊（横向 + 纵向），不依赖 RenderScript / JNI / GPU blur。
+ * GlassBlur —— 真正的可分离高斯模糊（横向 + 纵向），不依赖 RenderScript / JNI / GPU。
+ *
+ * radius 为配置的模糊半径（0..25），内部按 sigma = radius / 2 生成高斯核，
+ * 核半径覆盖 ±2.5σ。液态玻璃模式先下采样到 50% 再做高斯，得到干净通透的
+ * “背景虚化但保持原色”的毛玻璃底，不再使用盒式模糊或折射扭曲。
  */
 internal object GlassBlur {
 
@@ -13,78 +19,62 @@ internal object GlassBlur {
         val w = bitmap.width
         val h = bitmap.height
         if (w <= 0 || h <= 0) return
+        val sigma = max(radius * 0.5f, 0.8f)
+        val kr = ceil(sigma * 2.5f).toInt().coerceIn(1, 30)
+        val kernel = FloatArray(kr * 2 + 1)
+        var sum = 0f
+        for (i in -kr..kr) {
+            val v = exp(-(i * i) / (2f * sigma * sigma))
+            kernel[i + kr] = v
+            sum += v
+        }
+        for (i in kernel.indices) kernel[i] /= sum
+
         val pixels = IntArray(w * h)
         val temp = IntArray(w * h)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        blurH(pixels, temp, w, h, radius)
-        blurV(temp, pixels, w, h, radius)
+        blurH(pixels, temp, w, h, kernel, kr)
+        blurV(temp, pixels, w, h, kernel, kr)
         bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
     }
 
-    private fun clamp(v: Int, size: Int): Int = when {
-        v < 0 -> 0
-        v >= size -> size - 1
-        else -> v
-    }
-
-    private fun makeColor(r: Int, g: Int, b: Int, mul: Long): Int {
-        val rr = ((r * mul) ushr 24).toInt() and 0xFF
-        val gg = ((g * mul) ushr 24).toInt() and 0xFF
-        val bb = ((b * mul) ushr 24).toInt() and 0xFF
-        return rr or (gg shl 8) or (bb shl 16) or (0xFF shl 24)
-    }
-
-    private fun blurH(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
-        val mul = ((1 shl 24) + (radius * 2 + 1) - 1).toLong() / (radius * 2 + 1)
+    private fun blurH(src: IntArray, dst: IntArray, w: Int, h: Int, kernel: FloatArray, kr: Int) {
         for (y in 0 until h) {
             val row = y * w
-            var r = 0
-            var g = 0
-            var b = 0
-            for (i in -radius..radius) {
-                val c = src[row + clamp(i, w)]
-                r += (c shr 16) and 0xFF
-                g += (c shr 8) and 0xFF
-                b += c and 0xFF
-            }
-            dst[row] = makeColor(r, g, b, mul)
-            for (x in 1 until w) {
-                val out = src[row + clamp(x - radius - 1, w)]
-                r -= (out shr 16) and 0xFF
-                g -= (out shr 8) and 0xFF
-                b -= out and 0xFF
-                val inc = src[row + clamp(x + radius, w)]
-                r += (inc shr 16) and 0xFF
-                g += (inc shr 8) and 0xFF
-                b += inc and 0xFF
-                dst[row + x] = makeColor(r, g, b, mul)
+            for (x in 0 until w) {
+                var r = 0f; var g = 0f; var b = 0f
+                for (k in -kr..kr) {
+                    val xx = (x + k).coerceIn(0, w - 1)
+                    val c = src[row + xx]
+                    val a = kernel[k + kr]
+                    r += ((c shr 16) and 0xFF) * a
+                    g += ((c shr 8) and 0xFF) * a
+                    b += (c and 0xFF) * a
+                }
+                dst[row + x] = (0xFF shl 24) or
+                        (r.toInt().coerceIn(0, 255) shl 16) or
+                        (g.toInt().coerceIn(0, 255) shl 8) or
+                        b.toInt().coerceIn(0, 255)
             }
         }
     }
 
-    private fun blurV(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
-        val mul = ((1 shl 24) + (radius * 2 + 1) - 1).toLong() / (radius * 2 + 1)
+    private fun blurV(src: IntArray, dst: IntArray, w: Int, h: Int, kernel: FloatArray, kr: Int) {
         for (x in 0 until w) {
-            var r = 0
-            var g = 0
-            var b = 0
-            for (i in -radius..radius) {
-                val c = src[clamp(i, h) * w + x]
-                r += (c shr 16) and 0xFF
-                g += (c shr 8) and 0xFF
-                b += c and 0xFF
-            }
-            dst[x] = makeColor(r, g, b, mul)
-            for (y in 1 until h) {
-                val out = src[clamp(y - radius - 1, h) * w + x]
-                r -= (out shr 16) and 0xFF
-                g -= (out shr 8) and 0xFF
-                b -= out and 0xFF
-                val inc = src[clamp(y + radius, h) * w + x]
-                r += (inc shr 16) and 0xFF
-                g += (inc shr 8) and 0xFF
-                b += inc and 0xFF
-                dst[y * w + x] = makeColor(r, g, b, mul)
+            for (y in 0 until h) {
+                var r = 0f; var g = 0f; var b = 0f
+                for (k in -kr..kr) {
+                    val yy = (y + k).coerceIn(0, h - 1)
+                    val c = src[yy * w + x]
+                    val a = kernel[k + kr]
+                    r += ((c shr 16) and 0xFF) * a
+                    g += ((c shr 8) and 0xFF) * a
+                    b += (c and 0xFF) * a
+                }
+                dst[y * w + x] = (0xFF shl 24) or
+                        (r.toInt().coerceIn(0, 255) shl 16) or
+                        (g.toInt().coerceIn(0, 255) shl 8) or
+                        b.toInt().coerceIn(0, 255)
             }
         }
     }

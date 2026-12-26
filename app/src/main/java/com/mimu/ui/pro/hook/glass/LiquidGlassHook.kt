@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -97,7 +98,9 @@ object LiquidGlassHook {
         val onRemove: (() -> Unit)? = null
     )
     private var fakeGlassHooked = false
+    private var glassTranspHooked = false
     private var shadeTranspHooked = false
+    private val modernControls = HashMap<String, View>()
 
     fun installAll() {
         if (SystemUiEnv.isSubProcess()) {
@@ -395,14 +398,75 @@ object LiquidGlassHook {
         // 导致开启 MIMU 玻璃后顶部图标胶囊、2x3 磁贴的玻璃底和亮边全部消失，观感明显比未开启时更差。
         // 这里不再抑制原生玻璃，由 MIMU 的 GL 层在其后方提供真实模糊即可同时保留参考视频的观感。
         if (!glass2On()) Hook.log("$TAG: native HSC glass preserved (fake-glass suppression disabled)")
-        // 11) 液态玻璃 2.0：通知栏背景彻底透明（跳过 ROM 的 ShapeBlurView / 遮罩绘制）
+        // 11) 通知栏背景彻底透明（跳过 ROM 的 ShapeBlurView / 遮罩绘制）
         try {
             installShadeTransparencyHooks(cl)
         } catch (t: Throwable) {
             Hook.log("$TAG: shade transparency hook failed: ${t.javaClass.simpleName}: ${t.message}")
         }
+        // 12) 液态模式控件透明：把 HSC 磁贴的白色假玻璃底压低到几乎全透，保留原生细亮边
+        try {
+            installGlassTransparencyHooks(cl)
+        } catch (t: Throwable) {
+            Hook.log("$TAG: glass transparency hook failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
 
         if (primaryOk) hooksInstalled = true
+    }
+
+    /** 液态模式：把 HSC 原生磁贴的白色玻璃底降到 10% 透明度，保留边框/高光；彩色激活态保持原样。 */
+    private fun installGlassTransparencyHooks(cl: ClassLoader) {
+        if (glassTranspHooked) return
+        glassTranspHooked = true
+        val savedPaint = ThreadLocal<Paint?>()
+        val savedColor = ThreadLocal<Int?>()
+        val clearFill = object : MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    val st = GlassCfg.readStyle()
+                    if (!st.on || !st.liquid) return
+                    val v = param.thisObject as? View ?: return
+                    val p = Hook.getObjectField(v, "backgroundPaint") as? Paint ?: return
+                    val c = p.color
+                    val a = Color.alpha(c)
+                    if (a <= 0) return
+                    val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+                    // 白色/浅灰半透明玻璃底才压低；蓝色等激活态保持原色
+                    if (r >= 0xB8 && g >= 0xB8 && b >= 0xB8) {
+                        savedPaint.set(p)
+                        savedColor.set(c)
+                        p.color = Color.argb((a * 0.10f).toInt().coerceIn(0, 255), r, g, b)
+                    }
+                } catch (_: Throwable) {}
+            }
+
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    val p = savedPaint.get()
+                    val c = savedColor.get()
+                    if (p != null && c != null) p.color = c
+                    savedPaint.remove()
+                    savedColor.remove()
+                } catch (_: Throwable) {}
+            }
+        }
+        var n = 0
+        for (name in arrayOf(
+            "com.android.systemui.hsc.views.AdvancedGlassLinearLayout",
+            "com.android.systemui.hsc.views.AdvancedGlassLinearLayoutNot",
+            "com.android.systemui.hsc.views.AdvancedGlassTextView",
+            "com.android.systemui.hsc.views.AdvancedGlassButton",
+            "com.android.systemui.hsc.views.AdvancedGlassImageView",
+            "com.android.systemui.hsc.views.qs.HscBaseQsTitleView",
+            "com.android.systemui.hsc.views.qs.QsNetDataView"
+        )) {
+            val cls = try { Hook.findClass(name, cl) } catch (_: Throwable) { null } ?: continue
+            try {
+                Hook.hookAllMethods(cls, "drawGlassBackground", clearFill)
+                n++
+            } catch (_: Throwable) {}
+        }
+        Hook.log("$TAG: glass transparency hooks installed ($n views)")
     }
 
     private fun installFakeGlassSuppression(cl: ClassLoader) {
@@ -475,20 +539,53 @@ object LiquidGlassHook {
         return style.notifications
     }
 
-    /** 2.0：通知栏背景彻底透明 —— 跳过 ROM 的 ShapeBlurView / ScrimView / BackDropView 绘制。 */
+    /** 控制中心背景：液态模式保留 ROM 原生 ShapeBlurView（原背景），只让它更通透；遮罩/暗层跳过。 */
     private fun installShadeTransparencyHooks(cl: ClassLoader) {
         if (shadeTranspHooked) return
         shadeTranspHooked = true
+        val savedBlurPaint = ThreadLocal<Paint?>()
+        val savedBlurAlpha = ThreadLocal<Int?>()
         val skip = object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
-                    if (GlassCfg.readStyle().on) param.result = null
+                    val st = GlassCfg.readStyle()
+                    if (st.on && !st.liquid) param.result = null
+                } catch (_: Throwable) {}
+            }
+        }
+        val blurHook = object : MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    val st = GlassCfg.readStyle()
+                    if (!st.on) return
+                    val v = param.thisObject as? View ?: return
+                    if (st.liquid) {
+                        // 只把原生模糊底图的画笔降到 84% 不透明度，让下方原壁纸透出一点 → 原背景更通透。
+                        val p = Hook.getObjectField(v, "mBlurDrawPaint") as? Paint ?: return
+                        savedBlurPaint.set(p)
+                        savedBlurAlpha.set(p.alpha)
+                        p.alpha = (p.alpha.coerceAtLeast(1) * 0.84f).toInt().coerceIn(1, 255)
+                    } else {
+                        param.result = null
+                    }
+                } catch (_: Throwable) {}
+            }
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    val p = savedBlurPaint.get()
+                    val old = savedBlurAlpha.get()
+                    if (p != null && old != null) p.alpha = old
+                    savedBlurPaint.remove()
+                    savedBlurAlpha.remove()
                 } catch (_: Throwable) {}
             }
         }
         var n = 0
+        try {
+            val blurCls = Hook.findClass("com.android.systemui.hsc.ShapeBlurView", cl)
+            Hook.hookAllMethods(blurCls, "drawRoundRectBitmap", blurHook); n++
+        } catch (_: Throwable) {}
         for ((name, methods) in arrayOf(
-            "com.android.systemui.hsc.ShapeBlurView" to arrayOf("draw"),
             "com.android.systemui.statusbar.ScrimView" to arrayOf("onDraw", "draw"),
             "com.android.systemui.statusbar.BackDropView" to arrayOf("draw")
         )) {
@@ -577,7 +674,7 @@ object LiquidGlassHook {
         try {
             val style = GlassCfg.readStyle()
             val key = "qs@" + System.identityHashCode(obj)
-            if (!style.on || !style.qs) {
+            if (!style.on || !style.qs || style.liquid) {
                 removeHost(key, "qs-disabled")
                 return
             }
@@ -618,11 +715,123 @@ object LiquidGlassHook {
                 host = dlg?.window?.decorView as? ViewGroup
             }
             if (host == null) return
-            val d = app?.resources?.displayMetrics?.density ?: 1f
-            registerHost(key, host, 18f * d, clearBg = true, fixedAlpha = 1f)
+            attachModernVolume(obj, key)
         } catch (t: Throwable) {
             Hook.log("$TAG: attachVolume failed: ${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    private fun hideDecorChildren(decor: ViewGroup) {
+        for (i in 0 until decor.childCount) {
+            try { decor.getChildAt(i).visibility = View.INVISIBLE } catch (_: Throwable) {}
+        }
+    }
+
+    private fun attachModernVolume(obj: Any?, key: String) {
+        try {
+            val existing = modernControls[key]
+            if (existing != null && existing.parent != null) { existing.bringToFront(); return }
+            val a = app ?: return
+            val impl = obj ?: return
+            val dlg = Hook.getObjectField(impl, "mDialog") as? Dialog ?: return
+            val win = dlg.window ?: return
+            val decor = win.decorView as? ViewGroup ?: return
+            val am = a.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val activeStream: () -> Int = {
+                (Hook.getObjectField(impl, "mActiveStream") as? Int) ?: AudioManager.STREAM_MUSIC
+            }
+            val overlay = GlassSliderOverlay(
+                a, "音量", GlassSliderOverlay.MODE_VOLUME,
+                getFraction = {
+                    val stream = activeStream()
+                    val max = am.getStreamMaxVolume(stream).coerceAtLeast(1)
+                    am.getStreamVolume(stream).toFloat() / max
+                },
+                setFraction = { f ->
+                    val stream = activeStream()
+                    val max = am.getStreamMaxVolume(stream).coerceAtLeast(1)
+                    val level = (f * max).toInt().coerceIn(0, max)
+                    try {
+                        val ctl = Hook.getObjectField(impl, "mController")
+                        if (ctl != null) Hook.callMethod(ctl as Any, "setStreamVolume", stream, level)
+                    } catch (_: Throwable) {}
+                    try { am.setStreamVolume(stream, level, 0) } catch (_: Throwable) {}
+                },
+                onTouchKeepAlive = { try { if (obj != null) Hook.callMethod(impl, "rescheduleTimeoutH") } catch (_: Throwable) {} },
+                onClose = { try { dlg.dismiss() } catch (_: Throwable) {} }
+            )
+            try {
+                val lp = win.attributes
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.x = 0; lp.y = 0
+                lp.gravity = Gravity.TOP or Gravity.START
+                win.attributes = lp
+                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            } catch (_: Throwable) {}
+            try { decor.setBackgroundColor(0) } catch (_: Throwable) {}
+            hideDecorChildren(decor)
+            decor.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            overlay.bringToFront()
+            modernControls[key] = overlay
+            Hook.log("$TAG: modern volume UI attached")
+        } catch (t: Throwable) {
+            Hook.log("$TAG: attachModernVolume failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    private fun attachModernBrightness(obj: Any?, key: String, host: ViewGroup) {
+        try {
+            val existing = modernControls[key]
+            if (existing != null && existing.parent != null) { existing.bringToFront(); return }
+            val a = app ?: return
+            val act = obj as? Activity ?: return
+            val win = act.window ?: return
+            val decor = win.decorView as? ViewGroup ?: return
+            val seek = findSeekBar(host) ?: run {
+                Hook.log("$TAG: brightness seekbar not found; skip modern UI")
+                return
+            }
+            try {
+                val lp = win.attributes
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.x = 0; lp.y = 0
+                lp.gravity = Gravity.TOP or Gravity.START
+                win.attributes = lp
+                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            } catch (_: Throwable) {}
+            try { decor.setBackgroundColor(0) } catch (_: Throwable) {}
+            hideDecorChildren(decor)
+            val overlay = GlassSliderOverlay(
+                a, "亮度", GlassSliderOverlay.MODE_BRIGHTNESS,
+                getFraction = { seek.progress.toFloat() / seek.max.coerceAtLeast(1) },
+                setFraction = { f ->
+                    val max = seek.max.coerceAtLeast(1)
+                    seek.progress = (f * max).toInt().coerceIn(0, max)
+                },
+                onClose = { try { act.finish() } catch (_: Throwable) {} }
+            )
+            decor.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            overlay.bringToFront()
+            modernControls[key] = overlay
+            Hook.log("$TAG: modern brightness UI attached")
+        } catch (t: Throwable) {
+            Hook.log("$TAG: attachModernBrightness failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    private fun removeModernControl(key: String) {
+        val v = modernControls.remove(key) ?: return
+        try {
+            val decor = v.parent as? ViewGroup
+            (v.parent as? ViewGroup)?.removeView(v)
+            if (decor != null) {
+                for (i in 0 until decor.childCount) {
+                    try { decor.getChildAt(i).visibility = View.VISIBLE } catch (_: Throwable) {}
+                }
+            }
+        } catch (_: Throwable) {}
     }
 
     private fun attachGlobalActions(obj: Any?) {
@@ -710,11 +919,12 @@ object LiquidGlassHook {
                 is Activity -> obj.window?.decorView as? ViewGroup
                 else -> (Hook.callMethod(obj, "getWindow") as? android.view.Window)?.decorView as? ViewGroup
             } ?: return
+            if (key.startsWith("brightness@")) {
+                attachModernBrightness(obj, key, host)
+                return
+            }
             val d = app?.resources?.displayMetrics?.density ?: 1f
             registerHost(key, host, cornerDp * d, clearBg = true, fixedAlpha = alpha)
-            // 亮度对话框：ROM 的 CustomSeekbarStyle 把 android:thumb 设为 @null，滑条只有一个灰色底槽，
-            // 没有圆形抓手（drag dot）。这里补一个白色圆点 thumb，位置跟随进度，可拖动。
-            if (key.startsWith("brightness@")) installBrightnessThumb(host)
         } catch (t: Throwable) {
             Hook.log("$TAG: attachWindow($key) failed: ${t.javaClass.simpleName}: ${t.message}")
         }
@@ -801,6 +1011,7 @@ object LiquidGlassHook {
     }
 
     private fun removeHost(key: String, reason: String) {
+        removeModernControl(key)
         val h = hosts.remove(key) ?: return
         try {
             h.view.visibility = View.GONE
@@ -871,13 +1082,17 @@ object LiquidGlassHook {
             .forEach { removeHost(it, "volume-disabled") }
         if (!style.brightness) hosts.keys.filter { it.startsWith("brightness@") }.toList()
             .forEach { removeHost(it, "brightness-disabled") }
+        if (style.liquid) {
+            if (hosts.containsKey(KEY_STATUSBAR)) removeHost(KEY_STATUSBAR, "liquid-native-bg")
+            hosts.keys.filter { it.startsWith("qs@") }.toList().forEach { removeHost(it, "liquid-native-bg") }
+        }
         val sb = statusRootRef
         val sbHost = hosts[KEY_STATUSBAR]
         if (glass2On()) {
             // 2.0：不挂整屏根玻璃（否则通知栏背景变成一整块磨砂），保持壁纸/下层画面真实透出
             if (sbHost != null) removeHost(KEY_STATUSBAR, "glass2-transparent")
             if (sb == null || sb.parent == null || sb.width <= 0) postInstallStatusBar("heartbeat-g2")
-        } else if (style.notifications) {
+        } else if (style.notifications && !style.liquid) {
             if (sb == null || sbHost == null || sbHost.view.parent == null) {
                 postInstallStatusBar("heartbeat")
             } else if (!sbHost.host.javaClass.simpleName.contains("NotificationPanelView")) {
@@ -890,7 +1105,7 @@ object LiquidGlassHook {
             }
         }
         // 关闭后再打开时，QSContainerImpl 不会重建；主动重新挂上玻璃层并再次透明化 mPaint。
-        if (style.qs && hosts.keys.none { it.startsWith("qs@") }) {
+        if (style.qs && !style.liquid && hosts.keys.none { it.startsWith("qs@") }) {
             try { statusRootRef?.let { findQsView(it) }?.let { attachQs(it) } } catch (_: Throwable) {}
         }
         val root = statusRootRef
@@ -933,6 +1148,16 @@ object LiquidGlassHook {
             statusRootRef = root
             val g2 = glass2On()
             val liquid = GlassCfg.readStyle().liquid
+            if (liquid) {
+                // 液态模式：不再用整屏快照/整屏折射替代原背景。
+                // 保留 ROM 原生 ShapeBlurView 背景（只调通透度）与原生磁贴玻璃，不挂任何面板 GlassView。
+                hosts[KEY_STATUSBAR]?.let { removeHost(KEY_STATUSBAR, "liquid-native-bg") }
+                hosts.keys.filter { it.startsWith("qs@") }.toList().forEach { removeHost(it, "liquid-native-bg") }
+                lastRootW = root.width
+                lastRootH = root.height
+                Hook.log("$TAG: liquid uses native HSC background ($reason)")
+                return
+            }
             if (g2) {
                 hosts[KEY_STATUSBAR]?.let { removeHost(KEY_STATUSBAR, "glass2") }
                 try { root.background = null } catch (_: Throwable) {}
@@ -940,10 +1165,6 @@ object LiquidGlassHook {
             } else {
                 // 2026-12-26：不要把玻璃挂到 StatusBarWindowView（收起时高度只有 1px）；
                 // 改挂到全屏 notification_panel，HSC 原生胶囊/磁贴仍绘制在玻璃层之上。
-                if (liquid) {
-                    try { root.background = null } catch (_: Throwable) {}
-                    try { clearShadeBackgrounds(root) } catch (_: Throwable) {}
-                }
                 val panel = findNotificationPanel(root)
                 val host = if (panel != null && panel.width > 0 && panel.height > 0) panel else root
                 val d = root.resources.displayMetrics.density.coerceAtLeast(1f)
@@ -995,16 +1216,20 @@ object LiquidGlassHook {
         val x = loc[0].coerceIn(0, (sw - vw).coerceAtLeast(0))
         val y = loc[1].coerceIn(0, (sh - vh).coerceAtLeast(0))
         val frac = expandedFraction.coerceIn(0f, 1f)
+        val cleanLiquid = style.liquid
+        val clsName = h.host.javaClass.simpleName
+        val panelHost = clsName.contains("NotificationPanelView") || clsName.contains("StatusBarWindowView")
         val hostAlpha = if (glass2On()) 0.60f else if (h.fixedAlpha >= 0f) h.fixedAlpha else (frac / 0.10f).coerceIn(0f, 1f)
-        // Leave some of the live surface visible underneath the sampled/refracted layer.
-        val alpha = hostAlpha * if (style.liquid) 0.92f else 1f
+        // 液态模式：背景保持原色，只做高斯虚化；不折射、不扭曲、不画假高光弧线。
+        val alpha = if (cleanLiquid) {
+            if (panelHost) hostAlpha.coerceAtMost(0.94f) else (hostAlpha * 0.88f).coerceAtMost(0.94f)
+        } else hostAlpha
         val argb = try { Color.parseColor(style.color) } catch (_: Throwable) { 0x14E8EEFF }
-        val tintA = (if (style.tintPct > 0) style.tintPct / 100f else Color.alpha(argb) / 255f) *
-                (if (glass2On()) 0.55f else 1f)
-        // Frosted remains the default. Liquid is a separate explicit SystemUI mode.
-        val refract = if (style.liquid) {
-            (style.refractPct / 100f) * 0.6f * (style.refractPx.coerceAtLeast(1) / 14f)
-        } else 0f
+        val tintA = if (cleanLiquid) 0f else {
+            (if (style.tintPct > 0) style.tintPct / 100f else Color.alpha(argb) / 255f) *
+                    (if (glass2On()) 0.55f else 1f)
+        }
+        val corner = if (cleanLiquid && panelHost) 0f else h.cornerPx
         h.view.updateParams(
             GlassView.Params(
                 viewW = vw,
@@ -1013,14 +1238,14 @@ object LiquidGlassHook {
                 bgOffsetY = y.toFloat() / sh,
                 bgScaleX = vw.toFloat() / sw,
                 bgScaleY = vh.toFloat() / sh,
-                cornerPx = h.cornerPx,
+                cornerPx = corner,
                 edgePx = 0f,
                 alpha = alpha,
-                refract = refract,
-                liquid = if (style.liquid) 18f else 14f,
-                highlight = if (style.liquid) 1.18f else 0.7f,
-                topSpec = if (style.liquid) 1.0f else 0.6f,
-                frosted = !style.liquid,
+                refract = 0f,
+                liquid = 0f,
+                highlight = 0f,
+                topSpec = 0f,
+                frosted = true,
                 tintR = Color.red(argb) / 255f,
                 tintG = Color.green(argb) / 255f,
                 tintB = Color.blue(argb) / 255f,
@@ -1202,7 +1427,7 @@ object LiquidGlassHook {
                 }
             }
             // Refractive glass must keep source detail. Frosted mode keeps its configurable downscale.
-            val pct = if (style.liquid) 100 else style.downscalePct.coerceIn(25, 100)
+            val pct = style.downscalePct.coerceIn(25, 100)
             if (pct < 100) {
                 val dw = (sw * pct / 100).coerceAtLeast(1)
                 val dh = (sh * pct / 100).coerceAtLeast(1)

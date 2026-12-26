@@ -124,7 +124,7 @@ fun SystemUiEnhanceScreen(context: Context) {
                 Root.setProp(GlassCfg.P_BLUR, b)
                 blurPct = (b * 100 / 25).coerceIn(0, 100)
             }
-            Root.setProp(GlassCfg.P_DOWNSCALE, 100)
+            Root.setProp(GlassCfg.P_DOWNSCALE, 50)
         }
     }
     fun setMaster(value: Boolean) {
@@ -176,10 +176,10 @@ fun SystemUiEnhanceScreen(context: Context) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         BasicText(
-            "液态模式采用 Apple Watch 风格的圆润透镜材质：实时底图轻柔模糊、边缘折射、界面形变与分层高光。",
+            "液态模式：背景保持原色，由实时高斯模糊提供通透玻璃底；控制中心磁贴保持透明，不扭曲画面、不叠假高光。",
             style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, color = theme.onSurface.copy(alpha = 0.68f))
         )
-        SystemUiToggle("液态玻璃（实时折射）", "清晰底图、边缘折射与高光", enabled, theme) { setMaster(!enabled) }
+        SystemUiToggle("液态玻璃（实时高斯模糊）", "背景原色虚化 · 透明磁贴 · 通透高斯模糊", enabled, theme) { setMaster(!enabled) }
         SystemUiToggle("毛玻璃（现有样式）", "与液态模式互斥，保留原渲染效果", frosted, theme) {
             setFrosted(!frosted)
         }
