@@ -143,7 +143,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "code ${BuildConfig.VERSION_CODE}",
+                        text = "构建 ${BuildConfig.VERSION_CODE}",
                         style = TextStyle(
                             fontSize = 10.sp,
                             color = c.onSurfaceVariantSummary
@@ -156,7 +156,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
 
     // ── ② 构建信息：官方 Card + KvRow 直排 ──
     Spacer(Modifier.height(14.dp))
-    HxSectionTitle("构建信息")
+    HxSectionTitle("版本信息")
     Spacer(Modifier.height(6.dp))
     Card(Modifier.fillMaxWidth()) {
         // ★ 2026-11-28：行内容统一来自 AboutData.buildRows() ——
@@ -181,7 +181,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         HxDivider()
         KvRow("Root", rootText(rootOk))
         HxDivider()
-        KvRow("注入作用域", AboutData.SCOPE)
+        KvRow("生效范围", AboutData.SCOPE)
     }
     // ── ③' 链接：个人主页、项目地址 ──
     Spacer(Modifier.height(14.dp))

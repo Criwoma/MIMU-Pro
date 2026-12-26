@@ -74,6 +74,8 @@ object ChargeBoost {
     fun apply(c: Context): Boolean {
         val on = isOn(c)
         val ma = if (on) targetMa(c) else DEFAULT_MA
+        // 3.1.1：SystemUI 进程读不到 App 私有偏好，把快充开关同步到系统属性供灵动岛显示快充标志。
+        Root.setProp(IslandCfg.P_CHARGE_BOOST, if (on) 1 else 0)
         return write(ma)
     }
 
@@ -83,7 +85,8 @@ object ChargeBoost {
             // 没这个节点说明不是同一颗充电 IC，直接放弃（不报错、不打扰使用者）
             false
         } else {
-            Root.execAndWait("echo $ma > $NODE")
+            // 异步写节点：避免在 UI 线程同步等待 su（Root.execAndWait 最长会阻塞到超时）。
+            Root.exec("echo $ma > $NODE", dedupKey = "charge:boost")
             true
         }
     } catch (_: Throwable) {

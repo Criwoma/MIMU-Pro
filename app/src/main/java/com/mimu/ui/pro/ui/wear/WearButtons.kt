@@ -92,10 +92,9 @@ internal fun WearCapsuleButton(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        // ★ 140ms：比 Compose 默认的 spring 快，松手立刻回弹 ——
-        //   手表交互都在"一瞥"之内完成，慢吞吞的回弹会让人觉得没响应。
-        animationSpec = tween(durationMillis = 140),
+        targetValue = if (pressed && enabled) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        // 2026-12-20 统一：与全局按钮共用 UiMotion.press()（120ms 强 ease-out）
+        animationSpec = com.mimu.ui.pro.ui.UiMotion.press(),
         label = "capsulePress"
     )
 

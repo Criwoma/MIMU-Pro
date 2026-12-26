@@ -37,9 +37,22 @@ object UiMotion {
     fun <T> reduced(): TweenSpec<T> =
         tween(durationMillis = MotionSpec.REDUCED_MS.toInt(), easing = LinearEasing)
 
-    /** 临界阻尼，不过冲；从当前值起步，可被手势中断。 */
-    fun <T> still(): SpringSpec<T> =
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+    /**
+     * 全局唯一按压反馈（2026-12-20 统一）：120ms 强 ease-out，缩到 0.97。
+     * 所有按钮/行/返回键/底栏胶囊都用它，不再各写 140ms/160ms/spring。
+     */
+    fun <T> press(): TweenSpec<T> =
+        tween(durationMillis = MotionSpec.PRESS_MS.toInt(), easing = EaseOut)
+
+    /** 通用淡入淡出 / 状态过渡（200ms 强 ease-out）。 */
+    fun <T> fade(): TweenSpec<T> =
+        tween(durationMillis = MotionSpec.FADE_MS.toInt(), easing = EaseOut)
+
+    /**
+     * 兼容旧调用名：现在不再是 spring，统一回到全局的标准时长 ease-out，
+     * 避免「有的地方弹、有的地方滑、有的地方淡」。
+     */
+    fun <T> still(): TweenSpec<T> = out()
 
     /** 只有手势带动量时才用微弹（甩卡片 / 抽屉释放）。 */
     fun <T> gesture(): SpringSpec<T> =

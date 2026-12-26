@@ -31,7 +31,8 @@ import android.util.Log
  *
  * ── 文件格式（一行一条，竖线分隔，都是纯文本，人也能直接改）──────────
  *
- *     pkg|label|kind|component
+ *     属性：pkg|kind|component（三段；label 由 PackageManager 现取，不入属性）
+ *     排障副本文件：pkg|label|kind|component（四段，仅人肉排障用）
  *
  *     kind = "launcher"  → 用 getLaunchIntentForPackage，最稳，绝大多数 App 够用
  *     kind = "activity"  → 显式组件（某些 App 的 launcher 入口不是主界面时用）
@@ -68,7 +69,9 @@ object SettingsShortcut {
      *   而注入端本来就读 `persist.mimupro.sc.*` 这组属性 —— App 和注入端
      *   读同一份数据，才不会再出现"界面里有一条、系统设置里没有"的错位。
      *
-     * label 不存属性（中文在属性值里不可靠），这里用 PackageManager 现取。
+     * ★ 属性格式与注入端（hook/SettingsHomeHook.shortcutFromProps）严格一致：
+     *   `pkg|kind|component`，三段；label 不入属性（中文在属性值里不可靠），
+     *   这里用 PackageManager 现取。
      */
     fun read(): List<Entry> {
         val out = ArrayList<Entry>()
@@ -80,12 +83,14 @@ object SettingsShortcut {
                 val p = v.split('|')
                 val pkg = p.getOrNull(0)?.trim().orEmpty()
                 if (pkg.isEmpty()) continue
+                val kind = p.getOrNull(1).orEmpty().ifBlank { "launcher" }
+                val component = p.getOrNull(2).orEmpty()
                 out.add(
                     Entry(
                         pkg = pkg,
-                        label = p.getOrNull(1).orEmpty().ifBlank { appLabel(pkg) },
-                        kind = p.getOrNull(2).orEmpty().ifBlank { "launcher" },
-                        component = p.getOrNull(3).orEmpty()
+                        label = appLabel(pkg),
+                        kind = kind,
+                        component = component
                     )
                 )
             }

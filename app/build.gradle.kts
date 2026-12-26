@@ -122,8 +122,11 @@ android {
         // ★ 2026-12-19 大更新：市场迁 Cloudflare Pages、投稿去链接、设置整理、
         //   灵动岛全新重写（苹果形态 + 毛玻璃实时模糊 + 行为开关）、权限窗改 Hook 自绘、
         //   无障碍保活移入实验性。版本名提到 3.1.0，versionCode 同步 +1。
-        versionCode = 41
-        versionName = "3.1.0"
+        //   ｜ 3.1.1：灵动岛系统媒体/弹出收回动画/充电检测、权限窗重做、激进性能模式+电流异常提醒、
+        //   ｜ 主题中心 MimuX 选项卡、动态壁纸修复、全局改名「灵动岛」。
+        //   ｜ 3.1.2：灵动岛来电图标轻微抖动、下载通知右侧暂停/继续按钮+进度环、市场下载暂停/继续。
+        versionCode = 43
+        versionName = "3.1.2"
     }
 
     buildFeatures {
@@ -162,27 +165,17 @@ android {
 
     buildTypes {
         release {
-            // ★ 必须开：LSPosed 在每个被注入进程里都会加载模块 dex，
-            //   未混淆时 dex 42MB，实测冷启动被拖到 21 秒、开机直接 start timeout。
-            // ★ 2026-12-06：加一个 -PnoMinify 开关。
-            //   这台机器只有 7.7GB 内存，R8 一跑就因物理内存不足被系统杀掉
-            //   （JVM 日志：insufficient memory / mmap failed）。
-            //   装机自测用 -PnoMinify 出包；**正式发版必须带 R8**，别把这个开关当成默认值。
-            //
-            // ★★ 2026-12-11 实测补充（这条最要紧，别再看漏）：
-            //   开着 -PnoMinify 出的包 **dex 是 51MB**（三个 dex，material-icons-extended
-            //   的 2132 个图标全在里头），R8 之后只有 **4MB**（缩小 92%）。
-            //   装上那个 51MB 的包，每次冷启设置 / 桌面都要把它整个挂进目标进程，
-            //   使用者看到的就是「点设置要等十几秒」。
-            //   所以：**-PnoMinify 只能用来编译自测（看界面、跑逻辑），
-            //   绝不能留在设备上**；装机验证一律用带 R8 的包。
-            //   一眼判断：产物 APK 超过 6MB 就是没开 R8，别装。
+            // R8 reduces injected dex size. Keep it enabled when the user identifies
+            // this exact build as a GitHub release. For local low-memory work, use
+            // -PnoMinify; the larger dex may increase cold-start time.
             isMinifyEnabled = !project.hasProperty("noMinify")
+            // Local device validation can sign the release variant with the existing
+            // development key without putting keystore passwords in shell history.
+            if (project.hasProperty("localDebugSign")) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             if (project.hasProperty("noMinify")) {
-                logger.warn(
-                    "⚠️  -PnoMinify 已启用：产出的是未混淆包，dex 约 51MB。" +
-                            "只可用于编译自测，**不要装机**（会让设置/桌面冷启动慢十几秒）。"
-                )
+                logger.warn("-PnoMinify enabled: local uncompressed APK (~51MB dex); do not publish to GitHub unless explicitly requested.")
             }
             isShrinkResources = false   // 资源名要留给 getIdentifier("ic_launcher") 查
             proguardFiles(

@@ -126,7 +126,7 @@ internal fun ASpoof(a: MainActivity, back: () -> Unit) {
     }
     LaunchedEffect(Unit) { reload() }
 
-    WPage("系统伪装", "resetprop · 重启回到真值", back) {
+    WPage("机型信息修改", "机型信息显示 · 重启后恢复原值", back) {
         WCard {
             WRow("型号", Icons.Rounded.Security, WC.accent, sub = model)
             WDivider()
@@ -135,22 +135,22 @@ internal fun ASpoof(a: MainActivity, back: () -> Unit) {
             WRow("固件版本", Icons.Rounded.Security, WC.accent, sub = fota)
         }
         Spacer(Modifier.height(8.dp))
-        AiCapsule("伪装为 MIMU 3.2") {
+        AiCapsule("设为演示机型 MIMU 3.2") {
             Root.exec(
                 "resetprop ro.product.model 'M60t'\n" +
                         "resetprop ro.build.display.id 'MIMU 3.2'\n" +
                         "resetprop ro.fota.version 'MIMU 3.2'",
-                onDone = { a.toast("已伪装") }
+                onDone = { a.toast("已切换为演示机型") }
             )
             reload()
         }
         Spacer(Modifier.height(6.dp))
-        AiCapsule("还原真实值", primary = false) {
+        AiCapsule("恢复原始机型", primary = false) {
             Root.exec(
                 "resetprop ro.product.model '$model'\n" +
                         "resetprop ro.build.display.id '$display'\n" +
                         "resetprop ro.fota.version '$fota'",
-                onDone = { a.toast("已还原") }
+                onDone = { a.toast("已恢复原始信息") }
             )
             reload()
         }
@@ -175,14 +175,14 @@ internal fun ASpoof(a: MainActivity, back: () -> Unit) {
  *   靠"每段自带标题"（getprop 那种 key=value 风格）才读得清是谁的结果。
  */
 private val CONSOLE_PRESETS: List<Pair<String, String>> = listOf(
-    "身份 id" to "id",
+    "身份信息" to "id",
     "CPU 频率" to "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq; " +
             "do echo \"\$f = \$(cat \$f) kHz\"; done",
     "内存占用" to "free -m 2>/dev/null || head -5 /proc/meminfo",
     // 只 kill 掉 SystemUI 进程，系统会自动把它拉起来 —— 这是修"状态栏/下拉面板卡住"最常用的一招
-    "重启 SystemUI" to "killall com.android.systemui 2>/dev/null || " +
+    "重启系统界面" to "killall com.android.systemui 2>/dev/null || " +
             "pkill -f com.android.systemui 2>/dev/null; echo done",
-    "最近崩溃" to "logcat -b crash -d -t 120 2>/dev/null | tail -40"
+    "异常记录" to "logcat -b crash -d -t 120 2>/dev/null | tail -40"
 )
 
 @Composable
@@ -207,7 +207,7 @@ internal fun AConsole(a: MainActivity, back: () -> Unit) {
     LaunchedEffect(out) { sc.animateScrollTo(sc.maxValue) }
 
     WPage(
-        title = "root 控制台",
+        title = "命令行",
         subtitle = if (busy.isEmpty()) "预置动作 · 点一下执行" else "正在执行：$busy",
         onBack = back,
         // 输出区自己滚，页面整体不滚 —— 两个滚动方向都打开的话，手指在输出上滑会先滚整页
@@ -220,7 +220,7 @@ internal fun AConsole(a: MainActivity, back: () -> Unit) {
                         text = label,
                         modifier = Modifier.weight(1f),
                         primary = false,
-                        danger = label == "重启 SystemUI",
+                        danger = label == "重启系统界面",
                         enabled = busy.isEmpty()
                     ) { run(label, cmd) }
                 }

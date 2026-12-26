@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,6 +39,13 @@ import java.io.File
  *
  *  自定义：从相册选一张，落到私有目录，直接当背景铺（不经过 root）。
  */
+object WallpaperState {
+    /** 全局壁纸版本号：切壁纸 / 开启动态后 +1，WallpaperLayer 观察它立即重绘。 */
+    var version by mutableIntStateOf(0)
+
+    fun bump() { version++ }
+}
+
 object Wallpaper {
 
     private const val PREF = "mimu_settings"
@@ -72,8 +81,7 @@ object Wallpaper {
     fun index(c: Context): Int =
         c.getSharedPreferences(PREF, 0).getInt(K_INDEX, 0).coerceIn(0, presets.size - 1)
 
-    fun motion(c: Context): Boolean =
-        c.getSharedPreferences(PREF, 0).getInt(K_MOTION, 0) == 1
+    fun motion(c: Context): Boolean = c.getSharedPreferences(PREF, 0).getInt(K_MOTION, 0) in 1..2
 
     /** 激进模式：变化更快、幅度更大（能明显看出在动）。 */
     fun motionFast(c: Context): Boolean =
@@ -91,11 +99,14 @@ object Wallpaper {
     fun usePreset(c: Context): Boolean = kind(c) == 0
 
     fun setPreset(c: Context, index: Int, motion: Boolean, fast: Boolean = false) {
+        // 激进动态本身就意味着「在动」：fast=true 时即使 motion=false 也存 2，否则开关亮着却没效果。
+        val moving = motion || fast
         c.getSharedPreferences(PREF, 0).edit()
             .putInt(K_KIND, 0)
             .putInt(K_INDEX, index.coerceIn(0, presets.size - 1))
-            .putInt(K_MOTION, if (!motion) 0 else if (fast) 2 else 1)
+            .putInt(K_MOTION, if (!moving) 0 else if (fast) 2 else 1)
             .apply()
+        WallpaperState.bump()
     }
 
     fun setCustom(c: Context, uri: Uri): Boolean = try {
@@ -104,6 +115,7 @@ object Wallpaper {
             f.outputStream().use { out -> input.copyTo(out) }
         } ?: return false
         c.getSharedPreferences(PREF, 0).edit().putInt(K_KIND, 1).apply()
+        WallpaperState.bump()
         true
     } catch (_: Throwable) {
         false
@@ -118,10 +130,11 @@ object Wallpaper {
      */
     @Composable
     fun brush(c: Context): Brush {
-        val idx = remember { index(c) }
+        val ver = WallpaperState.version
+        val idx = remember(ver) { index(c) }
         val p = presets[idx]
-        val moving = remember { motion(c) || motionFast(c) }
-        val fast = remember { motionFast(c) }
+        val moving = remember(ver) { motion(c) || motionFast(c) }
+        val fast = remember(ver) { motionFast(c) }
         if (!moving) return Brush.verticalGradient(listOf(p.top, p.bottom))
 
         val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
@@ -151,9 +164,12 @@ object Wallpaper {
  */
 @Composable
 fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
-    if (Wallpaper.useCustom(ctx)) {
+    // 全局版本号：任何壁纸/动态设置修改后都会触发这里重组，立即生效，不用退出重进。
+    val wpVer = WallpaperState.version
+    val useCustom = remember(wpVer) { Wallpaper.useCustom(ctx) }
+    if (useCustom) {
         val f = Wallpaper.customFile(ctx)
-        val bmp = remember(f.length()) {
+        val bmp = remember(wpVer, f.length(), f.lastModified()) {
             runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
         }
         if (bmp != null) {
@@ -168,7 +184,8 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
     }
     // 默认「跟随主题」：按当前主题生成一层同色系渐变 + 主色光斑，
     // 让背景和主题"看起来是一套"，而不是单纯回到灰色底。
-    if (!Wallpaper.usePreset(ctx) && !Wallpaper.useCustom(ctx)) {
+    val usePreset = remember(wpVer) { Wallpaper.usePreset(ctx) }
+    if (!usePreset && !useCustom) {
         // ★ 2026-12-05：毛玻璃关闭时，这一整层装饰底（渐变 + 主色光斑 + 主题背景图）
         //   **全部不画**，直接铺主题底色。
         //   为什么改这里而不是改页面底色：页面底色 `glassBackdrop()` 被这一层完全盖住，
@@ -256,9 +273,9 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
     //  ★ 为什么只放 3 团：8541E 是低端平台，径向渐变是逐像素算的。
     //    实测 3 团在 368×448 上能稳住（每帧 3 次 drawCircle），
     //    再多就开始掉帧 —— 宁可少一团，也不要卡。
-    val pIdx = remember { Wallpaper.index(ctx).coerceIn(0, Wallpaper.presets.lastIndex) }
+    val pIdx = remember(wpVer) { Wallpaper.index(ctx).coerceIn(0, Wallpaper.presets.lastIndex) }
     val preset = Wallpaper.presets[pIdx]
-    val moving = remember { Wallpaper.motion(ctx) || Wallpaper.motionFast(ctx) }
+    val moving = remember(wpVer) { Wallpaper.motion(ctx) || Wallpaper.motionFast(ctx) }
 
     if (!moving) {
         androidx.compose.foundation.layout.Box(
@@ -269,7 +286,7 @@ fun WallpaperLayer(ctx: Context, modifier: Modifier = Modifier) {
         return
     }
 
-    val fast = remember { Wallpaper.motionFast(ctx) }
+    val fast = remember(wpVer) { Wallpaper.motionFast(ctx) }
     // 快速档 8 秒一圈，标准档 26 秒一圈 —— 长周期才有"流动"而不是"闪烁"
     val period = if (fast) 8_000 else 26_000
     val speedK = if (fast) 2.6f else 1f

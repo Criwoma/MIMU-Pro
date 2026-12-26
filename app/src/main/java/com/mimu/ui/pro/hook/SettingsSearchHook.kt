@@ -60,6 +60,11 @@ object SettingsSearchHook {
     private val installed = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
 
+    /** 搜索索引构建 / 包查询放在后台线程，避免首键入时在主线程枚举 PackageManager 造成卡顿。 */
+    private val searchPool = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "mimu-settings-search").apply { isDaemon = true }
+    }
+
     /** 每个 Activity 只挂一次浮层。 */
     private val touched = java.util.Collections.newSetFromMap(
         java.util.WeakHashMap<View, Boolean>()
@@ -276,10 +281,7 @@ object SettingsSearchHook {
             scroll.visibility = View.GONE
         }
 
-        fun render(query: String) {
-            closeResults()
-            if (query.isBlank()) return
-            val hits = SettingsIndex.search(ctx, query)
+        fun renderHits(hits: List<SettingsIndex.Entry>) {
             if (hits.isEmpty()) {
                 val empty = TextView(ctx).apply {
                     text = "没有找到相关设置"
@@ -320,6 +322,20 @@ object SettingsSearchHook {
                 results.addView(item, LinearLayout.LayoutParams(-1, -2))
             }
             scroll.visibility = View.VISIBLE
+        }
+
+        fun render(query: String) {
+            closeResults()
+            val q = query.trim()
+            if (q.isBlank()) return
+            searchPool.execute {
+                val hits = runCatching { SettingsIndex.search(ctx, q) }.getOrDefault(emptyList())
+                main.post {
+                    // 输入已经变了：丢弃这次过期的查询结果，避免覆盖新输入
+                    if (input.text.toString().trim() != q) return@post
+                    renderHits(hits)
+                }
+            }
         }
 
         // 左右两个圆形小控件（和胶囊等高）

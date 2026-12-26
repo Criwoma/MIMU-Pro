@@ -133,7 +133,7 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 BasicComponent(
                     title = "安装包",
-                    summary = if (apk.isBlank()) "必须选择一个 .apk 文件" else File(apk).name,
+                    summary = if (apk.isBlank()) "必须选择一个安装包文件" else File(apk).name,
                     onClick = { browsing = true }
                 )
             }

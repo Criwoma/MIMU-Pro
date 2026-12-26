@@ -104,7 +104,7 @@ fun RootConsoleScreen(a: Context) {
                 Card(Modifier.fillMaxWidth()) {
                     Text(
                         text = when (rooted) {
-                            true -> "Root 已授权（uid 0 可用）"
+                            true -> "Root 已授权"
                             false -> "Root 未授权：下面的命令会失败，点「申请授权」触发系统弹窗"
                             null -> "检测中…"
                         },
@@ -123,7 +123,7 @@ fun RootConsoleScreen(a: Context) {
                         // ★ 2026-12-18 恢复官方控件：原来是手写可点 Text，改为官方 BasicComponent 行。
                         BasicComponent(
                             title = "申请授权",
-                            summary = "会弹出 Magisk 的允许/拒绝",
+                            summary = "会弹出 Root 管理器的授权确认",
                             onClick = {
                                 // 在**前台**发起 su，系统弹窗才会显示
                                 run("id")
@@ -163,10 +163,10 @@ fun RootConsoleScreen(a: Context) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     listOf(
-                        "id" to "看 su 是否真的给了 uid 0",
-                        "getprop persist.mimupro.sc.count" to "设置捷径：已注入条目数",
-                        "setprop persist.mimupro.sc.count 3" to "设置捷径：写入条数（需 root）",
-                        "settings get secure enabled_accessibility_services" to "无障碍服务是否被系统清掉"
+                        "id" to "查看当前 Root 授权身份",
+                        "getprop persist.mimupro.sc.count" to "设置捷径：当前条目数",
+                        "setprop persist.mimupro.sc.count 3" to "设置捷径：写入条目数（需 Root）",
+                        "settings get secure enabled_accessibility_services" to "查看已启用的无障碍服务"
                     ).forEachIndexed { i, (command, tip) ->
                         if (i > 0) HxDivider()
                         // ★ 2026-12-18 恢复官方控件：原来手写可点 Column，改为官方 BasicComponent 列表行。

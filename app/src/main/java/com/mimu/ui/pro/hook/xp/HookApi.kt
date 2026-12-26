@@ -13,7 +13,7 @@ import java.lang.reflect.Executable
  * 钩子优先级 —— 直接对应 libxposed 101 的 PRIORITY_HIGHEST / PRIORITY_DEFAULT / PRIORITY_LOWEST。
  *
  * 为什么业务层需要它（101 之前做不到）：
- *   · **HIGHEST**：必须抢在 ROM 逻辑之前拦下的点。比如压掉系统灵动通知（Dialog.show）、
+ *   · **HIGHEST**：必须抢在 ROM 逻辑之前拦下的点。比如压掉系统灵动岛（Dialog.show）、
  *     拦防盗服务启动（startServiceCommon）——晚一步就来不及了。
  *   · **LOWEST**：要读到别人改过的结果（观察型钩子）。
  *   · legacy 引擎（XposedBridge）只有固定优先级，会忽略这个字段，行为保持不变。

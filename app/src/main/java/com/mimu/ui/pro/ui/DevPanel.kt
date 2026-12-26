@@ -43,6 +43,7 @@ import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.TestNotiReceiver
 import com.mimu.ui.pro.core.UiStyle
+import com.mimu.ui.pro.hook.EmotionHook
 import com.mimu.ui.pro.ui.design.MxButton
 import com.mimu.ui.pro.ui.design.Hx
 import com.mimu.ui.pro.ui.design.HxPage
@@ -333,7 +334,7 @@ private fun DevPanelContent(
         //   保留外观页那份（那才是使用者日常会去的地方）。
 
         // ★ 2026-11-28 需求：
-        //   ① 灵动通知已经稳定 → 移到「系统增强」分类里当正式功能（见 FeatureCatalog）；
+        //   ① 灵动岛已经稳定 → 移到「系统增强」分类里当正式功能（见 FeatureCatalog）；
         //   ② 这里原本还有一条「检查更新」—— 和设置页里的「应用更新」是同一个东西，
         //      两个入口只会让人分不清哪个才是正式的。整组「实验功能」就此删掉。
 
@@ -349,6 +350,32 @@ private fun DevPanelContent(
             onClick = { go("shortcut") }
         )
 
+        var emotionUnlock by remember {
+            mutableStateOf(a.prefs().getBoolean("emotion_unlock_on", true))
+        }
+        LaunchedEffect(Unit) {
+            if (!a.prefs().contains("emotion_unlock_on")) {
+                a.prefs().edit().putBoolean("emotion_unlock_on", true).apply()
+                Root.setProp(EmotionHook.P_ON, 1)
+            }
+        }
+        DevSection("兼容性调试")
+        DevCard {
+            HxSwitchRow(
+                title = "设备授权兼容",
+                summary = if (emotionUnlock) {
+                    "兼容设备授权检测较严格的组件；关闭后恢复原始校验"
+                } else {
+                    "已关闭；组件使用原始授权校验"
+                },
+                checked = emotionUnlock,
+                onCheckedChange = { value ->
+                    emotionUnlock = value
+                    a.prefs().edit().putBoolean("emotion_unlock_on", value).apply()
+                    Root.setProp(EmotionHook.P_ON, if (value) 1 else 0)
+                }
+            )
+        }
         // ★ 2026-12-04 需求：删除「注入」整块（只读展示引擎/入口/作用域）。
         //   这些信息属于排障用的内部状态，日常看它没有意义；
         //   真出问题时翻日志（persist.mimupro.engine / entry）更准。
@@ -358,49 +385,49 @@ private fun DevPanelContent(
         // ─────────────────────────────────────────────────────────────
         //  ★ 需求：调试类和不成熟的东西都收到这里，
         //    不要散落在日常设置页里 —— 那一页只留"使用者需要且看得懂"的开关。
-        DevSection("调试")
+        DevSection("运行日志")
         DevCard {
             // ★ 2026-12-18：原来是 BasicComponent + 裸 Switch 手拼（尺寸/配色与别处不一致），
             //   统一成 HxSwitchRow —— 整行可点、开关配色走全应用同一份映射。
             HxSwitchRow(
-                title = "调试日志",
-                summary = "把内部状态写入日志，排障用",
+                title = "运行日志",
+                summary = "将运行状态写入日志，便于排查问题",
                 checked = debug,
                 onCheckedChange = { setDebug(it) }
             )
             HxDivider()
             BasicComponent(
-                title = if (showPref) "收起偏好原文" else "查看偏好原文",
-                summary = if (showPref) "点一下收起" else "读 mimu_settings.xml 的当前内容",
+                title = if (showPref) "收起设置项内容" else "查看设置项内容",
+                summary = if (showPref) "点一下收起" else "读取当前设置项内容",
                 onClick = { if (showPref) showPref = false else loadPref() }
             )
             HxDivider()
             BasicComponent(
-                title = "重启设置进程",
-                summary = "改完设置捷径后强制重新注入",
+                title = "重载设置",
+                summary = "更新设置快捷方式后重新加载",
                 onClick = {
                     Root.exec(
                         "am force-stop com.android.settings",
                         dedupKey = "dev:restart-settings"
                     ) {
-                        msg = "已重启设置进程，下次进设置会重新注入"
+                        msg = "已重新加载，下次进入设置时生效"
                     }
                 }
             )
             HxDivider()
             BasicComponent(
-                title = "连发 3 条测试通知",
-                summary = "验证灵动通知堆叠与去重",
+                title = "发送 3 条通知",
+                summary = "验证灵动岛堆叠显示",
                 onClick = {
                     repeat(3) { i ->
                         a.sendBroadcast(
                             Intent(TestNotiReceiver.ACTION)
                                 .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-                                .putExtra("t", "调试测试 ${i + 1}")
+                                .putExtra("t", "通知 ${i + 1}")
                                 .putExtra("c", "第 ${i + 1} 条 · 堆叠检查")
                         )
                     }
-                    msg = "已发 3 条测试通知"
+                    msg = "已发送 3 条通知"
                 }
             )
         }
@@ -429,7 +456,7 @@ private fun DevPanelContent(
                 // 手表上没有确认弹窗（368px 宽的弹窗会盖掉半个屏），
                 // 所以用「点一次变文案、再点一次才执行」的二次确认。
                 title = if (confirmClear) "再点一次确认清空" else "清空所有偏好",
-                summary = "会重置外观、灵动通知、性能档、启动动画等全部设置",
+                summary = "会重置外观、灵动岛、性能档、启动动画等全部设置",
                 onClick = {
                     if (!confirmClear) {
                         confirmClear = true
@@ -496,7 +523,7 @@ fun DevHost(a: MainActivity) {
         exit = UiTransitions.overlayExit(reduced)
     ) {
         // 密码门 → 面板 也给一次淡入；直接替换的话，输完密码会看到内容瞬间换掉。
-        Crossfade(targetState = shown, animationSpec = tween(180)) { s ->
+        Crossfade(targetState = shown, animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.STANDARD_MS.toInt())) { s ->
             if (s == 1) {
                 DevShell(title = "需要密码", onBack = { a.closeDev() }) {
                     DevGateContent(onUnlock = { a.unlockDev() })

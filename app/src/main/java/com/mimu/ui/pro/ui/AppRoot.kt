@@ -1,5 +1,6 @@
 package com.mimu.ui.pro.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -8,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Intent
@@ -18,16 +20,23 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -79,6 +88,9 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import com.mimu.ui.pro.core.MotionSpec
 import com.mimu.ui.pro.core.StylePref
 import com.mimu.ui.pro.core.UiStyle
@@ -90,6 +102,8 @@ import com.mimu.ui.pro.ui.design.glassBlobs
 import com.mimu.ui.pro.ui.design.frostedGlass
 import com.mimu.ui.pro.ui.design.LocalGlassAlpha
 import com.mimu.ui.pro.ui.design.Glass
+import com.mimu.ui.pro.ui.design.RealGlassSurface
+import com.mimu.ui.pro.hook.glass.AppGlass
 import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.ui.design.HxSectionTitle
@@ -141,6 +155,9 @@ internal object GlassState {
 }
 
 const val R_THEME = "theme-center"
+
+/** 动态壁纸（内置渐变 / 动态 / 自定义图片）。2026-12-20 从外观页收进「实验性」。 */
+const val R_WALLPAPER = "wallpaper"
 
 /** 主题制作器的目标页面（插件若声明这个路由名，也指向这里）。 */
 const val R_THEME_MAKER = "theme-maker"
@@ -194,6 +211,9 @@ private const val R_PERF = "perf"
 private const val R_CHARGE = "chargeboost"
 private const val R_SETTINGS = "settings"
 
+// —— 安全性：SystemUI 异常监控与三级保底（core/SystemUiGuard.kt）——
+private const val R_SAFETY = "safety"
+
 // —— 手表本机功能 ——
 private const val R_WEATHER = "weather"
 private const val R_TORCH = "torch"
@@ -203,22 +223,27 @@ private fun routeTitle(r: String): String = when (r) {
     R_PERF -> "性能选择"
     R_CHARGE -> "快充加速"
     R_SETTINGS -> "软件设置"
-    R_CONSOLE -> "root 控制台"
+    R_CONSOLE -> "命令行"
     R_EYECARE -> "护眼模式"
     R_CAST -> "无线投屏"
     R_SIDEBAR -> "侧边栏"
     R_ABOUT -> "关于"
-    R_ISLAND -> "灵动通知"
+    R_ISLAND -> "灵动岛"
     R_A11Y -> "无障碍保活"
-    R_ROOT -> "Root 控制台"
+    R_ROOT -> "命令行"
     R_MARKET -> "市场"
+    MARKET_SUBMIT_ROUTE -> "提交到市场"
+    MARKET_MINE_ROUTE -> "我的投稿"
     R_THEME -> "主题中心"
+    R_WALLPAPER -> "动态壁纸"
     R_THEME_MAKER -> "主题制作器"
     R_GUIDE -> "使用向导"
     R_EXPERIMENTAL -> "实验性"
+    ROUTE_SYSTEMUI_ENHANCE -> "SystemUI 增强"
     R_WALK_STEPS -> "步数改写"
     R_PERM -> "权限窗"
-    R_SCOPE -> "作用域"
+    R_SCOPE -> "生效范围"
+    R_SAFETY -> "安全性"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
@@ -248,8 +273,9 @@ fun AppRoot(a: MainActivity, initialRoute: String = "") {
 private fun AppRootContent(a: MainActivity, initialRoute: String) {
     // 底栏 = Catalog 的分类（唯一事实来源）。tab 索引就是 groups 的下标。
     val groups = Catalog.groups
-    var tab by remember { mutableStateOf(0) }
-    var route by remember { mutableStateOf(initialRoute) }
+    val navigation = rememberAppNavigation(initialRoute)
+    val tab = navigation.tab
+    val route = navigation.route
     var floating by remember { mutableStateOf(a.prefs().getBoolean(KEY_FLOAT_DOCK, false)) }
     // ★ 2026-12-04 需求：底栏是否使用 MIMUX 官方控件。
     //   官方那套是 miuix 的 NavigationBar / FloatingNavigationBar ——
@@ -259,24 +285,20 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     var dockOfficial by remember { mutableStateOf(a.prefs().getBoolean(KEY_DOCK_OFFICIAL, false)) }
 
     // ★ 2026-11-20：加了返回栈。
-    //   以前只有一个 `route` 变量，返回一律 `route = ""` —— 深两层就丢路：
+    //   以前只有一个 `route` 变量，返回一律 `navigation.root()` —— 深两层就丢路：
     //     设置 tab → 关于 → 开发者选项 → 返回 ⇒ 直接弹回设置 tab，
     //     关于页被吃掉了，使用者得重新点一遍。
     //   现在 `route` 是当前页，栈里存「来路」，返回就是原路退一级。
     //   栈深只有 3~4（分类 / 功能 / 关于 / 开发者选项 / 市场），用 list 足够。
-    val backStack = remember { mutableStateListOf<String>() }
+
 
     // ★ 开发者选项的解锁状态**已经不在这一层了**（见 ui/DevPanel.kt + MainActivity）：
     //   它现在归属于 Activity，三套界面共用同一个「是否已解锁」。
     //   这里保留 no-op 说明，避免以后有人又在前台树里加一份状态导致两处不同步。
 
-    fun navTo(target: String) {
-        backStack.add(route)
-        route = target
-    }
-    fun navBack() {
-        route = if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex) else ""
-    }
+    fun navTo(target: String) = navigation.open(target)
+    fun navBack() = navigation.back()
+    BackHandler(route.isNotEmpty()) { navBack() }
 
     // ★ 2026-11-28：共享浮层（开发者选项）发来的跳转请求。
     //   浮层在三棵树外面，改不了这里的 route，只能"发请求"；这棵树收到后自己落地。
@@ -345,8 +367,8 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     val backPress = remember { MutableInteractionSource() }
                     val backPressed by backPress.collectIsPressedAsState()
                     val backSc by animateFloatAsState(
-                        targetValue = if (backPressed) 0.90f else 1f,
-                        animationSpec = UiMotion.still(),
+                        targetValue = if (backPressed) MotionSpec.PRESS_SCALE else 1f,
+                        animationSpec = UiMotion.press(),
                         label = "mxBackPress"
                     )
                     Box(
@@ -379,8 +401,8 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 AnimatedContent(
                     targetState = if (inSub) routeTitle(route) else cur.title,
                     transitionSpec = {
-                        val sp = UiMotion.still<Float>()
-                        (fadeIn(sp) + scaleIn(initialScale = 0.96f, animationSpec = sp)) togetherWith
+                        val sp = UiMotion.out<Float>(MotionSpec.STANDARD_MS.toInt())
+                        (fadeIn(sp) + scaleIn(initialScale = MotionSpec.ENTER_SCALE, animationSpec = sp)) togetherWith
                                 fadeOut(sp)
                     },
                     label = "mxTitle",
@@ -407,8 +429,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     val fromSub = initialState.startsWith("sub:")
                     val toSub = targetState.startsWith("sub:")
                     when {
-                        !fromSub && toSub -> UiTransitions.page(true, reduced)
-                        fromSub && !toSub -> UiTransitions.page(false, reduced)
+                        fromSub || toSub -> UiTransitions.page(navigation.forward, reduced)
                         // ★ 2026-12-05 需求：MIMUX 的 tab 动效与 AI 版完全同款。
                     //   tab() 只是淡入 + 0.98 缩放，克制到几乎看不出在动；
                     //   tabBouncy() 是新页从 0.94 弹上来、damping 0.80 轻微回弹，
@@ -420,7 +441,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 label = "mimuxNav"
             ) { key ->
                     if (key.startsWith("sub:")) {
-                        when (route) {
+                        when (key.removePrefix("sub:")) {
                         R_PERF -> PerfScreen(a)
                         R_CHARGE -> ChargeBoostScreen(a)
                         R_SETTINGS -> SettingsScreen(
@@ -449,20 +470,25 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_ISLAND -> IslandScreen(a)
                         R_A11Y -> A11yScreen(a)
                         R_ROOT -> RootConsoleScreen(a)
-                        R_MARKET -> MarketScreen(a)
+                        R_MARKET -> MarketScreen(a, ::navTo)
+                         MARKET_SUBMIT_ROUTE -> MarketSubmitScreen(a, ::navBack)
+                         MARKET_MINE_ROUTE -> MarketMineScreen(a, ::navBack)
                         // ★ Beta2.4：主题中心
                         R_THEME -> ThemeCenterScreen(a)
-                        R_THEME_MAKER -> ThemeMakerScreen(a) { route = "" }
+                        R_WALLPAPER -> WallpaperScreen(a)
+                        R_THEME_MAKER -> ThemeMakerScreen(a) { navigation.root() }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
                         R_SCOPE -> ScopeScreen(a)
+                        R_SAFETY -> SafetyScreen(a)
                         // ★ 2026-12-18：设置 → 实验性 的落点页；里面再进步数改写等实验项。
                         R_EXPERIMENTAL -> ExperimentalScreen(a) { navTo(it) }
+                        ROUTE_SYSTEMUI_ENHANCE -> SystemUiEnhanceScreen(a)
                         R_WALK_STEPS -> WalkStepsScreen(a)
                         R_PERM -> PermSheetScreen(a)
                         R_GUIDE -> GuideScreen(a) {
                             com.mimu.ui.pro.core.Onboarding.markDone(a)
-                            route = ""
+                            navigation.root()
                         }
                         // ★ 2026-12-04 修复：接住「界面风格」这个路由。
                         //   手表版 / AI 版把外观发成 route="appearance"，MIMUX 原来没有这一项，
@@ -470,8 +496,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         //   外观在 MIMUX 里是**独立 tab 不是子页**，所以切 tab 并清空 route。
                         R_APPEARANCE -> {
                             val lookIdx = Catalog.groups.indexOfFirst { it.key == "look" }
-                            if (lookIdx >= 0) tab = lookIdx
-                            route = ""
+                            if (lookIdx >= 0) navigation.selectTab(lookIdx) else navigation.root()
                         }
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
@@ -482,6 +507,9 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         // ★ 2026-11-20：设置已经是一个独立 tab，但它不是「功能清单」，
                         //   所以不走 CategoryScreen，直接渲染完整设置页
                         //   （运行环境 / 外观 / 底栏 / 启动体验 / 关于 …）。
+                        // Keep the outgoing tab intact until its transition finishes.
+                        val contentTab = key.removePrefix("tab:").toIntOrNull() ?: 0
+                        val cur = groups[contentTab.coerceIn(0, groups.lastIndex)]
                         if (cur.key == "look") {
                             // 外观 tab = 独立排版页（风格 / 主题 / 背景 / 玻璃 / 底栏）
                             AppearanceScreen(
@@ -500,7 +528,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                             )
                         } else if (cur.direct == "market") {
                             // 市场这一格没有列表，点进来就是市场页本身
-                            MarketScreen(a)
+                            MarketScreen(a, ::navTo)
                         } else if (cur.key == "settings") {
                             SettingsScreen(
                                 a = a,
@@ -517,7 +545,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                                 group = cur,
                                 // 状态卡只挂在第一个分类（系统增强）顶部：它是「本机现在怎么样」，
                                 // 每个分类页都放一遍会把功能列表压到屏幕外。
-                                showStatus = tab == 0,
+                                showStatus = contentTab == 0,
                                 go = { target ->
                                     when (target) {
                                         // 加载态已整体下线（连页面一起删了），这里不留死分支
@@ -525,7 +553,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                                         // 「界面风格」现在住在外观 tab 里：不另开子页，直接切过去
                                         "appearance" -> {
                                             val i = groups.indexOfFirst { it.key == "look" }
-                                            if (i >= 0) tab = i
+                                            if (i >= 0) navigation.selectTab(i)
                                         }
                                         // 其余功能一律按 route 原名进子页
                                         else -> navTo(target)
@@ -592,7 +620,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 BottomBar(
                     floating = floating,
                     tab = tab,
-                    onTab = { tab = it },
+                    onTab = { navigation.selectTab(it) },
             official = dockOfficial
         )
             }
@@ -687,57 +715,49 @@ private fun BottomBar(
         //   原来用库的 TabRow —— 五个分类挤在一整条胶囊里，选中态只是其中一个
         //   色块，视觉上像「一个大开关」。手表屏幕小，分开的独立胶囊反而更好点。
         //   现在改成 Row + 每个标签一枚独立胶囊，间距 5dp。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(34.dp)
         ) {
-            labels.forEachIndexed { i, label ->
-                val on = i == tab
-                // ★ 2026-12-05 需求：与 AI 版底栏同款动效（保留 MIMUX 的独立胶囊形态）。
-                //   AI 版是「一整块指示器滑过去」，那是它分段控件的视觉；
-                //   MIMUX 既然要求胶囊分开，就不搬那块滑动的面，只搬它的**动**：
-                //     · 选中底色用 spring 渐变过去，而不是硬切（硬切读起来像开关被拨了一半）
-                //     · 按下去整枚胶囊缩到 0.94 再弹回，替代涟漪
-                //   这两点合起来，手指得到的是"被压了一下"，眼睛看到的是"颜色流过去"。
-                val pillPress = remember { MutableInteractionSource() }
-                val pillPressed by pillPress.collectIsPressedAsState()
-                val pillSc by animateFloatAsState(
-                    targetValue = if (pillPressed) 0.94f else 1f,
-                    animationSpec = UiMotion.still(),
-                    label = "mxDockPress"
-                )
-                val selAlpha by animateFloatAsState(
-                    targetValue = if (on) 1f else 0f,
-                    animationSpec = UiMotion.still(),
-                    label = "mxDockSel"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .graphicsLayer { scaleX = pillSc; scaleY = pillSc }
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(
-                            MiuixTheme.colorScheme.primary.copy(alpha = 0.16f * selAlpha)
-                        )
-                        .clickable(
-                            interactionSource = pillPress,
-                            indication = null
-                        ) { onTab(i) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    BasicText(
-                        text = label,
-                        style = TextStyle(
-                            fontSize = 11.5.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
+            val segmentW = maxWidth / labels.size.coerceAtLeast(1)
+            // BottomBar is removed while a page is open. Recreate the indicator at the first
+            // slot, then let it travel back to the remembered tab as the page returns.
+            val indicator = remember { Animatable(0f) }
+            LaunchedEffect(tab) {
+                indicator.animateTo(tab.toFloat(), UiMotion.out(MotionSpec.STANDARD_MS.toInt()))
+            }
+            Box(
+                Modifier.offset(x = segmentW * indicator.value)
+                    .width(segmentW).fillMaxHeight()
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.16f))
+            )
+            Row(Modifier.fillMaxSize()) {
+                labels.forEachIndexed { i, label ->
+                    val on = i == tab
+                    val pillPress = remember { MutableInteractionSource() }
+                    val pillPressed by pillPress.collectIsPressedAsState()
+                    val pillSc by animateFloatAsState(
+                        targetValue = if (pillPressed) MotionSpec.PRESS_SCALE else if (on) 1f else 0.98f,
+                        animationSpec = UiMotion.press(),
+                        label = "mxDockPress"
                     )
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.5.dp)
+                            .graphicsLayer { scaleX = pillSc; scaleY = pillSc }
+                            .clip(RoundedCornerShape(11.dp))
+                            .clickable(interactionSource = pillPress, indication = null) { onTab(i) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BasicText(
+                            text = label,
+                            style = TextStyle(
+                                fontSize = 11.5.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (on) MiuixTheme.colorScheme.primary
+                                        else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -829,6 +849,17 @@ fun GlassSurface(
     //   而不是拖了滑杆还得猜有没有生效。
     val glassOn = remember(GlassState.version) {
         ctx.getSharedPreferences("mimu_settings", 0).getBoolean("glass_on", true)
+    }
+    // ★ 液态玻璃 2.0：外观开关打开且未被 SystemUiGuard 保底停用 → 走真实 GLSL
+    //   模糊 + 折射玻璃层（复用 SystemUI 侧同一套 shader）；内容布局不变。
+    if (AppGlass.active(ctx)) {
+        RealGlassSurface(
+            modifier = modifier,
+            cornerDp = LocalWatch.current.cardRadius.value
+        ) {
+            content()
+        }
+        return
     }
     if (!glassOn) {
         // ★ 2026-12-05：实色形态。
@@ -942,17 +973,17 @@ private fun readEnvSnapshot(): String {
     val mod = num("M") > 0
     return if (!hasRoot) {
         "Root　　　✗ 未授权\n" +
-                "框架　─ 未检测（需要 root）\n" +
-                "设置注入　✗ 不可用\n\n" +
-                "没有 root：性能选择写不了 sysfs，框架起不来，" +
+                "模块环境　─ 未检测（需要 Root）\n" +
+                "系统设置　✗ 不可用\n\n" +
+                "没有 Root：性能选择写不了 sysfs，模块环境无法启动，" +
                 "系统设置里不会出现 MIMU Pro 入口。"
     } else {
         "Root　　　✓ 已授权\n" +
-                "框架　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
-                "设置注入　" + when {
+                "模块环境　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
+                "系统设置　" + when {
             !lsp -> "✗ 不可用"
-            !mod -> "✗ 未在框架里启用"
-            else -> "✓ 就绪（需重启设置进程）"
+            !mod -> "✗ 未在管理器中启用"
+            else -> "✓ 就绪（重新进入设置后生效）"
         }
     }
 }
@@ -1108,39 +1139,11 @@ private fun CategoryScreen(
         //   「卡片从大到小，慢慢变小」—— 每项独立成卡，按它离屏幕中心的位置缩放，
         //   越靠近中心越完整，滚到边缘时缩小并变淡。用 graphicsLayer 做，
         //   只影响绘制不影响布局，滚动时不会引起重排。
-        val screenCenterPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-            // 手表屏约 184dp 高的一半；用固定值避免依赖窗口尺寸变化
-            184.dp.toPx() / 2f
-        }
         group.items.forEach { f ->
-            var centerY by remember { mutableStateOf(-1f) }
-            val target = if (centerY < 0f) 1f else {
-                val d = kotlin.math.abs(centerY - screenCenterPx)
-                // ★ 2026-11-28 收敛：上一版最低 0.86 + 透明度降到 62%，视觉上「缩没了」。
-                //   现在只做轻微层次：中心 1.0，滑到远处最低 0.96（缩 4%），
-                //   透明度最低 0.88 —— 有呼吸感但不影响阅读。
-                (1f - d / (screenCenterPx * 6f)).coerceIn(0.96f, 1f)
-            }
-            // ★ 2026-11-28 需求：「慢慢缩小，而不是一下子缩小」。
-            //   tween 是匀速逼近，看着生硬；spring 有阻尼，收尾会缓下来，像真的浮起来。
-            val scale by animateFloatAsState(
-                targetValue = target,
-                // 2026-12-04：参数收口到 MotionSpec，AI 版与 MIMUX 共用同一组手感
-                animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = com.mimu.ui.pro.core.MotionSpec.SPRING_CARD_DAMPING,
-                    stiffness = com.mimu.ui.pro.core.MotionSpec.SPRING_CARD_STIFFNESS
-                )
-            )
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 7.dp)
-                    // ★ 2026-11-29 按需求：**取消按距离缩放**。
-                    //   之前模仿苹果手表，卡片滑到边缘会缩到 96%、淡化到 88%，
-                    //   在小圆屏上显得"卡片都偏小"，而且看着像没对齐。
-                    //   现在一律原始尺寸、完全不透明 —— 列表更整齐，也更好点。
-                    .graphicsLayer { }
-                    .onGloballyPositioned { centerY = it.boundsInRoot().center.y }
             ) {
                 CategoryRow(
                     title = f.title,
@@ -1148,6 +1151,115 @@ private fun CategoryScreen(
                     onClick = { go(f.route) }
                 )
             }
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// =====================================================================
+//  ② 动态壁纸（2026-12-20 从外观页收进「实验性」）
+// =====================================================================
+
+@Composable
+internal fun WallpaperScreen(a: MainActivity) {
+    var bgVer by remember { mutableStateOf(0) }
+    val bgCtx = androidx.compose.ui.platform.LocalContext.current
+    var bgIdx by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.index(bgCtx)) }
+    var bgMotion by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motion(bgCtx)) }
+    var bgFast by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motionFast(bgCtx)) }
+    val pickWall = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            if (com.mimu.ui.pro.ui.design.Wallpaper.setCustom(bgCtx, uri)) {
+                bgVer++
+                android.widget.Toast.makeText(bgCtx, "自定义壁纸已应用", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(bgCtx, "壁纸读取失败，请换一张图片", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    HxPage {
+        SectionTitleMx("动态壁纸")
+        ItemCard {
+            BasicText(
+                text = "内置壁纸",
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                style = TextStyle(fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface)
+            )
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(com.mimu.ui.pro.ui.design.Wallpaper.presets) { p ->
+                    val i = com.mimu.ui.pro.ui.design.Wallpaper.presets.indexOf(p)
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.verticalGradient(listOf(p.top, p.bottom)))
+                            .border(
+                                width = if (i == bgIdx) 2.dp else 1.dp,
+                                color = if (i == bgIdx) MiuixTheme.colorScheme.primary
+                                else Color.White.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                bgIdx = i
+                                com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, i, bgMotion, bgFast)
+                                bgVer++
+                                android.widget.Toast.makeText(bgCtx, "壁纸已切换：${p.name}", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                    )
+                }
+            }
+            HxDivider()
+            HxSwitchRow(
+                title = "动态背景",
+                summary = if (bgMotion) "缓慢流动（开销很小）" else "静止渐变",
+                checked = bgMotion,
+                onCheckedChange = { v ->
+                    bgMotion = v
+                    if (!v) bgFast = false
+                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, bgIdx, v, fast = if (v) bgFast else false)
+                    bgVer++
+                    android.widget.Toast.makeText(bgCtx, if (v) "动态背景已开启" else "动态背景已关闭", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            )
+            HxDivider()
+            HxSwitchRow(
+                title = "激进动态",
+                summary = if (bgFast) "1.4 秒一次往复 · 幅度更大" else "关闭（保持温和）",
+                checked = bgFast,
+                onCheckedChange = { v ->
+                    bgFast = v
+                    // 打开激进动态时同步打开动态背景，否则「激进动态」亮了却看不到任何变化。
+                    if (v) bgMotion = true
+                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(
+                        bgCtx, bgIdx, bgMotion, fast = v
+                    )
+                    bgVer++
+                    android.widget.Toast.makeText(bgCtx, if (v) "激进动态已开启" else "激进动态已关闭", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            )
+            HxDivider()
+            BasicComponent(
+                title = "自定义图片",
+                summary = if (com.mimu.ui.pro.ui.design.Wallpaper.hasCustom(bgCtx)) "已选择 · 点此更换" else "从相册选一张",
+                onClick = { pickWall.launch("image/*") }
+            )
+            HxDivider()
+            BasicComponent(
+                title = "恢复默认",
+                summary = "回到雾蓝渐变",
+                onClick = {
+                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, 0, false, fast = false)
+                    bgIdx = 0; bgMotion = false; bgFast = false; bgVer++
+                    android.widget.Toast.makeText(bgCtx, "已恢复默认壁纸", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            )
         }
 
         Spacer(Modifier.height(24.dp))
@@ -1164,6 +1276,8 @@ private fun PerfScreen(a: MainActivity) {
     //   「实时 xx GHz」也是组合时读一次，不重组就永远停在那一刻。
     //   现在统一每 2 秒同步一次。
     var mode by remember { mutableStateOf(PerfEngine.readMode(a)) }
+    // 3.1.1：激进模式默认折叠；当前正处在激进档位时自动展开，用户能看到当前选中项。
+    var aggrOpen by remember { mutableStateOf(mode >= PerfEngine.MODE_AGGR_POWER) }
     var live by remember { mutableStateOf(readLiveLine()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -1177,7 +1291,12 @@ private fun PerfScreen(a: MainActivity) {
     //   滚动、底部留白（避开悬浮导航栏）、左右边距三件事原来每个页面各写一遍，
     //   现在只在 design/Hx.kt 里维护一处。以后调页面边距不用再翻十几个文件。
     HxPage {
-        Card(Modifier.fillMaxWidth()) {
+        // ★ 2026-12-20：状态卡与下面的选项卡统一圆角与间距（之前圆角用库默认、
+        //   且卡后不留间距，卡片贴在一起、大小不一致）。
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = LocalWatch.current.cardRadius
+        ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 BasicText(
                     text = PerfEngine.MODE_NAME[mode],
@@ -1197,9 +1316,72 @@ private fun PerfScreen(a: MainActivity) {
                 )
             }
         }
+        Spacer(Modifier.height(LocalWatch.current.itemGap))
+
+        // ★ 2026-12-20：激进模式开关改用 MIMUX 官方 Switch（SwitchPreference），
+        //   不再用「打开 / 收起」文字按钮。开关展开 / 收起下方两个激进档位。
+        ItemCard {
+            HxSwitchRow(
+                title = "激进模式",
+                summary = when {
+                    aggrOpen -> "已展开 · 下方列出两个激进档位"
+                    mode >= PerfEngine.MODE_AGGR_POWER -> "正在使用：${PerfEngine.MODE_NAME[mode]}"
+                    else -> "极端省电 / 极端性能（谨慎使用）"
+                },
+                checked = aggrOpen,
+                onCheckedChange = { v -> aggrOpen = v }
+            )
+        }
+        AnimatedVisibility(
+            visible = aggrOpen,
+            enter = fadeIn(UiMotion.out(MotionSpec.STANDARD_MS.toInt())) +
+                    expandVertically(UiMotion.out(MotionSpec.STANDARD_MS.toInt())),
+            exit = fadeOut(UiMotion.out(MotionSpec.STANDARD_MS.toInt())) +
+                    shrinkVertically(UiMotion.out(MotionSpec.STANDARD_MS.toInt()))
+        ) {
+            Column {
+                for (i in PerfEngine.MODE_AGGR_POWER..PerfEngine.MODE_AGGR_PERF) {
+                    ItemCard {
+                        BasicComponent(
+                            title = PerfEngine.MODE_NAME[i],
+                            summary = PerfEngine.MODE_DESC[i],
+                            endActions = {
+                                if (mode == i) {
+                                    BasicText(
+                                        text = "✓",
+                                        style = TextStyle(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MiuixTheme.colorScheme.primary
+                                        )
+                                    )
+                                }
+                            },
+                            onClick = { PerfEngine.apply(i, a); mode = i }
+                        )
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = LocalWatch.current.cardRadius
+                ) {
+                    BasicText(
+                        text = "激进档位会强制锁死频率；激进省电只保留两核。若检测到电池电流剧烈变化，灵动岛会弹出提醒，可直接选择「立即关闭」恢复均衡档。",
+                        modifier = Modifier.padding(16.dp),
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            lineHeight = 17.sp
+                        )
+                    )
+                }
+                Spacer(Modifier.height(LocalWatch.current.itemGap))
+            }
+        }
 
         SectionTitleMx("调度档位")
-        PerfEngine.MODE_NAME.forEachIndexed { i, name ->
+        // 主列表只展示三档常规模式；激进档位收在最上方「激进模式」开关里。
+        PerfEngine.MODE_NAME.take(3).forEachIndexed { i, name ->
             ItemCard {
                 BasicComponent(
                     title = name,
@@ -1222,7 +1404,10 @@ private fun PerfScreen(a: MainActivity) {
         }
 
         SectionTitleMx("说明")
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = LocalWatch.current.cardRadius
+        ) {
             BasicText(
                 text = "节能 / 均衡按本机可用档位锁定频率，四核全程在线，后台限 2 核；高性能放开到峰值、由调度器按负载升降，四核全开。写入即时生效，无需重启。",
                 modifier = Modifier.padding(16.dp),
@@ -1233,6 +1418,7 @@ private fun PerfScreen(a: MainActivity) {
                 )
             )
         }
+        Spacer(Modifier.height(LocalWatch.current.itemGap))
 
         Spacer(Modifier.height(24.dp))
     }
@@ -1295,7 +1481,7 @@ private fun SettingsScreen(
                 // ★ 2026-12-18 需求：在「实验性」选项下方配一行小字说明。
                 if (f.route == R_EXPERIMENTAL) {
                     BasicText(
-                        text = "实验性选项通常不能正常使用，开发者正在努力排查。",
+                        text = "实验性功能尚未完善，可能出现不稳定的情况。",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, bottom = 9.dp),
@@ -1308,6 +1494,14 @@ private fun SettingsScreen(
                 }
             }
         }
+
+        // ★ 安全性：SystemUI 异常监控与三级保底（core/SystemUiGuard.kt，页面见 SafetyScreen.kt）
+        SectionTitleMx("安全性")
+        HxRow(
+            title = "异常监控",
+            summary = "系统界面异常时逐级保底 · 可一键恢复",
+            onClick = { go(R_SAFETY) }
+        )
 
         // ★ 运行环境：把 root / Vector 的真实状态摊开。
         //   之前这些功能失败是静默的，使用者点了没反应会以为是 bug。
@@ -1325,7 +1519,10 @@ private fun SettingsScreen(
         // ★ 这一张是「运行环境」的实时快照卡（root / 模块 / 作用域）。
         //   2026-11-28 整理外观区块时被误删过一次，已补回 —— 它和下面的外观设置不是一回事，
         //   别当成重复卡片再删。
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = LocalWatch.current.cardRadius
+        ) {
             BasicText(
                 text = envText,
                 modifier = Modifier.padding(16.dp),
@@ -1336,6 +1533,7 @@ private fun SettingsScreen(
                 )
             )
         }
+        Spacer(Modifier.height(LocalWatch.current.itemGap))
 
         SectionTitleMx("功能开关")
         // ★ 2026-12-04 新增：系统设置搜索的总开关。
@@ -1361,8 +1559,8 @@ private fun SettingsScreen(
             }
         )
         HxSwitch(
-            title = "调试日志",
-            summary = "把内部状态写进日志，排障用",
+            title = "运行日志",
+            summary = "将运行状态写入日志，便于排查问题",
             checked = debug,
             onCheckedChange = { v ->
                 debug = v
@@ -1430,107 +1628,8 @@ private fun AppearanceScreen(
                 )
             }
         }
-        // ★ Beta2.4：主题中心放进「外观」里（它属于外观，不该单占一个入口）
-        // SETTINGS_THEME_ROW
-        BasicComponent(
-            title = "主题中心",
-            summary = "选一套皮 · 全局换色与背景",
-            onClick = { go(R_THEME) }
-        )
-        HxDivider()
-
-        // ★ 2026-11-29 新增：背景壁纸（内置 12 套 + 自定义图片 + 动态）。
-        //   做这个的直接原因：玻璃要透出"有结构的东西"才像玻璃，
-        //   光调透明度、背后是一片淡渐变，看起来只会发灰。
-        var bgVer by remember { mutableStateOf(0) }
-        val bgCtx = androidx.compose.ui.platform.LocalContext.current
-        var bgIdx by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.index(bgCtx)) }
-        var bgMotion by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motion(bgCtx)) }
-        var bgFast by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motionFast(bgCtx)) }
-        val pickWall = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.GetContent()
-        ) { uri ->
-            if (uri != null && com.mimu.ui.pro.ui.design.Wallpaper.setCustom(bgCtx, uri)) {
-                bgVer++
-            }
-        }
-
-        SectionTitle("背景")
-        Card(Modifier.fillMaxWidth()) {
-            BasicText(
-                text = "内置壁纸",
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
-                style = TextStyle(fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface)
-            )
-            androidx.compose.foundation.lazy.LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(com.mimu.ui.pro.ui.design.Wallpaper.presets.size) { i ->
-                    val p = com.mimu.ui.pro.ui.design.Wallpaper.presets[i]
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.verticalGradient(listOf(p.top, p.bottom)))
-                            .border(
-                                width = if (i == bgIdx) 2.dp else 1.dp,
-                                color = if (i == bgIdx) MiuixTheme.colorScheme.primary
-                                else Color.White.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable {
-                                bgIdx = i
-                                com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, i, bgMotion)
-                                bgVer++
-                            }
-                    )
-                }
-            }
-            HxDivider()
-            // ★ 2026-12-18：这两行在「背景」那张 Card 里，改走不带外框的 HxSwitchRow ——
-            //   原来调用自带 Card 的 HxSwitch，等于在卡片里再套一张卡片（双圆角套娃）。
-            HxSwitchRow(
-                title = "动态背景",
-                summary = if (bgMotion) "缓慢流动（开销很小）" else "静止渐变",
-                checked = bgMotion,
-                onCheckedChange = { v ->
-                    bgMotion = v
-                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, bgIdx, v)
-                    bgVer++
-                }
-            )
-            HxDivider()
-            // ★ Beta2.4：激进模式 —— 变化更快、幅度更大，能明显看出壁纸在动
-            // ★ 2026-12-18：同在「背景」Card 内，HxSwitch → HxSwitchRow，去掉嵌套卡片。
-            HxSwitchRow(
-                title = "激进动态",
-                summary = if (bgFast) "1.4 秒一次往复 · 幅度更大" else "关闭（保持温和）",
-                checked = bgFast,
-                onCheckedChange = { v ->
-                    bgFast = v
-                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(
-                        bgCtx, bgIdx, bgMotion, fast = v
-                    )
-                    bgVer++
-                }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "自定义图片",
-                summary = if (com.mimu.ui.pro.ui.design.Wallpaper.hasCustom(bgCtx)) "已选择 · 点此更换" else "从相册选一张",
-                onClick = { pickWall.launch("image/*") }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "恢复默认",
-                summary = "回到雾蓝渐变",
-                onClick = {
-                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, 0, false)
-                    bgIdx = 0; bgMotion = false; bgVer++
-                }
-            )
-        }
+        // ★ 2026-12-20：主题中心、动态壁纸已收进「实验性」（见 ExperimentalScreen），
+        //   外观页不再重复摆放。
 
         // ★ 2026-11-29 重做「毛玻璃浓度」：
         //   旧版有个"自动关闭"的坑 —— 开关的 checked 是 `glass >= 70`，
@@ -1559,7 +1658,35 @@ private fun AppearanceScreen(
                 GlassState.version++
             }
         )
-        if (glassOn) Card(Modifier.fillMaxWidth()) {
+        // ★ 液态玻璃 2.0：应用内真实 GLSL 模糊 + 折射（桌面同款 shader）。
+        //   与实验性里的「液态玻璃 1.0（系统保留）」相互独立：1.0 作用于 SystemUI
+        //   通知栏 / 控制中心等系统界面；2.0 只作用于本应用内页面 / 卡片 / 弹层。
+        //   默认关；被 SystemUiGuard 保底停用（master_off=1 或 glass_on=0）时自动不生效。
+        // ★ 2026-12-20 紧急隐藏：液态玻璃 2.0 开启后会导致底栏位置异常，入口全部收起来，
+        //   代码保留待后续修复后再放出（AppGlass.active 同时强制返回 false）。
+        if (false) {
+        var liquidOn by remember {
+            mutableStateOf(a.prefs().getBoolean(AppGlass.KEY_LIQUID, false))
+        }
+        HxSwitch(
+            title = "液态玻璃 2.0",
+            summary = if (liquidOn) {
+                "已开启 · 应用内页面、卡片与弹层使用真实模糊与折射玻璃"
+            } else {
+                "已关闭 · 应用内保持原有磨砂 / 实色样式"
+            },
+            checked = liquidOn,
+            onCheckedChange = { v ->
+                liquidOn = v
+                AppGlass.setLiquidOn(a, v)
+                GlassState.version++
+            }
+        )
+        }
+        if (glassOn) Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = LocalWatch.current.cardRadius
+        ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
@@ -1616,7 +1743,10 @@ private fun AppearanceScreen(
         //   ② 另一张列「当前配色 #3482FF / 尺寸 ScalingLazyColumn · Chip」——
         //      那是写给写代码的人看的自我汇报，对使用者没有任何用处，还夹着框架名。
         //   现在只留一句真正有用的。
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = LocalWatch.current.cardRadius
+        ) {
             BasicText(
                 text = "三套界面彼此独立，切换立即生效，不用重启。\n" +
                         "手表版与 AI 版的深浅色，在各自「外观」页里调。",
@@ -1628,24 +1758,7 @@ private fun AppearanceScreen(
                 )
             )
         }
-        Card(Modifier.fillMaxWidth()) {
-            BasicText(
-                text = "当前配色　${if (a.uiStyleState.value == UiStyle.MIUIX) "内置纯蓝 #3482FF" else "systemBlue #0A84FF"}\n" +
-                        "尺寸　　　${
-                            when (a.uiStyleState.value) {
-                                UiStyle.WATCH -> "Wear Compose · ScalingLazyColumn · Chip"
-                                UiStyle.AI -> "Foundation 手绘 · 52dp 行 · 3 列网格"
-                                UiStyle.MIUIX -> "miuix · 16dp 边距 · 胶囊圆角"
-                            }
-                        }",
-                modifier = Modifier.padding(16.dp),
-                style = TextStyle(
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    lineHeight = 19.sp
-                )
-            )
-        }
+        Spacer(Modifier.height(LocalWatch.current.itemGap))
 
         // ── 手表版明暗（Wear MD3）──
         // ★ 2026-11-20 需求：Wear MD3 支持深色/浅色互换。
@@ -1673,7 +1786,10 @@ private fun AppearanceScreen(
                 )
             }
         }
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = LocalWatch.current.cardRadius
+        ) {
             BasicText(
                 text = "只影响「手表适配版」界面；MIMUX / AI 自绘版各有自己的配色。",
                 modifier = Modifier.padding(14.dp),
@@ -1684,6 +1800,7 @@ private fun AppearanceScreen(
                 )
             )
         }
+        Spacer(Modifier.height(LocalWatch.current.itemGap))
 
         // ── 保活 ──
         // ★ 2026-11-21 需求：加一个「保活通知」，保证侧边栏随时可用。

@@ -505,7 +505,7 @@ object PrivacyBagHook {
                 gravity = Gravity.CENTER
             }
 
-            // 入场：从 0.9 弹到 1（和灵动通知用同一套曲线，观感统一）
+            // 入场：从 0.9 弹到 1（和灵动岛用同一套曲线，观感统一）
             row.alpha = 0f
             row.scaleX = 0.9f
             row.scaleY = 0.9f

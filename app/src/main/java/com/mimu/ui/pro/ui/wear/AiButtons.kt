@@ -1,4 +1,5 @@
 package com.mimu.ui.pro.ui.wear
+import com.mimu.ui.pro.ui.UiMotion
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -21,8 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -86,8 +87,8 @@ fun AiCapsule(
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
         // 0.97 是"按下去一点"，不是"陷进去"：再小就像按钮在往屏幕里掉
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = tween(durationMillis = 140),
+        targetValue = if (pressed && enabled) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        animationSpec = UiMotion.press(),
         label = "aiCapsulePress"
     )
 
@@ -113,23 +114,11 @@ fun AiCapsule(
     }
 }
 
-/**
- * 页脚小注：「界面参考 iOS 设计原则」。
- *
- * ★ 为什么要把这句写在界面上：
- *   这一版借的是 iOS 的**原则**（克制的圆角、克制的动效、清晰的层级），
- *   不是像素级复刻；不注明的话，看到胶囊和分段控件的人会以为是在模仿外观，
- *   而实际上这里连字体、间距、图标都是自己的。写一句，省掉一轮解释。
- *
- * 字号 10sp + 次要色：它是"说明"，不是"内容" —— 小到不抢视线，但足够看清。
- */
 @Composable
-fun AiIosNote(modifier: Modifier = Modifier) {
+fun AiMotionNote(modifier: Modifier = Modifier) {
     BasicText(
-        text = "界面参考 iOS 设计原则",
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 4.dp),
+        text = "流畅动画 · 清晰层级",
+        modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
         style = TextStyle(fontSize = 10.sp, color = WC.sub, textAlign = TextAlign.Center)
     )
 }

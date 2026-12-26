@@ -49,15 +49,18 @@ class BootFix : BroadcastReceiver() {
                 val pending = goAsync()
                 Thread({
                     try {
-                        restoreScheduling(app)
-                        healSystem()
-                        restoreSidebar(app)
-                        dedupeSettingsEntry()
-                        // 快充加速：驱动在开机/插拔后会复位成默认 400mA，
-                        // 使用者开着加速就必须重新写一遍，否则「开了但没用」。
-                        try {
-                            ChargeBoost.apply(app)
-                        } catch (_: Throwable) {
+                        // 第三级保底：全部 Hook 与 Root 提权停用后，开机不再写调度 / 组件 / 侧边栏。
+                        if (!SystemUiGuard.masterOff()) {
+                            restoreScheduling(app)
+                            healSystem()
+                            restoreSidebar(app)
+                            dedupeSettingsEntry()
+                            // 快充加速：驱动在开机/插拔后会复位成默认 400mA，
+                            // 使用者开着加速就必须重新写一遍，否则「开了但没用」。
+                            try {
+                                ChargeBoost.apply(app)
+                            } catch (_: Throwable) {
+                            }
                         }
                     } catch (_: Throwable) {
                     } finally {
@@ -123,7 +126,7 @@ class BootFix : BroadcastReceiver() {
      * 处理：**禁用 `.Settings`（设置一）**，只留 `.Settings2`。
      *   · 实测禁用后 `am start -a android.settings.SETTINGS` 直接进 `.Settings2`，
      *     栈里只有一层；两张入口都在 Settings2 里声明了该 action，所以系统级跳转不受影响；
-     *   · Settings2 是新 UI（账号头像 + 大圆角卡片），我们注入的「灵动通知」条目也还在；
+     *   · Settings2 是新 UI（账号头像 + 大圆角卡片），我们注入的「灵动岛」条目也还在；
      *   · 可逆：`pm enable com.android.settings/.Settings` 即可恢复；
      *   · 开机重跑一次，防止 ROM 更新 / 恢复出厂把状态还原。
      *

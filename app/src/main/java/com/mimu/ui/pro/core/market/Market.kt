@@ -162,6 +162,26 @@ object Market {
     }
     private val main = Handler(Looper.getMainLooper())
 
+    /** 3.1.2：下载暂停开关。暂停时下载线程原地停住，不丢已下载的字节，继续后接着读。 */
+    @Volatile
+    private var paused = false
+
+    fun isPaused(): Boolean = paused
+
+    fun pauseDownload() {
+        paused = true
+    }
+
+    fun resumeDownload() {
+        paused = false
+    }
+
+    /** 返回切换后的状态：true = 已暂停，false = 继续下载。 */
+    fun togglePause(): Boolean {
+        paused = !paused
+        return paused
+    }
+
     // ------------------------------------------------------------------
     //  数据源配置
     // ------------------------------------------------------------------
@@ -318,7 +338,7 @@ object Market {
                 main.post {
                     cb(
                         false,
-                        if (isJson) "仓库不可用：清单为空或格式不对" else "这个地址里没找到 .apk 链接：要么填清单 JSON，要么填列出了 APK 的目录页",
+                        if (isJson) "仓库不可用：清单为空或格式不对" else "这个地址里没找到安装包链接：要么填清单 JSON，要么填列出了安装包的目录页",
                         load(c)
                     )
                 }
@@ -329,7 +349,7 @@ object Market {
                 c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                     .putString(KEY_CACHE, text).apply()
             }
-            val hint = if (isJson) "已更新 ${list.size} 项" else "目录扫描：找到 ${list.size} 个 APK"
+            val hint = if (isJson) "已更新 ${list.size} 项" else "目录扫描：找到 ${list.size} 个安装包"
             main.post { cb(true, hint, list) }
         }
     }
@@ -379,6 +399,7 @@ object Market {
             onDone(null, "这一条没有下载地址")
             return
         }
+        paused = false
         pool.execute {
             val dir = File(c.cacheDir, "market").apply { mkdirs() }
             val safeId = item.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -396,6 +417,7 @@ object Market {
                 }
                 val code = conn.responseCode
                 if (code !in 200..299) {
+                    paused = false
                     main.post { onDone(null, if (code == 404) "仓库不可用（文件不存在）" else "下载失败：HTTP $code") }
                     return@execute
                 }
@@ -406,6 +428,13 @@ object Market {
                         var read = 0L
                         var last = -1
                         while (true) {
+                            // 暂停：停在这里等继续，已写盘的数据保留，连接不重连
+                            while (paused) {
+                                try {
+                                    Thread.sleep(50L)
+                                } catch (_: InterruptedException) {
+                                }
+                            }
                             val n = input.read(buf)
                             if (n <= 0) break
                             out.write(buf, 0, n)
@@ -414,7 +443,7 @@ object Market {
                                 val pct = (read * 100 / total).toInt().coerceIn(0, 100)
                                 if (pct != last) {
                                     last = pct
-                                    main.post { onProgress(pct) }
+                                    if (!paused) main.post { onProgress(pct) }
                                 }
                             }
                         }
@@ -422,16 +451,20 @@ object Market {
                 }
                 if (f.length() <= 0L) {
                     f.delete()
+                    paused = false
                     main.post { onDone(null, "下载到 0 字节，可能被跳转页拦了") }
                     return@execute
                 }
                 if (item.sha256.isNotBlank() && !sha256(f).equals(item.sha256, true)) {
                     f.delete()
+                    paused = false
                     main.post { onDone(null, "SHA-256 不一致，已删除（可能被篡改或没下完）") }
                     return@execute
                 }
+                paused = false
                 main.post { onDone(f, null) }
             } catch (t: Throwable) {
+                paused = false
                 try {
                     f.delete()
                 } catch (_: Throwable) {
@@ -462,7 +495,7 @@ object Market {
             } else {
                 cb(
                     false,
-                    "root 安装失败：" + out.lineSequence()
+                    "Root 安装失败：" + out.lineSequence()
                         .firstOrNull { it.isNotBlank() }?.take(120).orEmpty()
                 )
             }

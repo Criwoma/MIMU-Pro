@@ -184,7 +184,7 @@ fun WalkStepsScreen(a: Context) {
 
             Spacer(Modifier.height(10.dp))
             BasicText(
-                text = "需要把「步数」应用加入模块作用域后才会生效。",
+                text = "需要把「步数」应用纳入模块生效范围后才会生效。",
                 style = TextStyle(
                     fontSize = 11.5.sp,
                     color = theme.onSurface.copy(alpha = 0.5f)
@@ -208,8 +208,8 @@ private fun Btn(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(140),
+        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        animationSpec = UiMotion.press(),
         label = "walkBtn"
     )
     Box(

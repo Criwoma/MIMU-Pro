@@ -39,6 +39,8 @@ object MarketSubmit {
     private const val SUBMIT_PATH = "/market/submit"
     private const val STATUS_PATH = "/market/status"
 
+    private val main = Handler(Looper.getMainLooper())
+
     // 投稿口令的混淆存储（与旧版同一套方案：盐 + SHA-256 密钥流异或）
     private const val SALT = "uSPtrVz6C2iKp7nrrBWf6g=="
     private const val BLOB =
@@ -156,14 +158,14 @@ object MarketSubmit {
             var ok = false
             var msg = ""
             try {
-                onProgress(5)
+                main.post { onProgress(5) }
                 val name = d.name.trim()
                 val summary = d.summary.trim()
                 val version = d.version.trim()
                 val author = d.author.trim().ifBlank { "匿名" }
                 if (name.isBlank()) throw IllegalStateException("缺少名称")
                 if (summary.isBlank()) throw IllegalStateException("缺少简介")
-                if (d.apkPath.isBlank()) throw IllegalStateException("请选择要上传的 APK 安装包")
+                if (d.apkPath.isBlank()) throw IllegalStateException("请选择要上传的安装包")
                 val file = File(d.apkPath)
                 if (!file.exists() || file.length() == 0L) throw IllegalStateException("选中的文件读不到")
                 if (file.length() > 40L * 1024 * 1024) throw IllegalStateException("安装包超过 40MB")
@@ -210,7 +212,7 @@ object MarketSubmit {
                                 val pct = (15 + sent * 75 / total).toInt().coerceIn(15, 90)
                                 if (pct != lastPct) {
                                     lastPct = pct
-                                    onProgress(pct)
+                                    main.post { onProgress(pct) }
                                 }
                             }
                         }
@@ -219,7 +221,7 @@ object MarketSubmit {
                     out.write("--$boundary--\r\n".toByteArray(Charsets.UTF_8))
                     out.flush()
                 }
-                onProgress(95)
+                main.post { onProgress(95) }
                 val code = conn.responseCode
                 val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -232,7 +234,7 @@ object MarketSubmit {
                 }
                 val id = jo.optString("id")
                 remember(c, id, name)
-                onProgress(100)
+                main.post { onProgress(100) }
                 ok = true
                 msg = jo.optString("message").ifBlank { "已提交，审核通过后会出现在市场里" }
             } catch (t: Throwable) {

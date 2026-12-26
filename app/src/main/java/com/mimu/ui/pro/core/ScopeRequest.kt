@@ -59,9 +59,10 @@ object ScopeRequest {
     /** 模块声明的推荐作用域（与 arrays.xml / scope.list 保持同一份口径）。 */
     val RECOMMENDED = listOf(
         "com.android.settings" to "系统设置里的入口",
-        "com.android.systemui" to "灵动通知 / 侧边栏",
+        "com.android.systemui" to "灵动岛 / 侧边栏",
         "com.android.packageinstaller" to "权限询问窗换皮",
         "com.hsc.walk" to "步数改写",
+        "com.hsc.emotion" to "情绪健康授权",
         "system" to "无障碍守护"
     )
 }

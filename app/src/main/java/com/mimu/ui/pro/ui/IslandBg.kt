@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * IslandBg —— 灵动通知「自定义背景」的落地逻辑（三套界面共用）。
+ * IslandBg —— 灵动岛「自定义背景」的落地逻辑（三套界面共用）。
  *
  * ══════════════════════════════════════════════════════════════════════
  *  为什么要绕一圈写到 /data/local/tmp
@@ -67,7 +67,7 @@ object IslandBg {
                     Root.setProp(IslandCfg.P_BG_ON, 1)
                     // ★ 2026-12-04：读回校验。
                     //   之前出现过「文件拷好了、setprop 却没生效、界面还提示成功」——
-                    //   用户以为好了，实际灵动通知一直是纯色卡片。宁可这里报错。
+                    //   用户以为好了，实际灵动岛一直是纯色卡片。宁可这里报错。
                     if (Root.prop(IslandCfg.P_BG_ON) != "1") {
                         ok = false
                         msg = "开关属性写入失败，请确认 su 已授权"

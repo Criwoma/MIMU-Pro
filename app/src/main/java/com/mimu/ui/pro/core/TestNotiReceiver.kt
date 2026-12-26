@@ -12,9 +12,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * TestNotiReceiver —— 灵动通知堆叠的现场验证工具。
+ * TestNotiReceiver —— 灵动岛堆叠的现场验证工具。
  *
- * 从 MIMU Pro 的「灵动通知」页或 adb 发真实通知：
+ * 从 MIMU Pro 的「灵动岛」页或 adb 发真实通知：
  *   am broadcast -a com.mimu.ui.pro.TEST_NOTI \
  *     --es t "标题" --es c "内容" -n com.mimu.ui.pro/.core.TestNotiReceiver
  * 清掉所有测试通知：
@@ -48,7 +48,7 @@ class TestNotiReceiver : BroadcastReceiver() {
                 nm.getNotificationChannel(CH_ID) == null
             ) {
                 nm.createNotificationChannel(
-                    NotificationChannel(CH_ID, "测试通知", NotificationManager.IMPORTANCE_HIGH)
+                    NotificationChannel(CH_ID, "灵动岛通知", NotificationManager.IMPORTANCE_HIGH)
                 )
             }
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -58,10 +58,10 @@ class TestNotiReceiver : BroadcastReceiver() {
                 Notification.Builder(context)
             }
             val n = builder
-                .setContentTitle(intent.getStringExtra("t") ?: "测试通知")
+                .setContentTitle(intent.getStringExtra("t") ?: "灵动岛通知")
                 .setContentText(
                     intent.getStringExtra("c")
-                        ?: "灵动通知触发测试 " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+                        ?: "灵动岛通知 " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
                 )
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .build()

@@ -4,6 +4,8 @@ import android.app.Activity
 import com.highcapable.yukihookapi.annotation.xposed.InjectYukiHookWithXposed
 import com.highcapable.yukihookapi.hook.xposed.proxy.IYukiHookXposedInit
 import com.mimu.ui.pro.anim.LoadDrawable
+import com.mimu.ui.pro.core.SystemUiGuard
+import com.mimu.ui.pro.hook.glass.LiquidGlassHook
 import com.mimu.ui.pro.hook.xp.Hook
 import com.mimu.ui.pro.hook.xp.MimuBootstrap
 import com.mimu.ui.pro.hook.xp.MethodHook
@@ -56,9 +58,10 @@ class HookEntry : IYukiHookXposedInit {
             "com.android.settings" to setOf(
                 "Settings", "SettingsHome", "SettingsSearch", "SettingsList"
             ),
-            "com.android.systemui" to setOf("Island", "Charging"),
+            "com.android.systemui" to setOf("Island", "Charging", "LiquidGlass"),
             "com.android.phone" to setOf("PhoneFix"),
             "com.hsc.walk" to setOf("WalkSteps"),
+            "com.hsc.emotion" to setOf("EmotionHealth"),
             "system_server" to setOf("A11y", "Privacy"),
             "android" to setOf("A11y", "Privacy"),
             "com.android.packageinstaller" to setOf("PermSheet"),
@@ -74,6 +77,11 @@ class HookEntry : IYukiHookXposedInit {
          *   不依赖进程有没有把 argv[0] 改掉。legacy 入口拿不到，传 null。
          */
         fun installAllHooks(pkgHint: String? = null) {
+            // 第三级保底：全部 Hook 与 Root 提权已停用，直接返回，不做任何注入。
+            if (SystemUiGuard.masterOff()) {
+                Hook.log("MIMUPro: master_off=1, skip all hooks")
+                return
+            }
             val proc = pkgHint?.takeIf { it.isNotBlank() } ?: currentProcessName()
             val trusted = isTrustedProcName(proc)
             // 名字不可信 → scope 为 null → 全装（保持历史行为，宁可多装不可漏装）
@@ -83,8 +91,17 @@ class HookEntry : IYukiHookXposedInit {
                         (scope?.joinToString("/") ?: "all")
             )
 
+            // 第二级保底：SystemUI 相关 Hook（灵动岛 / 充电 / 玻璃）被停用。
+            val sysuiHookAllowed = SystemUiGuard.systemUiHookAllowed()
+
             /** 该进程登记过 → 只装登记的组；没登记 → 全装。 */
-            fun need(tag: String): Boolean = scope == null || tag in scope
+            fun need(tag: String): Boolean {
+                // 第二级保底：无论 scope 是否为空（未知进程），SystemUI 相关 Hook 都先被停用。
+            if (proc == "com.android.systemui" && !sysuiHookAllowed &&
+                (tag == "Island" || tag == "Charging" || tag == "LiquidGlass")
+                ) return false
+                return scope == null || tag in scope
+            }
 
             // ★ 关于「按进程名提前 return」的历史教训（别退回去）：
             //   实测本 ROM 在 fork 出设置进程后、handleLoadPackage 阶段，
@@ -107,6 +124,9 @@ class HookEntry : IYukiHookXposedInit {
             if (need("Island")) safe("Island") { IslandHook.installAll() }
             // 充电动画补功率：只对 com.android.systemui.CharingVideoActivity 生效
             if (need("Charging")) safe("Charging") { ChargingHook.installAll() }
+            // 新的 SystemUI 液态镜面 Hook 独立实现；默认关闭，只在主进程注册。
+            // Keep the prior frosted mode isolated; the new liquid mode never calls this renderer.
+            if (need("LiquidGlass")) safe("LegacyFrosted") { LiquidGlassHook.installAll() }
             // 无障碍守护：只在 system_server 里生效（内部判 uid，其它进程直接退）。
             if (need("A11y")) safe("A11y") { A11yHook.installAll() }
             // 系统提示框美化：改的是 AlertController 这个 framework 类，
@@ -116,14 +136,18 @@ class HookEntry : IYukiHookXposedInit {
             safe("Beautify") { SystemUiBeautifyHook.installAll() }
             // 隐私袋：切到相机/麦克风/定位时，屏幕正中弹一张卡（仅 system_server）
             if (need("Privacy")) safe("Privacy") { PrivacyBagHook.installAll() }
-            // ★ 2026-12-19：权限询问窗改回 Hook 方案 —— 在 com.android.packageinstaller 里
+            // ★ 2026-12-19：权限询问窗曾改回 Hook 方案 —— 在 com.android.packageinstaller 里
             //   hook GrantPermissionsActivity.onResume，按文字找原按钮后盖一层 Canvas 自绘全屏界面。
-            //   只在该进程启用（PROC_SCOPE），其它进程不装，启动开销为零。
-            if (need("PermSheet")) safe("PermSheet") { PermissionDialogHook.installAll() }
+            // ★ 2026-12-20：系统现已原生拥有权限窗口，不再需要该自绘权限窗；
+            //   功能入口已隐藏、Hook 不再安装，PermissionDialogHook 代码保留不删。
+            // PROC_SCOPE 仍保留这两个进程的稀疏 scope，避免它们变成未登记进程而全量装 Hook。
+            // if (need("PermSheet")) safe("PermSheet") { PermissionDialogHook.installAll() }
             // 系统设置列表的入场动画：给 RecyclerView 挂布局动画，不接管滚动
             if (need("SettingsList")) safe("SettingsList") { SettingsListAnimHook.installAll() }
             // 计步步数改写：只在该应用进程里写它自己的偏好（实验）
             if (need("WalkSteps")) safe("WalkSteps") { WalkHook.installAll() }
+            // 情绪健康设备授权绕过：只在该应用进程里生效（实验性开关控制）
+            if (need("EmotionHealth")) safe("EmotionHealth") { EmotionHook.installAll() }
         }
 
         /**

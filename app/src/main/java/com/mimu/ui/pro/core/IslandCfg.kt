@@ -40,6 +40,10 @@ object IslandCfg {
     const val P_ITEM_X = "persist.mimupro.island_item_x"
     /** 无操作自动隐藏：秒，0 = 不自动隐藏。默认 30。 */
     const val P_AUTO_HIDE = "persist.mimupro.island_auto_hide"
+    /** 3.1.1：快充加速开关（ChargeBoost 写入，SystemUI 灵动岛读取，充电时显示快充标志）。 */
+    const val P_CHARGE_BOOST = "persist.mimupro.charge_boost"
+    /** 3.1.1：当前性能档位（PerfEngine 写入，灵动岛读取 3/4 时启用电流异常监测）。 */
+    const val P_PERF_MODE = "persist.mimupro.perf_mode"
 
     const val DEF_ON = 1
     const val DEF_MAX = 3
@@ -64,7 +68,7 @@ object IslandCfg {
     const val DEF_PEEK = 14        // dp
     const val DEF_MARGIN = 40      // dp —— 收起态左右各留 40dp（实测这个宽度最舒服，别再收窄）
     const val DEF_TEXT = 15        // sp
-    /** 普通通知在灵动通知里停留 5 秒后自动消失。 */
+    /** 普通通知在灵动岛里停留 5 秒后自动消失。 */
     const val DEF_TIMEOUT = 5      // 秒
     /** 忽略 USB 调试 / 开发者选项 / Vector 状态这类系统常驻提示。 */
     const val DEF_IGNORE_SYS = 1

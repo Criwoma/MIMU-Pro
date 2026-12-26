@@ -64,7 +64,7 @@ object Credits {
     // ── 界面与运行时（编译期 / 运行期真实依赖的开源库） ──
     private val runtime = CreditGroup(
         title = "界面与运行时库",
-        note = "打进 APK 或被编译期直接引用的开源仓库",
+        note = "编译期或运行期直接引用的开源仓库",
         items = listOf(
             Credit(
                 "miuix for Compose",
@@ -110,7 +110,7 @@ object Credits {
             ),
             Credit(
                 "kotlinx-coroutines",
-                "协程与 Flow：实时状态轮询、天气刷新、root 命令异步化",
+                "协程与 Flow：实时状态轮询、天气刷新、Root 命令异步化",
                 "Apache-2.0"
             )
         )
@@ -144,7 +144,7 @@ object Credits {
     //   也不再出现具体厂商/版本代称（原来那条整条删掉）。
     private val ai = CreditGroup(
         title = "辅助模型",
-        note = "开发期的代码生成与排错辅助；不是 APK 依赖，不随包分发",
+        note = "开发期的代码生成与排错辅助；不属于安装包依赖，不随包分发",
         items = listOf(
             Credit("DeepSeek-V4.1-Flash", "", "模型服务"),
             Credit("GLM-5.3-Flash", "", "模型服务"),

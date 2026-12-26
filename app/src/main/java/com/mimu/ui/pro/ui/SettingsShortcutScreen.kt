@@ -106,7 +106,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
     PageShell {
         if (rootOk == false) {
             BasicText(
-                text = "未获得 root 权限，开关改动不会生效。请先在 Magisk 里授权，再重开本页。",
+                text = "未获得 Root 权限，开关改动不会生效。请先在 Root 管理器中授权，再重开本页。",
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                 style = TextStyle(fontSize = 11.sp, color = MiuixTheme.colorScheme.error)
             )
@@ -152,7 +152,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
 
         Spacer(Modifier.height(10.dp))
         BasicText(
-            text = "改完回到设置首页即可看到；没出现就进「开发者选项 → 重启设置进程」。",
+            text = "改完返回设置首页即可看到；如未出现，可在「开发者选项 → 重载设置」中重新加载。",
             style = TextStyle(fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         )
     }

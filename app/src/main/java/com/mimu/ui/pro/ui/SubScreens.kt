@@ -129,7 +129,7 @@ internal fun InfoCard(text: String) {
 
 @Composable
 fun ConsoleScreen(a: MainActivity) {
-    val state = rememberTextFieldState("getprop ro.product.model")
+    val state = rememberTextFieldState("id")
     var out by remember { mutableStateOf("") }
 
     PageShell {
@@ -140,7 +140,7 @@ fun ConsoleScreen(a: MainActivity) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                label = "输入 shell 命令"
+                label = "命令"
             )
         }
 
@@ -266,10 +266,12 @@ fun EyeCareScreen(a: MainActivity) {
 fun CastScreen(a: MainActivity) {
     var st by remember { mutableStateOf<WifiDisplay.State?>(null) }
     var probed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
-            st = WifiDisplay.read(a)
+            // 反射读系统 WFD 状态：放 IO 线程，避免个别固件反射偏慢拖主线程
+            st = withContext(Dispatchers.IO) { WifiDisplay.read(a) }
             probed = true
             delay(MotionSpec.UI_HEARTBEAT_MS)
         }
@@ -317,13 +319,15 @@ fun CastScreen(a: MainActivity) {
             onClick = {
                 // 已连接 → 断开；未连接 → 触发系统重新扫描并留在本页
                 if (state?.activeName != null) {
-                    if (WifiDisplay.disconnect(a)) {
-                        Toast.makeText(a, "已断开", Toast.LENGTH_SHORT).show()
-                    } else {
-                        openSystemCast()
+                    scope.launch(Dispatchers.IO) {
+                        val ok = WifiDisplay.disconnect(a)
+                        withContext(Dispatchers.Main) {
+                            if (ok) Toast.makeText(a, "已断开", Toast.LENGTH_SHORT).show()
+                            else openSystemCast()
+                        }
                     }
                 } else {
-                    WifiDisplay.rescan(a, true)
+                    scope.launch(Dispatchers.IO) { WifiDisplay.rescan(a, true) }
                     Toast.makeText(a, "正在扫描接收端", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -357,7 +361,7 @@ fun CastScreen(a: MainActivity) {
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MxButton(text = "重新扫描", onClick = {
-                            WifiDisplay.rescan(a, true)
+                            scope.launch(Dispatchers.IO) { WifiDisplay.rescan(a, true) }
                             Toast.makeText(a, "正在扫描接收端", Toast.LENGTH_SHORT).show()
                         })
                         MxButton(text = "系统投屏页", onClick = { openSystemCast() })
@@ -372,12 +376,16 @@ fun CastScreen(a: MainActivity) {
                         // ★ 2026-12-04 接管：点设备直接在应用内发起连接（root 提权 + 反射）。
                         //   失败才退到系统投屏页 —— 保证功能在任何机型上都不会"点了没反应"。
                         onClick = {
-                            val ok = WifiDisplay.connect(a, d.address)
-                            if (ok) {
-                                Toast.makeText(a, "正在连接「${d.name}」", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(a, "接管失败，转到系统投屏页", Toast.LENGTH_SHORT).show()
-                                openSystemCast()
+                            scope.launch(Dispatchers.IO) {
+                                val ok = WifiDisplay.connect(a, d.address)
+                                withContext(Dispatchers.Main) {
+                                    if (ok) {
+                                        Toast.makeText(a, "正在连接「${d.name}」", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(a, "接管失败，转到系统投屏页", Toast.LENGTH_SHORT).show()
+                                        openSystemCast()
+                                    }
+                                }
                             }
                         }
                     )
@@ -468,8 +476,8 @@ fun SidebarScreen(a: MainActivity) {
                         val real = raw == "1"
                         if (real != v) {
                             on = real
-                            msg = if (v) "开启没生效：系统属性没写进去（检查 root 授权）"
-                            else "关闭没生效：系统属性没写进去（检查 root 授权）"
+                            msg = if (v) "开启未生效：系统属性未写入，请检查 Root 授权"
+                            else "关闭未生效：系统属性未写入，请检查 Root 授权"
                         }
                     }
                 }
@@ -962,7 +970,7 @@ fun TimerScreen(a: MainActivity) {
 }
 
 // =====================================================================
-//  灵动通知 —— 改系统自带的 SmartIsland（不是另加悬浮窗）
+//  灵动岛 —— 改系统自带的 SmartIsland（不是另加悬浮窗）
 // =====================================================================
 
 @Composable
@@ -1031,7 +1039,7 @@ fun IslandScreen(a: MainActivity) {
         repeat(n) { i ->
             val it = Intent(TestNotiReceiver.ACTION)
                 .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-                .putExtra("t", "灵动通知测试 ${i + 1}")
+                .putExtra("t", "灵动岛通知 ${i + 1}")
                 .putExtra("c", "第 ${i + 1} 条 · 灵动岛")
             a.sendBroadcast(it)
         }
@@ -1087,8 +1095,8 @@ fun IslandScreen(a: MainActivity) {
         }
         SectionTitle("验证")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MxButton(text = "连发 3 条", onClick = { fire(3) })
-            MxButton(text = "清掉测试通知", onClick = { clear() })
+            MxButton(text = "发送 3 条通知", onClick = { fire(3) })
+            MxButton(text = "清除通知", onClick = { clear() })
         }
     }
 }
@@ -1164,8 +1172,9 @@ fun A11yScreen(a: MainActivity) {
             return
         }
         msg = "正在写回…"
+        val safeServices = snap.trim().replace("'", "'\\''")
         Root.exec(
-            "settings put secure ${A11yCfg.K_SERVICES} " + "'" + snap.trim() + "'" +
+            "settings put secure ${A11yCfg.K_SERVICES} '$safeServices'" +
                     " && settings put secure ${A11yCfg.K_ENABLED} 1",
             dedupKey = "a11y:restore"
         ) { out ->
@@ -1218,17 +1227,17 @@ fun A11yScreen(a: MainActivity) {
 
         SectionTitle("当前状态")
         InfoCard(
-            "无障碍总开关　${if (flag == "1") "已开启" else "已关闭（$flag）"}\n" +
+            "无障碍总开关　${if (flag == "1") "已开启" else "已关闭"}\n" +
                     "已启用服务　$services\n" +
                     "已记住快照　${if (snap.length > 60) snap.take(60) + "…" else snap}"
         )
 
-        SectionTitle("抓到的限制点")
+        SectionTitle("拦截记录")
         if (trace.isBlank()) {
             InfoCard(
                 "还没有拦截记录。\n" +
-                        "把无障碍打开、退出本应用等十几秒，回来点下面「刷新状态」，\n" +
-                        "这里会显示是谁在哪一行把无障碍关掉的完整调用栈。"
+                        "开启无障碍并退出本应用等待十几秒后，回来点击「刷新状态」，\n" +
+                        "这里会记录系统关闭无障碍的调用位置。"
             )
         } else {
             Card(Modifier.fillMaxWidth()) {
@@ -1266,38 +1275,26 @@ fun A11yScreen(a: MainActivity) {
 
         SectionTitle("说明")
         InfoCard(
-            "这个 ROM 不在「开发者选项」里做手脚，而是由 system_server 的\n" +
-                    "AccessibilityManagerService 在服务断开 / 被后台清理 / 白名单校验失败时，\n" +
-                    "通过 AccessibilitySecurityPolicy 改写两个值：\n" +
+            "本应用不改动系统设置，而是由系统服务的无障碍管理服务在服务断开 / 被后台清理 / 白名单校验失败时，\n" +
+                    "通过安全策略改写两个值：\n" +
                     "· enabled_accessibility_services（服务列表）\n" +
                     "· accessibility_enabled（总开关）\n" +
-                    "所以守护点就设在这两个写入处 —— 不依赖 ROM 的定制类名，\n" +
-                    "换系统版本也不会失效。\n\n" +
-                    "★ 需要把 system_server（android）加进框架作用域并重启一次，\n" +
-                    "   首次安装后在模块管理器里确认 scope 含 android。"
+                    "所以守护点就设在这两个写入处 —— 不依赖特定厂商定制类名，\n" +
+                    "更换系统版本也不会失效。\n\n" +
+                    "★ 需要把系统服务（android）纳入生效范围并重启一次，\n" +
+                    "   首次安装后在模块管理器中确认范围包含 android。"
         )
     }
 }
 
 // ★ 2026-12-04 需求：诊断工具整块移除。
-//   里面有报告导出、环境说明、通知测试、灵动通知测试 —— 属于排障用的内部面板，
+//   里面有报告导出、环境说明、通知测试、灵动岛测试 —— 属于排障用的内部面板，
 //   留在「关于」页只会把使用者最想看的版本/致谢挤到屏幕外。
 //   真需要看注入状态时用 Vector 日志（persist.mimupro.engine / entry），比这里准。
 //   对应路由 R_DIAG 与 Catalog 条目也已一并清掉。
 
 @Composable
-fun MarketScreen(a: MainActivity) {
-    // 投稿是一个整页表单，不占导航栈：进/出都靠这个开关，返回即回列表。
-    var submitting by remember { mutableStateOf(false) }
-    var mine by remember { mutableStateOf(false) }
-    if (submitting) {
-        MarketSubmitScreen(a) { submitting = false }
-        return
-    }
-    if (mine) {
-        MarketMineScreen(a) { mine = false }
-        return
-    }
+fun MarketScreen(a: MainActivity, onOpen: (String) -> Unit) {
     var source by remember { mutableStateOf(Market.source(a)) }
     val urlState = rememberTextFieldState(Market.remoteUrl(a))
     var items by remember { mutableStateOf(Market.load(a)) }
@@ -1305,7 +1302,13 @@ fun MarketScreen(a: MainActivity) {
     var busy by remember { mutableStateOf(false) }
     var activeId by remember { mutableStateOf("") }
     var pct by remember { mutableStateOf(0) }
+    var paused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // 暂停中离开市场页：自动恢复，避免市场下载线程被一直卡住
+    DisposableEffect(Unit) {
+        onDispose { Market.resumeDownload() }
+    }
 
     fun persist(s: Int) {
         source = s
@@ -1313,6 +1316,7 @@ fun MarketScreen(a: MainActivity) {
     }
 
     fun refresh() {
+        if (busy) return
         busy = true
         msg = "拉取中…"
         Market.refresh(a) { ok, m, list ->
@@ -1340,12 +1344,14 @@ fun MarketScreen(a: MainActivity) {
     fun download(it: MarketItem) {
         activeId = it.id
         pct = 0
+        paused = false
         msg = "下载中…"
         Market.download(
             a, it,
             onProgress = { p -> pct = p },
             onDone = { file, err ->
                 activeId = ""
+                paused = false
                 if (file == null) {
                     msg = err ?: "下载失败"
                 } else {
@@ -1356,6 +1362,11 @@ fun MarketScreen(a: MainActivity) {
                 }
             }
         )
+    }
+
+    fun togglePause() {
+        paused = Market.togglePause()
+        msg = if (paused) "已暂停下载，点右侧「继续」恢复" else "继续下载…"
     }
 
     fun start(item: MarketItem) {
@@ -1393,6 +1404,19 @@ fun MarketScreen(a: MainActivity) {
         refreshTexts = listOf("", "", "")
     ) {
         PageShell {
+        Spacer(Modifier.height(8.dp))
+        MxButton(
+            text = "提交到市场",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onOpen(MARKET_SUBMIT_ROUTE) }
+        )
+        Card(Modifier.fillMaxWidth()) {
+            BasicComponent(
+                title = "我的投稿",
+                summary = "查看审核状态与拒绝原因",
+                onClick = { onOpen(MARKET_MINE_ROUTE) }
+            )
+        }
         // ★ 2026-11-29 按需求重做数据源：
         //   不再是「三个开关 + 常驻输入框」，而是一行入口 → 点开弹窗选择；
         //   只有选了「自定义」才显示地址输入与保存/刷新。默认状态下页面干净得多。
@@ -1467,30 +1491,13 @@ fun MarketScreen(a: MainActivity) {
             InfoCard(msg)
         }
 
-        // ★ 2026-12-05：投稿改在应用内完成。
-        //   原先跳浏览器填 GitHub 表单 —— 让手表用户为此注册一个账号，门槛高得离谱。
-        //   现在应用里直接填、直接传，提交后进待审区，审核通过才进清单。
-        SectionTitle("投稿")
-        Card(Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "提交到市场",
-                summary = "上传后会先进行审核，通过后才会出现在清单里",
-                onClick = { submitting = true }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "我的投稿",
-                summary = "看审核状态与拒绝原因",
-                onClick = { mine = true }
-            )
-        }
         InfoCard(
             "清单格式：{ \"items\": [ { \"id\", \"name\", \"summary\", \"version\", \"url\" } ] }\n\n" +
                     "· 数据源二选一：官方源（Cloudflare Pages）/ 自定义地址。\n" +
                     "· 官方源由 Cloudflare Pages + KV 托管，清单与安装包同域提供，不依赖 GitHub。\n" +
-                    "· 地址也可以填**一个列出了 .apk 的目录页**（静态目录页等），\n" +
+                    "· 地址也可以填一个列出安装包的目录页（静态目录页等），\n" +
                     "  App 会自动扫出条目（代价是没有简介，只有文件名）。\n" +
-                    "· apk 类型走 root 静默安装；link 类型用浏览器打开。\n" +
+                    "· 安装包类型通过 Root 静默安装；链接类型用浏览器打开。\n" +
                     "· 蓝奏云不适合当数据源：只存文件、给不了应用信息，且分享页有反爬，\n" +
                     "  解析失败时会退回「用浏览器打开」作为人工下载入口。"
         )
@@ -1506,6 +1513,7 @@ fun MarketScreen(a: MainActivity) {
                 BasicComponent(
                     title = item.name,
                     summary = listOfNotNull(
+                        if (activeId == item.id) "${if (paused) "已暂停" else "下载中"} $pct%" else null,
                         item.summary.takeIf { it.isNotBlank() },
                         item.version.takeIf { it.isNotBlank() }?.let { "v$it" },
                         item.sizeText.takeIf { it.isNotBlank() },
@@ -1513,9 +1521,11 @@ fun MarketScreen(a: MainActivity) {
                     ).joinToString(" · "),
                     endActions = {
                         when {
-                            activeId == item.id -> BasicText(
-                                "$pct%",
-                                style = TextStyle(fontSize = 12.sp, color = MiuixTheme.colorScheme.primary)
+                            // 2026-12-20 统一：这里原来是手写 Box+圆形底色的「暂停/继续」，现在回到官方 MxChoice 按钮
+                            activeId == item.id -> MxChoice(
+                                text = if (paused) "继续" else "暂停",
+                                selected = paused,
+                                onClick = { togglePause() }
                             )
                             else -> BasicText(
                                 if (item.type == "apk") "安装" else "打开",
@@ -1533,5 +1543,6 @@ fun MarketScreen(a: MainActivity) {
         //   摆在这里只会让人误以为不动它们就会出问题。
 
     }
+        Spacer(Modifier.height(100.dp))
     }
 }

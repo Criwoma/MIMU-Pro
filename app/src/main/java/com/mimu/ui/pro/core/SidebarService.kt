@@ -118,7 +118,7 @@ class SidebarService : Service() {
         super.onCreate()
         isRunning = true
 
-        // ★ 2026-11-21 新增：灵动通知（悬浮窗版）。
+        // ★ 2026-11-21 新增：灵动岛（悬浮窗版）。
         //   挂在常驻服务上 —— 服务活着它就活着，服务被杀它会跟着停，不用单独保活。
         //   数据走 root 读 dumpsys，窗口走悬浮窗权限，完全不碰 SystemUI 内部结构。
         try {
@@ -242,9 +242,13 @@ class SidebarService : Service() {
     private fun ensureOverlay() {
         try {
             if (android.provider.Settings.canDrawOverlays(this)) return
-            // 两种写法在不同 ROM 上生效情况不同，都试一遍（失败不影响）
-            Root.execAndWait("appops set $packageName SYSTEM_ALERT_WINDOW allow")
-            Root.execAndWait("appops set $packageName android:system_alert_window allow")
+            // 两种写法在不同 ROM 上生效情况不同，都试一遍（失败不影响）。
+            // 异步投递：不在服务主线程同步等待 su（execAndWait 最长会阻塞到超时，存在 ANR 风险）。
+            Root.exec(
+                "appops set $packageName SYSTEM_ALERT_WINDOW allow 2>/dev/null; " +
+                    "appops set $packageName android:system_alert_window allow 2>/dev/null",
+                dedupKey = "sidebar:appops"
+            )
             android.util.Log.i(
                 "MIMUPro/Sidebar",
                 "overlay granted? " + android.provider.Settings.canDrawOverlays(this)

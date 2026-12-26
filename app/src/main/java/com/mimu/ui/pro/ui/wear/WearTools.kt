@@ -129,7 +129,7 @@ internal fun WSpoof(a: MainActivity, back: () -> Unit) {
     }
     LaunchedEffect(Unit) { reload() }
 
-    WearPage("系统伪装", "改 resetprop，重启后回到真值", back) {
+    WearPage("机型信息修改", "机型信息显示 · 重启后恢复原值", back) {
         enter(0) {
             Text(
                 "型号　$model\n显示 ID　$display\n固件　$fota",
@@ -145,12 +145,12 @@ internal fun WSpoof(a: MainActivity, back: () -> Unit) {
                         "resetprop ro.product.model 'M60t'\n" +
                                 "resetprop ro.build.display.id 'MIMU 3.2'\n" +
                                 "resetprop ro.fota.version 'MIMU 3.2'",
-                        onDone = { a.toast("已伪装") }
+                        onDone = { a.toast("已切换为演示机型") }
                     )
                     reload()
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("伪装为 MIMU 3.2") }
+            ) { Text("设为演示机型 MIMU 3.2") }
         }
         enter(2) {
             Button(
@@ -159,12 +159,12 @@ internal fun WSpoof(a: MainActivity, back: () -> Unit) {
                         "resetprop ro.product.model '$model'\n" +
                                 "resetprop ro.build.display.id '$display'\n" +
                                 "resetprop ro.fota.version '$fota'",
-                        onDone = { a.toast("已还原") }
+                        onDone = { a.toast("已恢复原始信息") }
                     )
                     reload()
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("还原真实值") }
+            ) { Text("恢复原始机型") }
         }
     }
 }
@@ -195,7 +195,7 @@ private data class WearConsoleAction(
 
 private val WEAR_CONSOLE_ACTIONS = listOf(
     WearConsoleAction(
-        label = "身份",
+        label = "身份信息",
         cmd = "id; echo; getprop ro.product.model; getprop ro.build.version.release",
         key = "wear:console:id"
     ),
@@ -219,13 +219,13 @@ private val WEAR_CONSOLE_ACTIONS = listOf(
         key = "wear:console:disk"
     ),
     WearConsoleAction(
-        label = "重启界面",
+        label = "重启系统界面",
         // killall 在 8.1 上走 toybox，个别固件没有 killall 就回落到 pkill
-        cmd = "killall com.android.systemui 2>/dev/null || pkill -f com.android.systemui; echo 已请求重启界面",
+        cmd = "killall com.android.systemui 2>/dev/null || pkill -f com.android.systemui; echo 已请求重启系统界面",
         key = "wear:console:sysui"
     ),
     WearConsoleAction(
-        label = "崩溃日志",
+        label = "异常记录",
         // 优先读 crash 缓冲（只有崩溃）；取不到就退回主日志里 grep 关键字
         cmd = "logcat -d -b crash -t 40 2>/dev/null || " +
                 "logcat -d -t 800 2>/dev/null | grep -aE 'FATAL EXCEPTION|AndroidRuntime' | tail -20",
@@ -260,7 +260,7 @@ internal fun WConsole(a: MainActivity, back: () -> Unit) {
     // 终端味儿的绿字：深色用亮绿，浅色压到深绿（否则浅底上根本读不出）
     val boxFg = if (dark) Color(0xFF9CE89A) else Color(0xFF1B5E20)
 
-    WearPage("root 控制台", if (busy) "执行中…" else "预置操作 · 点一下就执行", back) {
+    WearPage("命令行", if (busy) "执行中…" else "预置操作 · 点一下就执行", back) {
         // ★ 六个操作排成两列三行（而不是一列六个全宽）：
         //   一列六个要把整块屏占满，输出就被挤到屏幕外面，得先滑一下才看得到结果。
         //   两列之后三行只有 ~120dp，输出块在同一屏里就能露头。

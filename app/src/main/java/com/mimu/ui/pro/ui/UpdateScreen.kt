@@ -85,7 +85,7 @@ fun UpdateScreen(a: MainActivity) {
 
     fun startDownload(rel: UpdateChecker.Release) {
         if (rel.apkUrl.isBlank()) {
-            msg = "这个发行版没有附带 APK"
+            msg = "这个发行版没有附带安装包"
             return
         }
         if (downloading) return
@@ -199,7 +199,7 @@ fun UpdateScreen(a: MainActivity) {
                     BasicText(
                         text = if (rel.apkName.isNotBlank())
                             "安装包 " + rel.apkName + " · " + (rel.apkSize / 1024 / 1024) + " MB"
-                        else "这个发行版没有 APK 附件",
+                        else "这个发行版没有安装包附件",
                         // ★ 2026-12-18 修复配色错位：这里原先把 secondary 当文字色用，
                         //   而 secondary 是「开关关闭态的轨道底色」（浅灰蓝 #DCE2EA），
                         //   压在白色卡片上几乎看不见；次要说明文字应该取 onSurfaceVariantSummary。

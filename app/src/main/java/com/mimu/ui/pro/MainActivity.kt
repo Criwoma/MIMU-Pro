@@ -80,6 +80,12 @@ class MainActivity : ComponentActivity() {
     private val rootGateState = mutableStateOf<Boolean?>(null)
     private val rootGateReason = mutableStateOf("")
 
+    /**
+     * 保底状态快照：level > 0 表示 SystemUiGuard 已触发过保底。
+     * 打开软件时据此弹告知窗（GuardRestoreDialog），提供一键恢复；关闭后不重复弹出。
+     */
+    private val guardGate = mutableStateOf<com.mimu.ui.pro.core.SystemUiGuard.State?>(null)
+
     /** 启动阶段是否已经自动检查过一轮权限（一个进程只自动跑一次）。 */
     private var permAutoChecked = false
 
@@ -162,6 +168,8 @@ class MainActivity : ComponentActivity() {
         // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
+        // 液态玻璃 2.0 已紧急隐藏：如果之前打开过，启动时自动关闭，恢复底栏正常布局
+        try { com.mimu.ui.pro.hook.glass.AppGlass.forceHiddenOff(this) } catch (_: Throwable) {}
         // ★ 2026-12-18 需求：应用字体默认全部使用系统的，不再自带字体。
         //   原先这里会在启动时后台下载霞鹜文楷并用反射替换全局默认字族；
         //   现在整条链路已移除（WenKaiFont / KaiTypeface / 楷体字体页均已删除），
@@ -204,9 +212,23 @@ class MainActivity : ComponentActivity() {
         //   `() -> Unit`，lambda 末尾的值会被自动当 Unit 丢弃，不会报错。
         kotlin.concurrent.thread(name = "perf-reapply") {
             runCatching {
-                com.mimu.ui.pro.core.PerfEngine.apply(
-                    com.mimu.ui.pro.core.PerfEngine.readMode(this), this
-                )
+                // 第三级保底：全部 Root 提权停用后，开机/打开 App 不再自动写性能档。
+                if (!com.mimu.ui.pro.core.SystemUiGuard.masterOff()) {
+                    com.mimu.ui.pro.core.PerfEngine.apply(
+                        com.mimu.ui.pro.core.PerfEngine.readMode(this), this
+                    )
+                }
+            }
+        }
+
+        // ★ SystemUI 异常监控：开机/打开 App 时排队周期检测；保底状态与恢复见 core/SystemUiGuard.kt。
+        kotlin.concurrent.thread(name = "sysui-guard") {
+            runCatching {
+                com.mimu.ui.pro.core.SystemUiGuard.ensureScheduled(applicationContext)
+                com.mimu.ui.pro.core.SystemUiGuard.check(applicationContext)
+            }
+            runOnUiThread {
+                guardGate.value = com.mimu.ui.pro.core.SystemUiGuard.state(applicationContext)
             }
         }
 
@@ -243,6 +265,26 @@ class MainActivity : ComponentActivity() {
                         reason = rootGateReason.value,
                         onRetry = { checkRootGate() },
                         onExit = { finishAffinity() }
+                    )
+                }
+
+                // ★ 保底告知窗：曾触发保底（level > 0）时弹出，列出被取消的修改，可一键恢复。
+                val guardSnap = guardGate.value
+                if (guardSnap != null && guardSnap.level > 0) {
+                    com.mimu.ui.pro.ui.GuardRestoreDialog(
+                        actions = guardSnap.actions,
+                        onRestore = {
+                            kotlin.concurrent.thread {
+                                runCatching {
+                                    com.mimu.ui.pro.core.SystemUiGuard.restore(applicationContext)
+                                }
+                                runOnUiThread {
+                                    guardGate.value =
+                                        com.mimu.ui.pro.core.SystemUiGuard.state(applicationContext)
+                                }
+                            }
+                        },
+                        onDismiss = { guardGate.value = null }
                     )
                 }
 
@@ -513,7 +555,12 @@ class MainActivity : ComponentActivity() {
         if (i?.action != Intent.ACTION_VIEW) return
         val uri = i.data ?: return
         val name = uri.lastPathSegment.orEmpty()
-        if (!name.endsWith(".mimu-theme")) return
+        // content:// 的 lastPathSegment 常常是 id 而不带扩展名，这里再按 MIME 兜底识别；
+        // 真正的格式校验仍由 ThemeCenter.install 解压 / 解析时完成
+        val type = i.type.orEmpty()
+        val looksArchive = name.endsWith(".mimu-theme") ||
+            type.contains("zip") || type.contains("octet-stream") || type.contains("x-compressed")
+        if (!looksArchive) return
 
         // ★ 读 /sdcard 需要存储权限；没有就先申请，授权回来再继续（不丢这次点击）。
         if (!hasStorage()) {
@@ -563,11 +610,15 @@ class MainActivity : ComponentActivity() {
             }.getOrElse { Result.failure(it) }
 
             runOnUiThread {
-                result.onSuccess { t ->
-                    com.mimu.ui.pro.center.ThemeCenter.select(applicationContext, t.id)
-                    Toast.makeText(this, "已安装并启用主题「${t.name}」", Toast.LENGTH_SHORT).show()
-                }.onFailure { e ->
-                    Toast.makeText(this, "主题安装失败：${e.message}", Toast.LENGTH_LONG).show()
+                // Activity 已结束就不再弹 Toast / 切主题，避免在销毁后的界面上回调造成泄漏
+                if (isFinishing) return@runOnUiThread
+                runCatching {
+                    result.onSuccess { t ->
+                        com.mimu.ui.pro.center.ThemeCenter.select(applicationContext, t.id)
+                        Toast.makeText(this, "已安装并启用主题「${t.name}」", Toast.LENGTH_SHORT).show()
+                    }.onFailure { e ->
+                        Toast.makeText(this, "主题安装失败：${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }, "theme-import").start()
@@ -576,8 +627,10 @@ class MainActivity : ComponentActivity() {
     /** file:// 走不动时的兜底：用 root 把文件拷进私有缓存，再按本地文件安装。 */
     private fun fallbackFromPath(uri: android.net.Uri): Result<com.mimu.ui.pro.center.ThemeCenter.Theme> {
         val path = uri.path ?: return Result.failure(Exception("无法读取该文件"))
+        // 文件名里的单引号要转义，否则会打断 shell 引号、造成命令注入
+        val safePath = path.replace("'", "'\\''")
         val tmp = java.io.File(cacheDir, "incoming.mimu-theme")
-        val cmd = "cat '$path' > '${tmp.absolutePath}' 2>/dev/null; " +
+        val cmd = "cat '$safePath' > '${tmp.absolutePath}' 2>/dev/null; " +
                 "chown ${android.os.Process.myUid()}:${android.os.Process.myUid()} '${tmp.absolutePath}' 2>/dev/null; " +
                 "chmod 600 '${tmp.absolutePath}' 2>/dev/null; " +
                 "restorecon '${tmp.absolutePath}' 2>/dev/null"

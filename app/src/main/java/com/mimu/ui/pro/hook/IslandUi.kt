@@ -32,6 +32,7 @@ import com.mimu.ui.pro.hook.xp.Hook
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -95,21 +96,95 @@ object IslandUi {
         val actions: List<Action>,
         val onOpen: () -> Unit,
         val onMediaControl: (Int) -> Unit,
-        val onDismiss: () -> Unit
+        val onDismiss: () -> Unit,
+        // 3.1.2：来电通知（紧凑态/展开态电话图标轻微抖动）
+        val call: Boolean = false,
+        // 3.1.2：下载/进度通知右侧的暂停/继续动作
+        val pauseAction: Action? = null,
+        val paused: Boolean = false,
+        /** 2026-12-26：灵动岛 ID。通知默认用系统通知 key，重复的同 ID 弹窗会被智能匹配拦截。 */
+        val id: String = "NOTI:$key"
     )
+
+    /** 3.1.1：激进模式电流异常提醒（灵动岛弹窗，两个动作：知道了 / 立即关闭）。 */
+    class Alert(
+        val key: Long,
+        val title: String,
+        val text: String,
+        val onDismiss: () -> Unit,
+        val onCloseAggressive: () -> Unit,
+        /** 2026-12-26：灵动岛 ID。 */
+        val id: String = "ALERT:$key"
+    )
+
+    /** 2026-12-26：灵动岛固定弹窗 ID。充电 = ID1，充满 = ID2，相机 = ID3，电流提醒 = ID4。 */
+    const val ID_CHARGING = "ID1"
+    const val ID_CHARGE_FULL = "ID2"
+    const val ID_CAMERA = "ID3"
+    const val ID_ALERT = "ID4"
 
     class Model(
         val items: List<Item>,
         val camera: Boolean,
         val cameraLabel: String?,
         // ★ 2026-12-19：侧滑删除做成开关，默认关闭（贴近原生灵动岛）
-        val swipeDelete: Boolean = false
+        val swipeDelete: Boolean = false,
+        // 3.1.1：充电检测（没有通知/音乐时也能单独弹出充电卡片；拔电自动收起）
+        val charging: Boolean = false,
+        val chargeBoost: Boolean = false,
+        val batteryPct: Int = -1,
+        // 3.1.2：充满弹窗（电量 100% 时短暂提示「已充满电」，约 3 秒自动关闭）
+        val fullNotice: Boolean = false,
+        // 3.1.1：电流异常提醒优先级最高
+        val alert: Alert? = null,
+        // 2026-12-26：充电卡片按普通通知处理——展开后点一下即收起本次充电显示
+        val onChargeDismiss: (() -> Unit)? = null,
+        val chargingId: String = ID_CHARGING,
+        val fullNoticeId: String = ID_CHARGE_FULL,
+        val cameraId: String = ID_CAMERA,
+        val alertId: String = ID_ALERT
     )
+
+    /** 智能 ID 匹配：收集本次模型里所有正在显示的弹窗 ID（顺序固定，去重）。 */
+    private fun popupIds(m: Model): List<String> {
+        val out = ArrayList<String>(m.items.size + 4)
+        val seen = HashSet<String>()
+        fun add(id: String) { if (id.isNotEmpty() && seen.add(id)) out.add(id) }
+        m.alert?.let { add(it.id) }
+        for (it in m.items) add(it.id)
+        if (m.fullNotice) add(m.fullNoticeId) else if (m.charging) add(m.chargingId)
+        if (m.camera) add(m.cameraId)
+        return out
+    }
+
+    /** 内容指纹：只有 ID 集合相同且内容也确实相同才判为重复提交，避免把电量变化等正常刷新吞掉。 */
+    private fun modelFp(m: Model): String = buildString {
+        append(popupIds(m).joinToString(","))
+        append('|').append(m.charging).append(m.chargeBoost).append(',').append(m.batteryPct)
+        append(',').append(m.fullNotice).append(',').append(m.camera).append(',').append(m.cameraLabel)
+        append(',').append(m.alert?.key ?: 0L).append(',').append(m.swipeDelete)
+        for (it in m.items) {
+            append(';').append(it.id).append(':').append(it.title).append(':').append(it.text)
+                .append(':').append(it.playing).append(':').append(it.paused).append(':').append(it.progressPct)
+                .append(':').append(it.call).append(':').append(it.pauseAction?.label)
+        }
+    }
+
+    @Volatile private var lastPresentedIds: List<String> = emptyList()
+    @Volatile private var lastPresentedFp: String = ""
 
     // 几何（dp）
     private const val COMPACT_H = 42f
     private const val EXPANDED_RADIUS = 42f
     private const val EXPANDED_MAX_DP = 260f
+    // 3.1.2 统一动效（全部手动逐帧驱动，不依赖 ValueAnimator / 系统动画倍率）
+    private const val INTRO_MS = 720L
+    private const val CLOSE_MS = 620L
+    private const val SHAPE_OPEN_MS = 320L
+    private const val SHAPE_CLOSE_MS = 240L
+    private const val PRESS_MS = 120L
+    /** 2026-12-26：充电中 → 已充满 的快速切换动画（旧卡向下掉出、新卡从屏幕上方落下）。 */
+    private const val CHARGE_SWAP_MS = 360L
 
     @Volatile private var stage: Stage? = null
     @Volatile private var visible = false
@@ -123,7 +198,8 @@ object IslandUi {
             val dm = a.resources.displayMetrics
             val d = dm.density
             // 窗宽 = 展开宽度；窗高 = 展开最大高度（固定，形变动画不需要改窗口尺寸）
-            val boxW = (dm.widthPixels - (14 * d).toInt()).coerceAtLeast((220 * d).toInt())
+            // 3.1.2：展开态左右各留 14dp，不再几乎贴满屏幕边
+            val boxW = (dm.widthPixels - (28 * d).toInt()).coerceAtLeast((220 * d).toInt())
             val maxH = minOf((dm.heightPixels * 0.66f).toInt(), (EXPANDED_MAX_DP * d).toInt())
                 .coerceAtLeast((120 * d).toInt())
             // ★ 2026-12-19：整体往下挪，别顶在状态栏/表盘时间上
@@ -137,6 +213,14 @@ object IslandUi {
                 loggedMetrics = true
                 log("metrics ${dm.widthPixels}x${dm.heightPixels} d=$d boxW=$boxW maxH=$maxH sb=$sbH top=$top")
             }
+            val ids = popupIds(model)
+            val fp = modelFp(model)
+            // 2026-12-26 智能 ID 匹配：当前岛已经显示着同样的 ID 集合且内容没变，直接忽略，
+            // 不再弹第二个重复灵动岛（例如充电 ID1 已经在显示，又收到一次同 ID 的充电弹窗请求）。
+            if (visible && stage != null && ids == lastPresentedIds && fp == lastPresentedFp) {
+                log("smart-id: duplicate popup suppressed ids=$ids")
+                return
+            }
             val wasVisible = visible
             var st = stage
             if (st == null) {
@@ -148,18 +232,41 @@ object IslandUi {
             //   交给窗口，底下的列表根本收不到 DOWN —— 表现就是「岛一开，列表滑不动」。
             //   现在窗口紧贴当前实际内容：收起时只有胶囊大小（约 170x58px），
             //   展开时才临时放大到卡片尺寸，点按窗口外全部穿透给下层应用。
-            st.onWindowBounds = { w, h ->
+            st.onWindowFrame = { w, h, ty ->
                 try {
-                    IslandWindow.update(w, h)
+                    IslandWindow.updateFrame(w, h, ty)
                 } catch (_: Throwable) {
+                }
+            }
+            val cur = st
+            st.onHiddenDone = {
+                // 代次/实例都对得上才收尾：旧收起动画迟到的回调不能把新弹出的岛拆掉。
+                if (cur === stage) {
+                    try {
+                        IslandWindow.hide()
+                    } catch (_: Throwable) {
+                    }
+                    cur.onHidden()
                 }
             }
             // ★ 2026-12-19：在窗口还没挂上去（岛还没画出来）时抓一次屏做毛玻璃底；
             //   抓完直接铺上去 —— 不再「先隐身两帧再截图」，彻底去掉每秒一闪。
-            if (!wasVisible) st.beginFreshBackdrop(a, boxW, maxH, top)
+            if (!wasVisible) {
+                // 如果上一轮关闭动画还没播完，先立刻摘掉旧窗口再抓屏，避免把残留的岛拍进毛玻璃
+                if (IslandWindow.attached) {
+                    try {
+                        IslandWindow.hide()
+                    } catch (_: Throwable) {
+                    }
+                }
+                st.beginFreshBackdrop(a, boxW, maxH, top)
+                st.beginShow(top)
+            } else {
+                st.updateTop(top)
+            }
             st.setModel(model, boxW, maxH)
             val win = st.desiredWindowSize()
-            val root = IslandWindow.ensure(a, win.first, win.second, top) ?: return
+            val root = IslandWindow.ensure(a, win.first, win.second, st.desiredTopPx()) ?: return
             if (st.parent !== root) {
                 try {
                     (st.parent as? ViewGroup)?.removeView(st)
@@ -179,6 +286,8 @@ object IslandUi {
             }
             lastBoxW = boxW
             lastBoxH = maxH
+            lastPresentedIds = ids
+            lastPresentedFp = fp
             visible = true
         } catch (t: Throwable) {
             log("submit ${t.javaClass.simpleName}: ${t.message}")
@@ -193,11 +302,26 @@ object IslandUi {
         }
     }
 
+    /** 3.1.1：外部（例如电流异常提醒）要求展开成大卡片。 */
+    fun expand() {
+        try {
+            stage?.expandExternal()
+        } catch (_: Throwable) {
+        }
+    }
+
     /** 收起整个岛（没消息 / 关开关 / 下拉通知栏时调用）。 */
     fun hide() {
         visible = false
+        lastPresentedIds = emptyList()
+        lastPresentedFp = ""
+        val st = stage
         try {
-            stage?.onHidden()
+            if (st != null && IslandWindow.attached && st.startDismiss()) return
+        } catch (_: Throwable) {
+        }
+        try {
+            st?.onHidden()
         } catch (_: Throwable) {
         }
         try {
@@ -220,6 +344,9 @@ object IslandUi {
     private const val KIND_ACTION = 2    // 通知快捷按钮：arg = Action
     private const val KIND_ROW = 3       // 次要通知行：arg = Item
     private const val KIND_OPEN = 4      // 主卡可点区域：arg = Item
+    private const val KIND_ALERT_OK = 5
+    private const val KIND_ALERT_CLOSE = 6
+    private const val KIND_CHARGE = 7        // 充电/充满卡片整卡可点：点开后收起本次充电显示
 
     private class Hit(
         val l: Float, val t: Float, val r: Float, val b: Float,
@@ -228,13 +355,15 @@ object IslandUi {
         fun contains(x: Float, y: Float) = x >= l && x <= r && y >= t && y <= b
     }
 
-    private class Row(val item: Item?, val top: Float, val h: Float, val camera: Boolean)
+    private class Row(val item: Item?, val top: Float, val h: Float, val camera: Boolean, val charging: Boolean = false)
 
     private class Plan {
-        var heroKind = 0            // 0 空 / 1 媒体 / 2 通知 / 3 仅相机
+        var heroKind = 0            // 0 空 / 1 媒体 / 2 通知 / 3 仅相机 / 4 充电 / 5 电流提醒
         var hero: Item? = null
         var heroBody: StaticLayout? = null
         var heroBodyTop = 0f
+        var heroProgressY = 0f
+        var heroActionsTop = 0f
         val rows = ArrayList<Row>()
         val hits = ArrayList<Hit>()
         var totalH = 0f
@@ -254,17 +383,66 @@ object IslandUi {
         private var boxH = 0
         // 窗口当前是否按展开尺寸给（点击展开时立刻放大，收起动画结束才缩回胶囊）
         private var windowExpanded = false
-        var onWindowBounds: ((Int, Int) -> Unit)? = null
+        var onWindowFrame: ((Int, Int, Int) -> Unit)? = null
+        var onHiddenDone: (() -> Unit)? = null
+
+        // ── 3.1.1 弹出/收回动画状态 ──
+        /** 正常态窗口顶部 y（px）。 */
+        private var baseTopPx = 0f
+        /** 动画期间窗口临时上移到屏幕顶 y=0，view 内部内容整体下移 baseTopPx。 */
+        private var windowUp = false
+        private var shown = false
+        private var hasContent = false
+        private var introK = 1f
+        private var introStartMs = 0L
+        private var closing = false
+        private var closeK = 0f
+        private var closeStartMs = 0L
+        private var pendingExpand = false
+        private var shapeAnimating = false
+        private var shapeFrom = 0f
+        private var shapeTo = 0f
+        private var shapeStartMs = 0L
+        private var shapeDurMs = SHAPE_OPEN_MS.toInt()
+        private var pressAnimating = false
+        private var pressFrom = 1f
+        private var pressTo = 1f
+        private var pressStartMs = 0L
+        private var pressDurMs = PRESS_MS.toInt()
+        private var bdLeft = 0f
+        private var bdTop = 0f
+        private var bdW = 0f
+        private var bdH = 0f
+        private var dismissW = 0
+        private var dismissH = 0
+        private val dismissRect = RectF()
+        // 2026-12-26：充电中(4) ↔ 已充满(6) 切换动画状态；0 无动画，1 充电中→已充满，2 已充满→充电中
+        private var chargeFxMode = 0
+        private var chargeFxOld: Model? = null
+        private var chargeFxStartMs = 0L
+
+        private fun chargeFxDropPx(): Float = dp(150f)
+
+        fun desiredTopPx(): Int = if (windowUp) 0 else baseTopPx.toInt()
 
         /** 当前应该给窗口多大：收起 = 胶囊 + 8dp 边距，展开 = 整宽 x 内容高。 */
         fun desiredWindowSize(): Pair<Int, Int> {
             val compactH = (dp(COMPACT_H) + dp(8f)).toInt()
             val m = model
+            if (chargeFxMode != 0 && m != null) {
+                // 切换动画期间窗口临时从屏幕顶铺开：旧卡向下掉出、新卡从屏幕上方落入
+                val old = chargeFxOld
+                val cwMax = maxOf(compactWidth(m), if (old != null) compactWidth(old) else 0f)
+                val ww = minOf((cwMax + dp(16f)).toInt(), if (boxW > 0) boxW else Int.MAX_VALUE)
+                val hh = baseTopPx.toInt() + compactH + chargeFxDropPx().toInt()
+                return ww to hh
+            }
             if (!windowExpanded || m == null) {
                 val cwPx = if (m != null) compactWidth(m) else dp(146f)
                 val compactW = (cwPx + dp(16f)).toInt()
                 val bw = if (boxW > 0) minOf(compactW, boxW) else compactW
-                return bw to compactH
+                val extra = if (windowUp) baseTopPx.toInt() else 0
+                return bw to (compactH + extra)
             }
             val expH = plan?.expH?.toInt() ?: boxH
             return boxW to expH.coerceAtLeast(compactH)
@@ -273,9 +451,21 @@ object IslandUi {
         private fun notifyWindowBounds() {
             val s = desiredWindowSize()
             try {
-                onWindowBounds?.invoke(s.first, s.second)
+                onWindowFrame?.invoke(s.first, s.second, desiredTopPx())
             } catch (_: Throwable) {
             }
+        }
+
+        private fun notifyFrameRaw(w: Int, h: Int, top: Int) {
+            try {
+                onWindowFrame?.invoke(w, h, top)
+            } catch (_: Throwable) {
+            }
+        }
+
+        /** 窗口正常态顶部（每轮心跳同步一次，避免屏幕旋转/状态栏变化后旧的 top 残留）。 */
+        fun updateTop(top: Int) {
+            if (!windowUp && !closing) baseTopPx = top.toFloat()
         }
 
         private val dd: Float get() = resources.displayMetrics.density
@@ -285,10 +475,8 @@ object IslandUi {
         // 动画与交互状态
         var isExpanded = false
             private set
-        private var p = 0f                    // 0 胶囊 ↔ 1 展开（可被弹簧插值器短暂推过 1）
-        private var anim: ValueAnimator? = null
+        private var p = 0f                    // 0 胶囊 ↔ 1 展开（可被弹性插值器短暂推过 1）
         private var pressK = 1f
-        private var pressAnim: ValueAnimator? = null
         private var touchActive = false
         private var moved = false
         private var longFired = false
@@ -297,6 +485,7 @@ object IslandUi {
         private var downT = 0L
         private var downScroll = 0f
         private var downHit: Hit? = null
+        private var compactPause = false
         private var scroll = 0f
         private var swipeItem: Item? = null
         private var swipeDx = 0f
@@ -304,7 +493,7 @@ object IslandUi {
         private var backdrop: Bitmap? = null
         private var posAnchorMs = 0L
         private var posAnchorAt = 0L
-        private val animating: Boolean get() = anim?.isRunning == true
+        private val animating: Boolean get() = shapeAnimating || pressAnimating
 
         // 画笔（全部在 Stage 实例里复用，onDraw 零分配新建）
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -346,6 +535,12 @@ object IslandUi {
             style = Paint.Style.FILL
         }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val chargeStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val chargeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val hiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0x66FFFFFF
@@ -373,14 +568,28 @@ object IslandUi {
                 backdrop = null
                 val dm = a.resources.displayMetrics
                 val left = ((dm.widthPixels - w) / 2).coerceAtLeast(0)
-                val crop = Rect(left, top, left + w, top + h)
-                // ★ 2026-12-19：同步抓屏 + 自写模糊。必须在 ensure() 之前完成，窗口还没挂上，
-                //   抓到的才是纯背景；异步抓可能把刚画出来的岛自己拍进去。
-                blur.captureNow(a, crop, (w / 3).coerceAtLeast(24), (h / 3).coerceAtLeast(24))
+                val fullH = (top + h).coerceAtMost(dm.heightPixels)
+                bdLeft = left.toFloat()
+                bdTop = 0f
+                bdW = w.toFloat()
+                bdH = fullH.toFloat()
+                // 从屏幕顶 y=0 抓：弹出动画期间窗口会临时上沿贴顶，这样映射不用换图。
+                val crop = Rect(left, 0, left + w, fullH)
+                blur.captureNow(
+                    a, crop,
+                    (w / 3).coerceAtLeast(24),
+                    (fullH / 3).coerceAtLeast(24)
+                )
             } catch (t: Throwable) {
                 IslandUi.log("freshBackdrop ${t.javaClass.simpleName}: ${t.message}")
             }
         }
+
+        private var introGen = 0
+        private var closeGen = 0
+        /** 本轮 intro / close 动画各自认领的代次；收尾回调发现代次已被推进就直接丢弃。 */
+        private var introGenSeen = 0
+        private var closeGenSeen = 0
 
         // ---- 生命周期 ----
         override fun onAttachedToWindow() {
@@ -388,37 +597,59 @@ object IslandUi {
         }
 
         override fun onDetachedFromWindow() {
+            // 摘窗口会取消动画：先让代次失效，避免旧回调在被摘掉的瞬间改状态
+            introGen++
+            closeGen++
             try {
                 removeCallbacks(collapseTick)
                 removeCallbacks(longPressRun)
                 removeCallbacks(rowLongRun)
                 removeCallbacks(swipeOutRun)
-                pressAnim?.cancel()
+                shapeAnimating = false
+                pressAnimating = false
             } catch (_: Throwable) {
             }
             super.onDetachedFromWindow()
         }
 
         fun onHidden() {
+            // 先失效动画代次，再 cancel：ValueAnimator.cancel 会同步触发 onAnimationEnd，
+            // 顺序反了会把刚收起的窗口又按"弹出完成 / 关闭完成"改一遍状态。
+            introGen++
+            closeGen++
+            closing = true
             try {
                 removeCallbacks(collapseTick)
                 removeCallbacks(longPressRun)
                 removeCallbacks(rowLongRun)
                 removeCallbacks(swipeOutRun)
-                anim?.cancel()
-                anim = null
-                pressAnim?.cancel()
-                pressAnim = null
+                shapeAnimating = false
+                pressAnimating = false
+                introStartMs = 0L
+                closeStartMs = 0L
+                shapeStartMs = 0L
+                pressStartMs = 0L
             } catch (_: Throwable) {
             }
             isExpanded = false
             windowExpanded = false
+            windowUp = false
+            shown = false
+            closing = false
+            hasContent = false
+            introK = 1f
+            closeK = 0f
+            pendingExpand = false
             p = 0f
             pressK = 1f
             touchActive = false
+            chargeFxMode = 0
+            chargeFxOld = null
+            chargeFxStartMs = 0L
             moved = false
             longFired = false
             downHit = null
+            compactPause = false
             scroll = 0f
             swipeItem = null
             swipeDx = 0f
@@ -432,17 +663,182 @@ object IslandUi {
             invalidate()
         }
 
+        /** 弹出动画：从屏幕最上方落下一个小圆点 → 展开成胶囊。 */
+        fun beginShow(top: Int) {
+            baseTopPx = top.toFloat()
+            // 同样先让旧动画失效再 cancel，避免旧回调在 beginShow 中途改动状态
+            introGen++
+            closeGen++
+            introGenSeen = introGen
+            closeGenSeen = closeGen
+            closing = false
+            closeK = 0f
+            closeStartMs = 0L
+            shown = false
+            introK = 0f
+            introStartMs = 0L
+            windowUp = true
+            windowExpanded = false
+            shapeAnimating = false
+            pressAnimating = false
+            shapeStartMs = 0L
+            pressStartMs = 0L
+            isExpanded = false
+            p = 0f
+            pressK = 1f
+            pendingExpand = false
+            touchActive = false
+            moved = false
+            longFired = false
+            downHit = null
+            compactPause = false
+            scroll = 0f
+            swipeItem = null
+            swipeDx = 0f
+            chargeFxMode = 0
+            chargeFxOld = null
+            chargeFxStartMs = 0L
+            // 不在这里启动任何计时器：动画时钟在第一帧 onDraw 才起表，
+            // 保证窗口挂上、首帧真正画出来之后，720ms 的落下→展开会完整播完。
+            postInvalidateOnAnimation()
+        }
+
+        /** 弹出动画结束：贴回正常窗口（胶囊高度），有挂起的展开请求（如电流提醒）再展开。 */
+        private fun finishIntro() {
+            if (introGen != introGenSeen) return
+            if (closing || shown) return
+            shown = true
+            introK = 1f
+            windowUp = false
+            windowExpanded = false
+            p = 0f
+            notifyWindowBounds()
+            invalidate()
+            if (pendingExpand) {
+                pendingExpand = false
+                expand()
+            }
+        }
+
+        /** 关闭动画：两侧慢慢收紧成小圆点 → 小圆点向上收回屏幕顶部，结束后才真正 hide 窗口。 */
+        fun startDismiss(): Boolean {
+            if (closing) return true
+            if (!hasContent) return false
+            val m = model ?: return false
+            val wasExp = isExpanded || windowExpanded
+            val cw = compactWidth(m)
+            val ch = dp(COMPACT_H)
+            if (wasExp) {
+                val ww = if (boxW > 0) boxW.toFloat() else width.toFloat().coerceAtLeast(cw)
+                val eh = (plan?.expH ?: (dp(130f))).coerceAtLeast(ch)
+                dismissW = ww.toInt()
+                dismissH = (baseTopPx + eh).toInt()
+                dismissRect.set(0f, baseTopPx, ww, baseTopPx + eh)
+            } else {
+                val ww = if (width > 0) width.toFloat() else cw + dp(16f)
+                dismissW = ww.toInt()
+                dismissH = (baseTopPx + ch + dp(8f)).toInt()
+                val left = (ww - cw) / 2f
+                dismissRect.set(left, baseTopPx, left + cw, baseTopPx + ch)
+            }
+            // 先把 closing 置位，后续任何回调看到 closing 都不会再改状态
+            closing = true
+            shown = true
+            introGen++
+            closeGen++
+            introGenSeen = introGen
+            closeGenSeen = closeGen
+            introK = 1f
+            shapeAnimating = false
+            pressAnimating = false
+            shapeStartMs = 0L
+            pressStartMs = 0L
+            isExpanded = false
+            windowExpanded = false
+            windowUp = true
+            chargeFxMode = 0
+            chargeFxOld = null
+            chargeFxStartMs = 0L
+            p = 0f
+            pressK = 1f
+            touchActive = false
+            moved = false
+            longFired = false
+            downHit = null
+            compactPause = false
+            scroll = 0f
+            swipeItem = null
+            swipeDx = 0f
+            rowPressItem = null
+            closeK = 0f
+            closeStartMs = 0L
+            removeCallbacks(collapseTick)
+            removeCallbacks(longPressRun)
+            removeCallbacks(rowLongRun)
+            // 窗口上沿贴到屏幕顶，给「圆点向上收回」留出轨道
+            notifyFrameRaw(dismissW, dismissH, 0)
+            // 时钟同样在 drawClosing 第一帧才起表，620ms 收紧→圆点上收完整播完
+            postInvalidateOnAnimation()
+            return true
+        }
+
+        private fun finishDismiss() {
+            if (!closing) return
+            if (closeGen != closeGenSeen) return
+            closing = false
+            closeK = 0f
+            closeStartMs = 0L
+            shown = false
+            windowUp = false
+            hasContent = false
+            onHiddenDone?.invoke()
+        }
+
+        /** 无通知/提醒时，纯充电弹窗的类型：4=正在充电，6=已充满，其他=0。 */
+        private fun chargeKindOf(m: Model?): Int {
+            if (m == null) return 0
+            if (m.alert != null || m.items.isNotEmpty()) return 0
+            return when {
+                m.fullNotice -> 6
+                m.charging -> 4
+                else -> 0
+            }
+        }
+
         fun setModel(m: Model, w: Int, h: Int) {
             try {
+                val prev = model
+                val prevKind = chargeKindOf(prev)
+                val newKind = chargeKindOf(m)
+                // 智能 ID 匹配第二层：同一个模型（ID/内容都没变）重复 setModel 时不重建、不重播动画
+                if (sameModel(prev, m) && w == boxW && h == boxH && plan != null) return
+                val wasShown = shown && !closing && prev != null
+                val swap = wasShown && !isExpanded && !windowExpanded && previewSwap(prevKind, newKind)
                 model = m
                 boxW = w
                 boxH = h
+                hasContent = true
                 posAnchorMs = m.items.firstOrNull { it.media }?.posMs ?: 0L
                 posAnchorAt = SystemClock.elapsedRealtime()
                 plan = buildPlan(m, w, h)
                 val mx = plan?.maxScroll ?: 0f
                 if (scroll > mx) scroll = mx
-                if (isExpanded && m.items.isEmpty() && !m.camera) {
+                if (swap) {
+                    // 正在充电(ID1) → 已充满(ID2)：旧卡向下掉出，随后新卡从屏幕上方落入，360ms 内完成
+                    chargeFxOld = prev
+                    chargeFxMode = if (prevKind == 4) 1 else 2
+                    chargeFxStartMs = 0L
+                    windowUp = true
+                    windowExpanded = false
+                    touchActive = false
+                    moved = false
+                    longFired = false
+                    downHit = null
+                    compactPause = false
+                    notifyWindowBounds()
+                }
+                if (isExpanded && m.items.isEmpty() && !m.camera && !m.charging &&
+                    !m.fullNotice && m.alert == null) {
                     collapse()
                 }
                 if (isExpanded) armCollapse()
@@ -452,6 +848,9 @@ object IslandUi {
             }
         }
 
+        private fun previewSwap(a: Int, b: Int): Boolean =
+            (a == 4 && b == 6) || (a == 6 && b == 4)
+
         // ---- 布局计算 ----
         private fun buildPlan(m: Model, w: Int, h: Int): Plan {
             val pl = Plan()
@@ -459,6 +858,36 @@ object IslandUi {
             val contentW = (w - padH * 2f).toInt().coerceAtLeast(40)
             var y = dp(15f)
             val hero = m.items.firstOrNull()
+
+            // ① 电流异常提醒优先级最高：整张卡都是警告 + 两个按钮
+            if (m.alert != null) {
+                pl.heroKind = 5
+                val bodyTop = y + dp(36f)
+                val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textSize = sp(12.5f)
+                    color = 0xD9FFFFFF.toInt()
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                }
+                val body = StaticLayout.Builder
+                    .obtain(m.alert.text, 0, m.alert.text.length, tp, contentW)
+                    .setMaxLines(2)
+                    .setEllipsize(TextUtils.TruncateAt.END)
+                    .setLineSpacing(0f, 1.16f)
+                    .setIncludePad(false)
+                    .build()
+                pl.heroBody = body
+                pl.heroBodyTop = bodyTop
+                val by = bodyTop + body.height + dp(18f)
+                val bh = dp(36f)
+                val mid = w / 2f
+                pl.hits.add(Hit(padH, by, mid - dp(4f), by + bh, KIND_ALERT_OK, null))
+                pl.hits.add(Hit(mid + dp(4f), by, w - padH, by + bh, KIND_ALERT_CLOSE, null))
+                y = by + bh + dp(14f)
+                pl.totalH = y
+                pl.expH = minOf(pl.totalH, h.toFloat())
+                pl.maxScroll = (pl.totalH - pl.expH).coerceAtLeast(0f)
+                return pl
+            }
 
             if (hero != null && hero.media) {
                 pl.heroKind = 1
@@ -476,15 +905,26 @@ object IslandUi {
             } else if (hero != null) {
                 pl.heroKind = 2
                 pl.hero = hero
+                val hasPause = hero.pauseAction != null
                 pl.hits.add(Hit(padH, dp(8f), w - padH, y + dp(54f), KIND_OPEN, hero))
+                if (hasPause) {
+                    // 右侧暂停/继续按钮：优先命中，点在它上面不触发「打开通知」
+                    pl.hits.add(
+                        Hit(
+                            w - padH - dp(46f), dp(10f), w - padH, y + dp(56f),
+                            KIND_ACTION, hero.pauseAction
+                        )
+                    )
+                }
                 y += dp(50f) + dp(10f)
+                val bodyW = (contentW - if (hasPause) dp(58f) else 0f).toInt().coerceAtLeast(40)
                 val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = sp(14f)
                     color = 0xEAFFFFFF.toInt()
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 val body = StaticLayout.Builder
-                    .obtain(hero.text, 0, hero.text.length, tp, contentW)
+                    .obtain(hero.text, 0, hero.text.length, tp, bodyW)
                     .setMaxLines(3)
                     .setEllipsize(TextUtils.TruncateAt.END)
                     .setLineSpacing(0f, 1.18f)
@@ -493,8 +933,14 @@ object IslandUi {
                 pl.heroBody = body
                 pl.heroBodyTop = y
                 y += body.height.toFloat()
+                // 下载/进度通知：正文下方画进度条
+                if (hero.progressPct != null) {
+                    pl.heroProgressY = y + dp(9f)
+                    y = pl.heroProgressY + dp(4f) + dp(10f)
+                }
                 if (hero.actions.isNotEmpty()) {
                     y += dp(10f)
+                    pl.heroActionsTop = y
                     var ax = padH
                     val ap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         textSize = sp(12.5f)
@@ -511,6 +957,11 @@ object IslandUi {
                 y += dp(13f)
             }
 
+            // 3.1.1：充电状态行（有主卡时附加在下面；没有主卡时单独成为充电卡片）
+            if (m.charging && hero != null) {
+                pl.rows.add(Row(null, y, dp(30f), false, true))
+                y += dp(30f)
+            }
             // 音乐/媒体正在播放时，相机只在岛上亮黄点，不再额外插一条相机行挡住播放器
             if (m.camera && hero != null && !hero.media) {
                 pl.rows.add(Row(null, y, dp(30f), true))
@@ -526,11 +977,19 @@ object IslandUi {
                 }
             }
             if (hero == null) {
-                if (m.camera) {
-                    pl.heroKind = 3
-                    y += dp(94f)
-                } else {
-                    y = dp(COMPACT_H)
+                when {
+                    m.fullNotice -> {
+                        pl.heroKind = 6
+                        pl.hits.add(Hit(padH, dp(4f), w - padH, y + dp(112f), KIND_CHARGE, null))
+                        y += dp(72f)
+                    }
+                    m.charging -> {
+                        pl.heroKind = 4
+                        pl.hits.add(Hit(padH, dp(4f), w - padH, y + dp(112f), KIND_CHARGE, null))
+                        y += dp(72f)
+                    }
+                    m.camera -> { pl.heroKind = 3; y += dp(64f) }
+                    else -> y = dp(COMPACT_H)
                 }
             }
             pl.totalH = y + dp(14f)
@@ -540,21 +999,36 @@ object IslandUi {
         }
 
         private fun compactWidth(m: Model): Float {
-            // ★ 2026-12-19：胶囊整体放大（原 36dp 高 / 112dp 宽在小圆表上太小）
-            val hero = m.items.firstOrNull() ?: return dp(122f)
-            val base = if (hero.media) dp(160f) else dp(146f)
-            return if (m.camera && !hero.media) base + dp(14f) else base
+            // 3.1.2：紧凑胶囊收窄；充电不再撑宽有主卡的胶囊（避免把应用图标/内容挤到中间）
+            //   纯充电态单独保留充电胶囊，但也比之前更紧凑。
+            if (m.alert != null) return dp(138f)
+            if (m.fullNotice) return dp(136f)
+            val hero = m.items.firstOrNull()
+            if (hero == null) {
+                if (m.charging) return if (m.camera) dp(138f) else dp(124f)
+                return if (m.camera) dp(104f) else dp(122f)
+            }
+            val base = if (hero.media) dp(138f) else dp(128f)
+            var extra = 0f
+            if (m.camera && !hero.media) extra += dp(12f)
+            return base + extra
         }
-
         // ---- 模型签名：内容没变时 setModel 不重建 StaticLayout ----
         private fun sameModel(a: Model?, b: Model): Boolean {
             if (a == null) return false
             if (a.camera != b.camera || a.cameraLabel != b.cameraLabel) return false
+            if (a.chargingId != b.chargingId || a.fullNoticeId != b.fullNoticeId ||
+                a.cameraId != b.cameraId || a.alertId != b.alertId) return false
+            if (a.charging != b.charging || a.chargeBoost != b.chargeBoost ||
+                a.batteryPct != b.batteryPct || a.fullNotice != b.fullNotice ||
+                a.alert?.key != b.alert?.key || a.alert?.id != b.alert?.id) return false
             if (a.items.size != b.items.size) return false
             for (i in a.items.indices) {
                 val x = a.items[i]; val y = b.items[i]
-                if (x.key != y.key || x.title != y.title || x.text != y.text ||
+                if (x.key != y.key || x.id != y.id || x.title != y.title || x.text != y.text ||
                     x.playing != y.playing || x.durMs != y.durMs ||
+                    x.progressPct != y.progressPct || x.call != y.call ||
+                    x.paused != y.paused || x.pauseAction?.label != y.pauseAction?.label ||
                     x.actions.size != y.actions.size || x.art !== y.art
                 ) return false
             }
@@ -562,13 +1036,29 @@ object IslandUi {
         }
 
         // ---- 动画 ----
+        /** 3.1.1：外部要求展开（如电流异常提醒）。弹出动画未结束时先记下，落位后再展开。 */
+        fun expandExternal() {
+            if (!shown || closing) {
+                pendingExpand = true
+                return
+            }
+            pendingExpand = false
+            expand()
+        }
+
         private fun expand() {
+            if (closing) return
+            if (!shown) {
+                pendingExpand = true
+                return
+            }
             if (isExpanded) return
             isExpanded = true
             scroll = 0f
             swipeItem = null
             swipeDx = 0f
             // 先放大窗口再跑形变动画：胶囊在整宽里居中，位置不会跳
+            windowUp = false
             windowExpanded = true
             notifyWindowBounds()
             animateTo(1f)
@@ -581,6 +1071,7 @@ object IslandUi {
         }
 
         private fun collapse() {
+            if (closing) return
             if (!isExpanded && p == 0f) return
             isExpanded = false
             removeCallbacks(collapseTick)
@@ -592,61 +1083,72 @@ object IslandUi {
         }
 
         private fun animateTo(target: Float) {
-            try {
-                anim?.cancel()
-            } catch (_: Throwable) {
-            }
-            val from = p
-            val va = ValueAnimator.ofFloat(from, target)
-            va.duration = if (target > from) 430L else 300L
-            va.interpolator = if (target > from) {
-                // 苹果式弹簧：冲过头一点点再稳稳落位
-                PathInterpolator(0.30f, 1.24f, 0.52f, 1f)
+            // 3.1.2：不再用 ValueAnimator（真机上会被首帧/系统倍率吞掉）。
+            // 形变由 drawAll 用 uptimeMillis 逐帧推进：展开 320ms 轻回弹，收起 240ms 缓入缓出。
+            shapeFrom = p
+            shapeTo = target
+            shapeStartMs = 0L
+            shapeDurMs = (if (target > shapeFrom) SHAPE_OPEN_MS else SHAPE_CLOSE_MS).toInt()
+            shapeAnimating = true
+            postInvalidateOnAnimation()
+        }
+
+        private fun easeOutCubic(t: Float): Float {
+            val u = 1f - t
+            return 1f - u * u * u
+        }
+
+        private fun easeInOutCubic(t: Float): Float {
+            return if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
+        }
+
+        /** 轻微冲过头再落位（展开时 p 最多约 1.035），苹果式弹性。 */
+        private fun easeOutBack(t: Float, s: Float = 1.15f): Float {
+            val u = t - 1f
+            return 1f + (s + 1f) * u * u * u + s * u * u
+        }
+
+        private fun advanceShape(now: Long) {
+            if (!shapeAnimating) return
+            if (shapeStartMs == 0L) shapeStartMs = now
+            val raw = ((now - shapeStartMs).toFloat() / shapeDurMs).coerceIn(0f, 1f)
+            if (shapeTo >= shapeFrom) {
+                p = shapeFrom + (shapeTo - shapeFrom) * easeOutBack(raw)
             } else {
-                PathInterpolator(0.4f, 0f, 0.2f, 1f)
+                p = shapeFrom + (shapeTo - shapeFrom) * easeInOutCubic(raw)
             }
-            va.addUpdateListener {
-                try {
-                    p = it.animatedValue as Float
-                    invalidate()
-                } catch (_: Throwable) {
-                }
-            }
-            va.addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    try {
-                        p = target
-                        if (target < 1f) {
-                            scroll = 0f
-                            swipeItem = null
-                            swipeDx = 0f
-                            if (windowExpanded) {
-                                windowExpanded = false
-                                notifyWindowBounds()
-                            }
-                        }
-                        invalidate()
-                    } catch (_: Throwable) {
+            if (raw >= 1f) {
+                shapeAnimating = false
+                p = shapeTo
+                if (shapeTo < 1f) {
+                    scroll = 0f
+                    swipeItem = null
+                    swipeDx = 0f
+                    if (!closing && shown && windowExpanded) {
+                        windowExpanded = false
+                        notifyWindowBounds()
                     }
                 }
-            })
-            anim = va
-            va.start()
+            }
         }
 
         private fun pressTo(down: Boolean) {
-            try {
-                pressAnim?.cancel()
-                val target = if (down) 0.955f else 1f
-                val va = ValueAnimator.ofFloat(pressK, target)
-                va.duration = if (down) 110L else 160L
-                va.addUpdateListener {
-                    pressK = it.animatedValue as Float
-                    invalidate()
-                }
-                pressAnim = va
-                va.start()
-            } catch (_: Throwable) {
+            pressFrom = pressK
+            pressTo = if (down) 0.955f else 1f
+            pressStartMs = 0L
+            pressDurMs = PRESS_MS.toInt()
+            pressAnimating = true
+            postInvalidateOnAnimation()
+        }
+
+        private fun advancePress(now: Long) {
+            if (!pressAnimating) return
+            if (pressStartMs == 0L) pressStartMs = now
+            val raw = ((now - pressStartMs).toFloat() / pressDurMs).coerceIn(0f, 1f)
+            pressK = pressFrom + (pressTo - pressFrom) * easeOutCubic(raw)
+            if (raw >= 1f) {
+                pressAnimating = false
+                pressK = pressTo
             }
         }
 
@@ -656,10 +1158,13 @@ object IslandUi {
 
         private fun armCollapse() {
             removeCallbacks(collapseTick)
+            // 电流异常提醒保持展开，等用户明确点「知道了 / 立即关闭」；其他卡片 10 秒自动收起
+            if (model?.alert != null) return
             postDelayed(collapseTick, 10000L)
         }
 
         private val longPressRun = Runnable {
+            if (compactPause) return@Runnable
             if (!touchActive || moved || longFired || isExpanded) return@Runnable
             val hero = model?.items?.firstOrNull() ?: return@Runnable
             longFired = true
@@ -720,6 +1225,8 @@ object IslandUi {
         }
 
         private fun handleTouch(ev: MotionEvent): Boolean {
+            // 弹出/收回/形变/充电动画期间不抢触摸，避免临时贴顶/加高的窗口吞掉手势
+            if (!shown || closing || shapeAnimating || chargeFxMode != 0) return false
             val m = model ?: return false
             val pl = plan ?: return false
             val w = width.toFloat()
@@ -735,9 +1242,10 @@ object IslandUi {
                         downX = x
                         downY = y
                         downT = SystemClock.uptimeMillis()
+                        compactPause = compactPauseHit(m, x, y)
                         pressTo(true)
                         removeCallbacks(longPressRun)
-                        postDelayed(longPressRun, 430L)
+                        if (!compactPause) postDelayed(longPressRun, 430L)
                         return true
                     }
                     if (x < 0f || y < 0f || x > w || y > pl.expH) return false
@@ -798,8 +1306,16 @@ object IslandUi {
                     if (!isExpanded) {
                         pressTo(false)
                         if (ev.actionMasked == MotionEvent.ACTION_UP && !longFired && !moved) {
-                            expand()
+                            if (compactPause) {
+                                try {
+                                    m.items.firstOrNull()?.pauseAction?.onClick?.invoke()
+                                } catch (_: Throwable) {
+                                }
+                            } else {
+                                expand()
+                            }
                         }
+                        compactPause = false
                         return true
                     }
                     val item = swipeItem
@@ -854,6 +1370,28 @@ object IslandUi {
                                 armCollapse()
                                 return true
                             }
+                            KIND_CHARGE -> {
+                                try {
+                                    m.onChargeDismiss?.invoke()
+                                } catch (_: Throwable) {
+                                }
+                                collapse()
+                                return true
+                            }
+                            KIND_ALERT_OK -> {
+                                try {
+                                    m.alert?.onDismiss?.invoke()
+                                } catch (_: Throwable) {
+                                }
+                                return true
+                            }
+                            KIND_ALERT_CLOSE -> {
+                                try {
+                                    m.alert?.onCloseAggressive?.invoke()
+                                } catch (_: Throwable) {
+                                }
+                                return true
+                            }
                             else -> collapse()
                         }
                     }
@@ -877,7 +1415,26 @@ object IslandUi {
             val pl = plan ?: return
             val w = width.toFloat()
             if (w <= 0f || height <= 0f) return
+            val now = SystemClock.uptimeMillis()
 
+            // 3.1.2：弹出 / 收回动画期间走专门的形态绘制（圆点落下、两侧收紧、圆点收回）
+            if (closing) {
+                drawClosing(canvas, now)
+                return
+            }
+            if (!shown) {
+                drawIntro(canvas, m, pl, now)
+                return
+            }
+            // 2026-12-26：正在充电 → 已充满 的快速切换动画
+            if (chargeFxMode != 0) {
+                drawChargeSwap(canvas, now)
+                return
+            }
+
+            // 内部形变（展开/收起）与按压反馈也由同一套逐帧时钟推进
+            advanceShape(now)
+            advancePress(now)
             val pp = p.coerceIn(0f, 1.06f)
             val cw = compactWidth(m)
             val ch = dp(COMPACT_H)
@@ -899,54 +1456,7 @@ object IslandUi {
                 canvas.scale(pressK, pressK, tmpRect.centerX(), tmpRect.centerY())
             }
 
-            pillPath.reset()
-            pillPath.addRoundRect(tmpRect, rad, rad, Path.Direction.CW)
-
-            // ① 毛玻璃材质
-            canvas.save()
-            canvas.clipPath(pillPath)
-            val bgb = backdrop
-            if (bgb != null && !bgb.isRecycled) {
-                // 窗口现在比抓屏时的整块 box 小（胶囊态）：只取屏幕里对应这一小块背景，
-                // 否则会把整屏挤进胶囊里，模糊出来颜色位置都对不上。
-                if (boxW > 0 && boxH > 0 && (w < boxW - 0.5f || height < boxH - 0.5f)) {
-                    val sx = (((boxW - w) / 2f).coerceAtLeast(0f) / boxW) * bgb.width
-                    val sw = (w / boxW.toFloat()) * bgb.width
-                    val sh = (height / boxH.toFloat()) * bgb.height
-                    tmpSrc.set(
-                        sx.toInt(), 0,
-                        (sx + sw).toInt().coerceAtMost(bgb.width),
-                        sh.toInt().coerceIn(1, bgb.height)
-                    )
-                    tmpDst.set(0, 0, w.toInt(), height)
-                    canvas.drawBitmap(bgb, tmpSrc, tmpDst, bgPaint)
-                } else {
-                    canvas.drawBitmap(bgb, null, RectF(0f, 0f, w, height.toFloat()), bgPaint)
-                }
-                tintPaint.shader = LinearGradient(
-                    0f, tmpRect.top, 0f, tmpRect.bottom,
-                    intArrayOf(0x94151A23.toInt(), 0xA60A0B0E.toInt()),
-                    null, Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(tmpRect, tintPaint)
-                // 顶部一层玻璃高光，让"半透明材质"有厚度
-                sheenPaint.shader = LinearGradient(
-                    0f, tmpRect.top, 0f, tmpRect.top + dp(24f),
-                    0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(tmpRect, sheenPaint)
-            } else {
-                mattePaint.shader = LinearGradient(
-                    0f, tmpRect.top, 0f, tmpRect.bottom,
-                    intArrayOf(0xF2181C25.toInt(), 0xF20A0B0E.toInt()),
-                    null, Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(tmpRect, mattePaint)
-            }
-            canvas.restore()
-
-            edgePaint.strokeWidth = dp(0.9f)
-            canvas.drawRoundRect(tmpRect, rad, rad, edgePaint)
+            drawGlassMaterial(canvas, tmpRect, rad, w, height.toFloat(), baseTopPx)
 
             // ② 内容（裁进形状里）
             canvas.save()
@@ -977,18 +1487,271 @@ object IslandUi {
             canvas.restore()
             canvas.restore()
 
-            // ③ 逐帧刷新的场合：播放中的波形/进度、相机黄点呼吸、形变动画
+            // ③ 逐帧刷新的场合：播放中的波形/进度、相机黄点呼吸、充电/提醒呼吸、形变动画
             val playing = m.items.any { it.media && it.playing }
-            if (playing || m.camera || animating) {
+            val calling = m.items.any { it.call }
+            if (playing || calling || m.camera || m.charging || m.alert != null || animating) {
                 postInvalidateOnAnimation()
             }
+        }
+
+        /** 统一毛玻璃材质：按当前窗口在屏幕里的真实位置去裁背景模糊图，窗口移动/缩放都不错位。 */
+        private fun drawGlassMaterial(
+            canvas: Canvas, rect: RectF, rad: Float, viewW: Float, viewH: Float, screenTop: Float
+        ) {
+            pillPath.reset()
+            pillPath.addRoundRect(rect, rad, rad, Path.Direction.CW)
+            canvas.save()
+            canvas.clipPath(pillPath)
+            val bgb = backdrop
+            if (bgb != null && !bgb.isRecycled) {
+                if (bdW > 0f && bdH > 0f) {
+                    val screenW = resources.displayMetrics.widthPixels.toFloat()
+                    val winLeft = (screenW - viewW) / 2f
+                    val kx = bgb.width / bdW
+                    val ky = bgb.height / bdH
+                    val x0 = ((winLeft - bdLeft) * kx).toInt().coerceIn(0, (bgb.width - 1).coerceAtLeast(0))
+                    val y0 = ((screenTop - bdTop) * ky).toInt().coerceIn(0, (bgb.height - 1).coerceAtLeast(0))
+                    val x1 = ((winLeft - bdLeft + viewW) * kx).toInt().coerceIn(x0 + 1, bgb.width)
+                    val y1 = ((screenTop - bdTop + viewH) * ky).toInt().coerceIn(y0 + 1, bgb.height)
+                    tmpSrc.set(x0, y0, x1, y1)
+                    canvas.drawBitmap(bgb, tmpSrc, RectF(0f, 0f, viewW, viewH), bgPaint)
+                } else {
+                    canvas.drawBitmap(bgb, null, RectF(0f, 0f, viewW, viewH), bgPaint)
+                }
+                // 深色黑曜石玻璃：保留实时模糊的层次，但压暗到接近纯黑，避免背景把卡片染成灰绿色
+                tintPaint.shader = LinearGradient(
+                    0f, rect.top, 0f, rect.bottom,
+                    intArrayOf(0xD913151B.toInt(), 0xE608090C.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(rect, tintPaint)
+                // 顶部冷白高光（只扫过前 30dp），给玻璃一点厚度和弧面感
+                sheenPaint.shader = LinearGradient(
+                    0f, rect.top, 0f, rect.top + dp(30f),
+                    0x26FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(rect, sheenPaint)
+                // 底部极淡的环境反光
+                sheenPaint.shader = LinearGradient(
+                    0f, rect.bottom - dp(22f), 0f, rect.bottom,
+                    0x00FFFFFF, 0x0EFFFFFF, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(rect, sheenPaint)
+            } else {
+                mattePaint.shader = LinearGradient(
+                    0f, rect.top, 0f, rect.bottom,
+                    intArrayOf(0xFC1B1D24.toInt(), 0xFC08090C.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(rect, mattePaint)
+            }
+            canvas.restore()
+            // 外沿：上亮下暗的金属感描边
+            edgePaint.strokeWidth = dp(0.9f)
+            edgePaint.shader = LinearGradient(
+                0f, rect.top, 0f, rect.bottom,
+                intArrayOf(0x52FFFFFF, 0x22FFFFFF, 0x14FFFFFF),
+                floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(rect, rad, rad, edgePaint)
+            // 内沿：1px 细内高光，苹果那种“玻璃边”
+            edgePaint.shader = null
+            edgePaint.strokeWidth = dp(0.6f)
+            edgePaint.color = 0x12FFFFFF
+            val inset = dp(1.2f)
+            if (rect.width() > inset * 2f + 2f && rect.height() > inset * 2f + 2f) {
+                tmpRect2.set(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+                canvas.drawRoundRect(tmpRect2, (rad - inset).coerceAtLeast(0f), (rad - inset).coerceAtLeast(0f), edgePaint)
+            }
+        }
+
+        /** 弹出：小圆点从屏幕最上方落到胶囊位置 → 展开成胶囊（首帧起表，720ms 完整播放）。 */
+        private fun drawIntro(canvas: Canvas, m: Model, pl: Plan, now: Long) {
+            if (introStartMs == 0L) introStartMs = now
+            val k = ((now - introStartMs).toFloat() / INTRO_MS).coerceIn(0f, 1f)
+            introK = k
+            if (k >= 1f) {
+                finishIntro()
+                // 立即补画落位后的胶囊，避免结束帧出现 1 帧空白
+                if (!closing && shown) drawAll(canvas)
+                return
+            }
+            val w = width.toFloat()
+            val vh = height.toFloat()
+            val cw = compactWidth(m)
+            val ch = dp(COMPACT_H)
+            val dotR = dp(5f)
+            val dotD = dotR * 2f
+            val startCy = -dotR * 0.3f
+            val targetCy = baseTopPx + ch / 2f
+            val fallEnd = 0.36f
+            if (k < fallEnd) {
+                val t = (k / fallEnd).coerceIn(0f, 1f)
+                val e = t * t * (3f - 2f * t)
+                val cy = startCy + (targetCy - startCy) * e
+                tmpRect.set(w / 2f - dotR, cy - dotR, w / 2f + dotR, cy + dotR)
+                val a = (k / 0.07f).coerceIn(0f, 1f)
+                val layer = canvas.saveLayerAlpha(null, (255 * a).toInt().coerceIn(0, 255))
+                drawGlassMaterial(canvas, tmpRect, dotR, w, vh, 0f)
+                // 圆点中心点一粒高光，保证在亮/暗背景上都看得见
+                dotPaint.color = 0xCCFFFFFF.toInt()
+                canvas.drawCircle(w / 2f, cy, dp(1.6f) * (0.6f + 0.4f * e), dotPaint)
+                canvas.restoreToCount(layer)
+            } else {
+                val t = ((k - fallEnd) / (1f - fallEnd)).coerceIn(0f, 1f)
+                val e = easeOutBack(t, 1.05f).coerceAtLeast(0f)
+                val curW = dotD + (cw - dotD) * e
+                val curH = dotD + (ch - dotD) * e
+                val left = w / 2f - curW / 2f
+                val top = targetCy - curH / 2f
+                tmpRect.set(left, top, left + curW, top + curH)
+                drawGlassMaterial(canvas, tmpRect, curH / 2f, w, vh, 0f)
+                if (e > 0.35f) {
+                    val a = ((e - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                    canvas.save()
+                    canvas.clipPath(pillPath)
+                    canvas.translate(left, top)
+                    canvas.scale(curW / cw, curH / ch)
+                    canvas.saveLayerAlpha(null, (255 * a).toInt().coerceIn(0, 255))
+                    drawCompact(canvas, m, cw, ch)
+                    canvas.restore()
+                    canvas.restore()
+                }
+            }
+            if (!closing && !shown) postInvalidateOnAnimation()
+        }
+
+        /** 关闭：两侧收紧成小圆点 → 小圆点向上收回屏幕顶并淡出（620ms，首帧起表）。 */
+        private fun drawClosing(canvas: Canvas, now: Long) {
+            if (closeStartMs == 0L) closeStartMs = now
+            val k = ((now - closeStartMs).toFloat() / CLOSE_MS).coerceIn(0f, 1f)
+            closeK = k
+            if (k >= 1f) {
+                finishDismiss()
+                return
+            }
+            val w = dismissW.toFloat().coerceAtLeast(1f)
+            val vh = dismissH.toFloat().coerceAtLeast(1f)
+            val dotR = dp(5f)
+            val cx = w / 2f
+            val cy = dismissRect.centerY().coerceAtLeast(dotR + dp(1f))
+            val g = (k / 0.58f).coerceIn(0f, 1f)
+            val ge = easeInOutCubic(g)
+            var left = dismissRect.left + (cx - dotR - dismissRect.left) * ge
+            var right = dismissRect.right + (cx + dotR - dismissRect.right) * ge
+            var top = dismissRect.top + (cy - dotR - dismissRect.top) * ge
+            var bottom = dismissRect.bottom + (cy + dotR - dismissRect.bottom) * ge
+            var alpha = 1f
+            if (g >= 1f) {
+                val t2 = ((k - 0.58f) / 0.42f).coerceIn(0f, 1f)
+                val te = t2 * t2 * (3f - 2f * t2)
+                val curCy = cy + (-dotR - cy) * te
+                left = cx - dotR
+                right = cx + dotR
+                top = curCy - dotR
+                bottom = curCy + dotR
+                alpha = (1f - t2 * t2).coerceIn(0f, 1f)
+            }
+            tmpRect.set(left, top, right, bottom)
+            val rad = ((bottom - top) / 2f).coerceAtLeast(0f)
+            val layer = if (alpha < 0.995f) canvas.saveLayerAlpha(null, (255 * alpha).toInt().coerceIn(0, 255)) else -1
+            drawGlassMaterial(canvas, tmpRect, rad, w, vh, 0f)
+            if (layer >= 0) canvas.restoreToCount(layer)
+            if (closing) postInvalidateOnAnimation()
+        }
+        // ---- 充电中 ↔ 已充满 快速切换动画 ----
+        /**
+         * 正在充电(ID1) → 已充满(ID2)：旧充电胶囊加速向下掉出屏幕，紧接着充满胶囊从屏幕上方快速落下归位。
+         * 全程 360ms（旧卡 144ms 下坠 + 新卡 216ms 落入），使用与弹出/收回相同的逐帧时钟。
+         */
+        private fun drawChargeSwap(canvas: Canvas, now: Long) {
+            val m = model ?: return
+            val w = width.toFloat()
+            val vh = height.toFloat()
+            if (w <= 0f || vh <= 0f) return
+            if (chargeFxStartMs == 0L) chargeFxStartMs = now
+            val k = ((now - chargeFxStartMs).toFloat() / CHARGE_SWAP_MS).coerceIn(0f, 1f)
+            val ch = dp(COMPACT_H)
+            val drop = chargeFxDropPx()
+            val split = 0.40f
+            if (k < split) {
+                val old = chargeFxOld
+                if (old == null) {
+                    chargeFxMode = 0
+                    chargeFxStartMs = 0L
+                    windowUp = false
+                    notifyWindowBounds()
+                    invalidate()
+                    return
+                }
+                val t = (k / split).coerceIn(0f, 1f)
+                val e = t * t                                           // 加速下坠
+                val topY = baseTopPx + drop * e
+                drawFxCapsule(canvas, old, compactWidth(old), ch, w, vh, topY, 1f - 0.2f * t * t)
+            } else {
+                val t = ((k - split) / (1f - split)).coerceIn(0f, 1f)
+                val e = 1f - (1f - t) * (1f - t) * (1f - t)              // 快速落下后减速
+                val startTop = -ch - dp(12f)                            // 屏幕上方完全看不到的位置
+                val topY = startTop + (baseTopPx - startTop) * e
+                drawFxCapsule(canvas, m, compactWidth(m), ch, w, vh, topY, 1f)
+            }
+            if (k >= 1f) {
+                chargeFxMode = 0
+                chargeFxOld = null
+                chargeFxStartMs = 0L
+                windowUp = false
+                notifyWindowBounds()
+                invalidate()
+            } else {
+                postInvalidateOnAnimation()
+            }
+        }
+
+        private fun drawFxCapsule(
+            c: Canvas, m: Model, cw: Float, ch: Float, w: Float, vh: Float, topY: Float, alpha: Float
+        ) {
+            val left = (w - cw) / 2f
+            tmpRect.set(left, topY, left + cw, topY + ch)
+            val layer = if (alpha < 0.995f) c.saveLayerAlpha(null, (255f * alpha).toInt().coerceIn(0, 255)) else -1
+            drawGlassMaterial(c, tmpRect, ch / 2f, w, ch, topY)
+            c.save()
+            c.clipPath(pillPath)
+            c.translate(left, topY)
+            drawCompact(c, m, cw, ch)
+            c.restore()
+            if (layer >= 0) c.restoreToCount(layer)
         }
 
         // ---- 紧凑态 ----
         private fun drawCompact(c: Canvas, m: Model, cw: Float, ch: Float) {
             val cy = ch / 2f
+            // 电流异常提醒的紧凑态：黄色警告 + 红点呼吸
+            if (m.alert != null) {
+                drawWarningBadge(c, dp(22f), cy, dp(19f))
+                titlePaint.textSize = sp(13.5f)
+                c.drawText("电流异常", dp(37f), cy - (titlePaint.fontMetrics.ascent + titlePaint.fontMetrics.descent) / 2f, titlePaint)
+                val t = SystemClock.uptimeMillis() / 1000f
+                val pulse = 0.5f + 0.5f * sin(t * 3.4f)
+                val rx = cw - dp(18f)
+                glowPaint.color = 0xFFFF453A.toInt()
+                glowPaint.alpha = (60 + 110 * pulse).toInt().coerceIn(0, 255)
+                c.drawCircle(rx, cy, dp(6.5f) + dp(1.5f) * pulse, glowPaint)
+                dotPaint.color = 0xFFFF453A.toInt()
+                c.drawCircle(rx, cy, dp(4.4f), dotPaint)
+                return
+            }
+            // 3.1.2：充满弹窗紧凑态：绿色对勾徽章 + 「已充满电」
+            if (m.fullNotice) {
+                drawFullCompact(c, m, cw, ch)
+                return
+            }
             val hero = m.items.firstOrNull()
             if (hero == null) {
+                if (m.charging) {
+                    drawChargingCompact(c, m, cw, ch)
+                    return
+                }
                 // 仅相机：左侧相机图标 + 右侧呼吸黄点
                 drawCameraGlyph(c, dp(12f) + dp(10f), cy, dp(21f), 0xEBFFFFFF.toInt())
                 drawYellowDot(c, cw - dp(18f), cy, dp(5f))
@@ -999,14 +1762,24 @@ object IslandUi {
                 drawRoundMedia(c, hero.art, hero.icon, dp(8f), cy - sz / 2f, sz, dp(9f), hero.title)
             } else {
                 val sz = dp(25f)
+                val wig = if (hero.call) callWiggleAngle() else 0f
+                if (wig != 0f) {
+                    c.save()
+                    c.rotate(wig, dp(11f) + sz / 2f, cy)
+                }
                 drawRoundMedia(c, null, hero.icon, dp(11f), cy - sz / 2f, sz, dp(7f), hero.title)
+                if (wig != 0f) c.restore()
             }
             var trailRight = cw - dp(13f)
             if (m.camera) {
                 drawYellowDot(c, cw - dp(18f), cy, dp(5f))
                 trailRight = cw - dp(32f)
             }
-            if (hero.media) {
+            // 充电状态不再塞进带应用/媒体的紧凑胶囊：应用图标固定在左侧，胶囊宽度也不因充电变化
+            if (!hero.media && (hero.pauseAction != null || hero.progressPct != null)) {
+                // 下载/进度通知：右侧直接放暂停/继续按钮（外圈是进度环）
+                drawDownloadControl(c, hero, trailRight - dp(14f), cy, dp(14f))
+            } else if (hero.media) {
                 drawWaveform(c, trailRight - dp(23f), cy - dp(8f), dp(23f), dp(16f), hero)
             } else {
                 val n = m.items.size
@@ -1027,6 +1800,423 @@ object IslandUi {
             }
         }
 
+        /** 下载/进度通知右侧的圆形暂停/继续按钮；外圈按进度填充，暂停时变灰显示播放三角。 */
+        private fun drawDownloadControl(c: Canvas, item: Item, cx: Float, cy: Float, r: Float) {
+            val pct = (item.progressPct ?: 0f).coerceIn(0f, 1f)
+            val canTap = item.pauseAction != null
+            val active = !item.paused
+            // 圆按钮底
+            chipPaint.color = if (item.paused) 0x30FFFFFF else 0x38FFFFFF
+            c.drawCircle(cx, cy, r, chipPaint)
+            // 进度环轨道 + 进度弧
+            chargeStroke.strokeWidth = dp(2.1f)
+            chargeStroke.color = 0x33FFFFFF
+            c.drawCircle(cx, cy, r - dp(1.2f), chargeStroke)
+            if (pct > 0f) {
+                chargeStroke.color = if (item.paused) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                tmpRect2.set(cx - r + dp(1.2f), cy - r + dp(1.2f), cx + r - dp(1.2f), cy + r - dp(1.2f))
+                c.drawArc(tmpRect2, -90f, 360f * pct, false, chargeStroke)
+            }
+            if (canTap) {
+                drawGlyph(c, if (active) G_PAUSE else G_PLAY, cx, cy, r * 1.05f)
+            }
+        }
+
+        /** 电话通知图标：每隔约 2.4 秒轻微抖动一下（±7° 衰减，不抢眼）。 */
+        private fun callWiggleAngle(): Float {
+            val cyc = (SystemClock.uptimeMillis() % 2400L) / 1000f
+            if (cyc >= 0.55f) return 0f
+            val t = cyc / 0.55f
+            val env = sin(t * PI).toFloat().coerceIn(0f, 1f)
+            return sin(t * PI.toFloat() * 5f) * 7f * env
+        }
+
+        /** 紧凑态下载暂停按钮的圆心（相对整个窗口坐标）。 */
+        private fun compactDownloadCenterX(m: Model, cw: Float): Float {
+            var trailRight = cw - dp(13f)
+            if (m.camera) trailRight = cw - dp(32f)
+            return trailRight - dp(14f)
+        }
+
+        private fun compactPauseHit(m: Model, xView: Float, yView: Float): Boolean {
+            val hero = m.items.firstOrNull() ?: return false
+            if (hero.media || hero.pauseAction == null) return false
+            val cw = compactWidth(m)
+            val cLeft = (width - cw) / 2f
+            val cx = cLeft + compactDownloadCenterX(m, cw)
+            val cy = dp(COMPACT_H) / 2f
+            val dx = xView - cx
+            val dy = yView - cy
+            return dx * dx + dy * dy <= dp(19f) * dp(19f)
+        }
+
+        /** 只有充电（无通知/音乐/相机）时的紧凑胶囊：圆形闪电徽章 + 白色大数字 + 强调色“快充/充电”。 */
+        private fun drawChargingCompact(c: Canvas, m: Model, cw: Float, ch: Float) {
+            val cy = ch / 2f
+            val boost = m.chargeBoost
+            val pct = m.batteryPct
+            val accent = if (boost) 0xFFFFC857.toInt() else 0xFF30D158.toInt()
+            val r = dp(13f)
+            val gap = dp(5f)
+
+            titlePaint.textSize = sp(14.5f)
+            titlePaint.color = 0xFFFFFFFF.toInt()
+            val main = if (pct >= 0) "$pct%" else if (boost) "快充中" else "充电中"
+            val avail = cw - if (m.camera) dp(22f) else 0f
+            val maxText = (avail - 2 * r - dp(8f) - dp(14f)).coerceAtLeast(dp(20f))
+            val shown = ellipsize(main, titlePaint, maxText)
+            val mw = titlePaint.measureText(shown)
+            val tag = if (pct >= 0) (if (boost) "快充" else "充电") else ""
+            subPaint.textSize = sp(10.5f)
+            val tagW = if (tag.isNotEmpty()) subPaint.measureText(tag) else 0f
+
+            // 整组内容在胶囊内水平居中（有相机黄点时避开右侧黄点）
+            val totalW = 2 * r + dp(8f) + mw + if (tagW > 0f) gap + tagW else 0f
+            val startX = ((avail - totalW) / 2f).coerceAtLeast(dp(6f))
+            val bx = startX + r
+            chargeFill.color = (accent and 0x00FFFFFF) or 0x26_000000
+            c.drawCircle(bx, cy, r, chargeFill)
+            chargeStroke.color = (accent and 0x00FFFFFF) or 0x4D_000000
+            chargeStroke.strokeWidth = dp(1.1f)
+            c.drawCircle(bx, cy, r - dp(0.5f), chargeStroke)
+            drawBolt(c, bx, cy, dp(14f), accent)
+
+            val tx = startX + 2 * r + dp(8f)
+            val base = cy - (titlePaint.fontMetrics.ascent + titlePaint.fontMetrics.descent) / 2f
+            c.drawText(shown, tx, base, titlePaint)
+            if (tagW > 0f) {
+                subPaint.color = accent
+                c.drawText(tag, tx + mw + gap, base - dp(0.5f), subPaint)
+                subPaint.color = 0xB3FFFFFF.toInt()
+            }
+            if (m.camera) drawYellowDot(c, cw - dp(17f), cy, dp(4.8f))
+        }
+
+        /** 3.1.2：充满弹窗紧凑态：绿色对勾徽章 + 「已充满电 / 已充满 100%」。 */
+        private fun drawFullCompact(c: Canvas, m: Model, cw: Float, ch: Float) {
+            val cy = ch / 2f
+            val green = 0xFF30D158.toInt()
+            val r = dp(13f)
+            val bx = dp(13f)
+            chargeFill.color = (green and 0x00FFFFFF) or 0x26_000000
+            c.drawCircle(bx, cy, r, chargeFill)
+            // 白色对勾
+            glyphPaint.style = Paint.Style.STROKE
+            glyphPaint.color = 0xFFFFFFFF.toInt()
+            glyphPaint.strokeWidth = dp(1.8f)
+            val ck = Path()
+            ck.moveTo(bx - r * 0.42f, cy)
+            ck.lineTo(bx - r * 0.10f, cy + r * 0.38f)
+            ck.lineTo(bx + r * 0.46f, cy - r * 0.36f)
+            c.drawPath(ck, glyphPaint)
+            glyphPaint.style = Paint.Style.FILL_AND_STROKE
+            glyphPaint.color = 0xF5FFFFFF.toInt()
+
+            titlePaint.textSize = sp(14.5f)
+            titlePaint.color = 0xFFFFFFFF.toInt()
+            val pct = m.batteryPct
+            val main = if (pct >= 0) "已充满 $pct%" else "已充满电"
+            val avail = (cw - dp(30f)).coerceAtLeast(dp(20f))
+            val shown = ellipsize(main, titlePaint, avail)
+            val base = cy - (titlePaint.fontMetrics.ascent + titlePaint.fontMetrics.descent) / 2f
+            c.drawText(shown, dp(30f), base, titlePaint)
+        }
+
+        /** 3.1.2：充满弹窗展开态：满格环形电量 + 对勾 + 大号电量数字。 */
+        private fun drawHeroFull(c: Canvas, m: Model, pl: Plan, w: Float) {
+            val padH = dp(18f)
+            val y = dp(15f)
+            val green = 0xFF30D158.toInt()
+            val pct = if (m.batteryPct >= 0) m.batteryPct.coerceIn(0, 100) else 100
+
+            // 左侧：满格圆环 + 中央对勾
+            val gx = padH + dp(27f)
+            val gy = y + dp(27f)
+            val gr = dp(26f)
+            chargeStroke.color = (green and 0x00FFFFFF) or 0x26_000000
+            chargeStroke.alpha = (24 + 14).coerceIn(0, 255)
+            chargeStroke.strokeWidth = dp(7f)
+            c.drawCircle(gx, gy, gr - dp(2.2f), chargeStroke)
+            chargeFill.color = (green and 0x00FFFFFF) or 0x12_000000
+            c.drawCircle(gx, gy, gr - dp(3.2f), chargeFill)
+            chargeStroke.color = green
+            tmpRect2.set(gx - gr, gy - gr, gx + gr, gy + gr)
+            c.drawArc(tmpRect2, -90f, 360f * (pct / 100f), false, chargeStroke)
+            glyphPaint.style = Paint.Style.STROKE
+            glyphPaint.color = 0xFFFFFFFF.toInt()
+            glyphPaint.strokeWidth = dp(2.4f)
+            val ck = Path()
+            ck.moveTo(gx - gr * 0.40f, gy)
+            ck.lineTo(gx - gr * 0.08f, gy + gr * 0.36f)
+            ck.lineTo(gx + gr * 0.44f, gy - gr * 0.34f)
+            c.drawPath(ck, glyphPaint)
+            glyphPaint.style = Paint.Style.FILL_AND_STROKE
+            glyphPaint.color = 0xF5FFFFFF.toInt()
+
+            // 右侧：小标签 + 大号电量数字 + 「已充满电」徽标
+            val tx = padH + dp(54f) + dp(14f)
+            subPaint.textSize = sp(11.5f)
+            subPaint.color = 0x99FFFFFF.toInt()
+            c.drawText("充电状态", tx, y + dp(12f), subPaint)
+            subPaint.color = 0xB3FFFFFF.toInt()
+
+            titlePaint.color = 0xFFFFFFFF.toInt()
+            val big = "$pct%"
+            boldPaint.textSize = sp(31f)
+            c.drawText(big, tx, y + dp(46f), boldPaint)
+            val bigW = boldPaint.measureText(big)
+
+            val label = "已充满电"
+            chipText.textSize = sp(10.5f)
+            val bw2 = chipText.measureText(label) + dp(17f)
+            val bh2 = dp(21f)
+            val bl = tx + bigW + dp(8f)
+            if (bl + bw2 <= w - padH) {
+                val btop = y + dp(26f)
+                chipPaint.color = (green and 0x00FFFFFF) or 0x26_000000
+                tmpRect2.set(bl, btop, bl + bw2, btop + bh2)
+                c.drawRoundRect(tmpRect2, bh2 / 2f, bh2 / 2f, chipPaint)
+                chipText.color = green
+                val base = btop + bh2 / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
+                c.drawText(label, bl + bw2 / 2f, base, chipText)
+                chipText.color = 0xFFFFFFFF.toInt()
+            }
+
+            // 底部：满格渐变条
+            val bl2 = padH
+            val br2 = w - padH
+            val by = y + dp(67f)
+            val bh = dp(5f)
+            tmpRect2.set(bl2, by, br2, by + bh)
+            trackPaint.color = 0x24FFFFFF
+            c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, trackPaint)
+            barPaint.shader = LinearGradient(
+                bl2, 0f, br2, 0f,
+                intArrayOf(0xFF7BF0A6.toInt(), green),
+                null, Shader.TileMode.CLAMP
+            )
+            c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, barPaint)
+            barPaint.shader = null
+            trackPaint.color = 0x3DFFFFFF
+        }
+
+        /** 小电池充电图标：普通 = 绿色电池 + 闪电；快充 = 金色电池 + 闪电。 */
+        private fun drawBatteryGlyph(c: Canvas, cx: Float, cy: Float, h: Float, pct: Int, boost: Boolean) {
+            val col = if (boost) 0xFFFFC53D.toInt() else 0xFF34DE83.toInt()
+            val bw = h * 1.60f
+            val bodyW = bw * 0.88f
+            val left = cx - bw / 2f
+            val top = cy - h / 2f
+            val right = left + bodyW
+            val bottom = cy + h / 2f
+            tmpRect2.set(left, top, right, bottom)
+            val rad = h * 0.27f
+            chargeStroke.color = col
+            chargeStroke.strokeWidth = dp(1.8f)
+            c.drawRoundRect(tmpRect2, rad, rad, chargeStroke)
+            // 电池正极帽
+            chargeFill.color = col
+            tmpRect2.set(right + dp(1f), cy - h * 0.18f, right + dp(2.8f), cy + h * 0.18f)
+            c.drawRoundRect(tmpRect2, dp(1f), dp(1f), chargeFill)
+            // 内部电量填充
+            val p = if (pct < 0) 100 else pct.coerceIn(0, 100)
+            if (p > 0) {
+                val pad = dp(2.4f)
+                val innerL = left + pad
+                val innerR = right - pad
+                val innerW = ((innerR - innerL).coerceAtLeast(0f)) * (p / 100f)
+                if (innerW > 0.5f) {
+                    chargeFill.color = (col and 0x00FFFFFF) or 0x90000000.toInt()
+                    tmpRect2.set(innerL, top + pad, innerL + innerW, bottom - pad)
+                    c.drawRoundRect(tmpRect2, rad * 0.55f, rad * 0.55f, chargeFill)
+                }
+            }
+            drawBolt(c, cx - dp(0.5f), cy, h * 0.62f, col)
+        }
+
+        private fun drawBolt(c: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+            val s = size / 2f
+            val p = Path()
+            p.moveTo(cx + s * 0.26f, cy - s)
+            p.lineTo(cx - s * 0.58f, cy + s * 0.10f)
+            p.lineTo(cx - s * 0.06f, cy + s * 0.10f)
+            p.lineTo(cx - s * 0.26f, cy + s)
+            p.lineTo(cx + s * 0.58f, cy - s * 0.12f)
+            p.lineTo(cx + s * 0.06f, cy - s * 0.12f)
+            p.close()
+            glyphPaint.style = Paint.Style.FILL
+            glyphPaint.color = color
+            c.drawPath(p, glyphPaint)
+            glyphPaint.style = Paint.Style.FILL_AND_STROKE
+            glyphPaint.color = 0xF5FFFFFF.toInt()
+        }
+
+        private fun drawWarningBadge(c: Canvas, cx: Float, cy: Float, size: Float) {
+            val p = Path()
+            val r = size / 2f
+            p.moveTo(cx, cy - r * 0.92f)
+            p.lineTo(cx + r * 0.95f, cy + r * 0.78f)
+            p.lineTo(cx - r * 0.95f, cy + r * 0.78f)
+            p.close()
+            chargeStroke.color = 0xFFFFB020.toInt()
+            chargeFill.color = 0x33FFB020
+            val rad = dp(2.2f)
+            // 圆角三角：先描边再填充
+            c.drawPath(p, chargeFill)
+            chargeStroke.strokeWidth = dp(2f)
+            c.drawPath(p, chargeStroke)
+            chargeStroke.strokeWidth = dp(1.8f)
+            chargeStroke.color = 0xFFFFD98A.toInt()
+            val exX = cx
+            c.drawLine(exX, cy - r * 0.28f, exX, cy + r * 0.24f, chargeStroke)
+            c.drawPoint(exX, cy + r * 0.50f, chargeStroke)
+        }
+
+        private fun drawChargingStrip(c: Canvas, m: Model, w: Float, r: Row) {
+            val padH = dp(18f)
+            val cy = r.top + r.h / 2f
+            val boost = m.chargeBoost
+            val accent = if (boost) 0xFFFFC857.toInt() else 0xFF30D158.toInt()
+            // 小号圆形闪电徽标
+            val br = dp(8.4f)
+            val bx = padH + br
+            chargeFill.color = (accent and 0x00FFFFFF) or 0x26_000000
+            c.drawCircle(bx, cy, br, chargeFill)
+            drawBolt(c, bx, cy, dp(9.5f), accent)
+            val pct = if (m.batteryPct >= 0) "${m.batteryPct}%" else ""
+            val label = when {
+                boost && pct.isNotEmpty() -> "快充加速中 · $pct"
+                boost -> "快充加速中"
+                pct.isNotEmpty() -> "正在充电 · $pct"
+                else -> "正在充电"
+            }
+            subPaint.textSize = sp(12.5f)
+            subPaint.color = 0xD9FFFFFF.toInt()
+            c.drawText(
+                ellipsize(label, subPaint, w - padH * 2f - dp(22f)),
+                padH + dp(23f),
+                cy - (subPaint.fontMetrics.ascent + subPaint.fontMetrics.descent) / 2f,
+                subPaint
+            )
+            subPaint.color = 0xB3FFFFFF.toInt()
+        }
+
+        private fun drawHeroCharging(c: Canvas, m: Model, pl: Plan, w: Float) {
+            val padH = dp(18f)
+            val y = dp(15f)
+            val boost = m.chargeBoost
+            val accent = if (boost) 0xFFFFC857.toInt() else 0xFF30D158.toInt()
+            val pct = m.batteryPct
+            val p = if (pct < 0) 100 else pct.coerceIn(0, 100)
+
+            // 左侧：细描边环形电量表 + 中央闪电；去掉旧版笨重的大号电池轮廓
+            val gx = padH + dp(27f)
+            val gy = y + dp(27f)
+            val gr = dp(26f)
+            // 柔和外晕（随呼吸轻微明暗）
+            val pulse = 0.5f + 0.5f * sin(SystemClock.uptimeMillis() / 1000f * 2.1f)
+            chargeStroke.color = (accent and 0x00FFFFFF) or 0x26_000000
+            chargeStroke.alpha = (24 + (14 * pulse).toInt()).coerceIn(0, 255)
+            chargeStroke.strokeWidth = dp(7f)
+            c.drawCircle(gx, gy, gr - dp(2.2f), chargeStroke)
+            chargeFill.color = (accent and 0x00FFFFFF) or 0x12_000000
+            c.drawCircle(gx, gy, gr - dp(3.2f), chargeFill)
+            // 轨道
+            chargeStroke.color = 0x26FFFFFF
+            chargeStroke.strokeWidth = dp(4.4f)
+            c.drawCircle(gx, gy, gr, chargeStroke)
+            // 进度弧（12 点方向开始，圆头）
+            if (p > 0) {
+                chargeStroke.color = accent
+                tmpRect2.set(gx - gr, gy - gr, gx + gr, gy + gr)
+                c.drawArc(tmpRect2, -90f, 360f * (p / 100f), false, chargeStroke)
+            }
+            drawBolt(c, gx, gy, dp(22f), accent)
+
+            // 右侧：小标签 + 大号电量数字 + 快充/标准充电胶囊徽标
+            val tx = padH + dp(54f) + dp(14f)
+            subPaint.textSize = sp(11.5f)
+            subPaint.color = 0x99FFFFFF.toInt()
+            c.drawText(if (pct >= 0) "当前电量" else "充电状态", tx, y + dp(12f), subPaint)
+            subPaint.color = 0xB3FFFFFF.toInt()
+
+            titlePaint.color = 0xFFFFFFFF.toInt()
+            val big = if (pct >= 0) "$pct%" else "充电中"
+            boldPaint.textSize = sp(if (pct >= 0) 31f else 22f)
+            c.drawText(big, tx, y + dp(46f), boldPaint)
+            val bigW = boldPaint.measureText(big)
+
+            val label = if (boost) "快充加速" else "标准充电"
+            chipText.textSize = sp(10.5f)
+            val bw2 = chipText.measureText(label) + dp(17f)
+            val bh2 = dp(21f)
+            val bl = tx + bigW + dp(8f)
+            if (bl + bw2 <= w - padH) {
+                val btop = y + dp(26f)
+                chipPaint.color = (accent and 0x00FFFFFF) or 0x26_000000
+                tmpRect2.set(bl, btop, bl + bw2, btop + bh2)
+                c.drawRoundRect(tmpRect2, bh2 / 2f, bh2 / 2f, chipPaint)
+                chipText.color = accent
+                val base = btop + bh2 / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
+                c.drawText(label, bl + bw2 / 2f, base, chipText)
+                chipText.color = 0xFFFFFFFF.toInt()
+            }
+
+            // 底部：一根渐变充能进度条，干净利落
+            val bl2 = padH
+            val br2 = w - padH
+            val by = y + dp(67f)
+            val bh = dp(5f)
+            tmpRect2.set(bl2, by, br2, by + bh)
+            trackPaint.color = 0x24FFFFFF
+            c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, trackPaint)
+            if (p > 0) {
+                val fillR = bl2 + ((br2 - bl2) * (p / 100f)).coerceAtLeast(dp(5f))
+                tmpRect2.set(bl2, by, fillR, by + bh)
+                barPaint.shader = LinearGradient(
+                    bl2, 0f, fillR, 0f,
+                    intArrayOf(if (boost) 0xFFFFE39A.toInt() else 0xFF7BF0A6.toInt(), accent),
+                    null, Shader.TileMode.CLAMP
+                )
+                c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, barPaint)
+                barPaint.shader = null
+            }
+            trackPaint.color = 0x3DFFFFFF
+            if (m.camera) drawYellowDot(c, w - padH - dp(4.5f), y + dp(7f), dp(4.5f))
+        }
+
+        private fun drawHeroAlert(c: Canvas, m: Model, pl: Plan, w: Float) {
+            val alert = m.alert ?: return
+            val padH = dp(18f)
+            val y = dp(15f)
+            drawWarningBadge(c, padH + dp(9f), y + dp(10f), dp(22f))
+            titlePaint.textSize = sp(16.5f)
+            c.drawText(ellipsize(alert.title, titlePaint, w - padH * 2f - dp(30f)), padH + dp(28f), y + dp(17f), titlePaint)
+            pl.heroBody?.let { lay ->
+                c.save()
+                c.translate(padH, pl.heroBodyTop)
+                lay.draw(c)
+                c.restore()
+            }
+            val by = pl.heroBodyTop + (pl.heroBody?.height ?: 0) + dp(18f)
+            val bh = dp(36f)
+            val gap = dp(8f)
+            val mid = w / 2f
+            // 「知道了」：玻璃次要按钮
+            tmpRect2.set(padH, by, mid - gap / 2f, by + bh)
+            chipPaint.color = 0x22FFFFFF
+            c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, chipPaint)
+            chipText.textSize = sp(13.5f)
+            chipText.color = 0xFFFFFFFF.toInt()
+            var base = by + bh / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
+            c.drawText("知道了", (padH + mid - gap / 2f) / 2f, base, chipText)
+            // 「立即关闭」：红色强调按钮
+            tmpRect2.set(mid + gap / 2f, by, w - padH, by + bh)
+            chipPaint.color = 0xFFE5484D.toInt()
+            c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, chipPaint)
+            chipText.color = 0xFFFFFFFF.toInt()
+            c.drawText("立即关闭", (mid + gap / 2f + w - padH) / 2f, base, chipText)
+        }
         private fun drawRoundMedia(
             c: Canvas, art: Bitmap?, icon: Drawable?, x: Float, y: Float, sz: Float,
             radius: Float, fallbackTitle: String
@@ -1112,9 +2302,13 @@ object IslandUi {
                 1 -> drawHeroMedia(c, pl, w)
                 2 -> drawHeroNoti(c, pl, w)
                 3 -> drawHeroCamera(c, m, pl, w)
+                4 -> drawHeroCharging(c, m, pl, w)
+                5 -> drawHeroAlert(c, m, pl, w)
+                6 -> drawHeroFull(c, m, pl, w)
             }
             for (r in pl.rows) {
-                if (r.camera) drawCameraStrip(c, m, pl, w, r)
+                if (r.charging) drawChargingStrip(c, m, w, r)
+                else if (r.camera) drawCameraStrip(c, m, pl, w, r)
                 else r.item?.let { drawRow(c, it, pl, w, r) }
             }
             c.restore()
@@ -1148,7 +2342,16 @@ object IslandUi {
             c.drawText(ellipsize(item.title, titlePaint, tw), tx, y + dp(22f), titlePaint)
             subPaint.textSize = sp(13.5f)
             subPaint.color = 0xB3FFFFFF.toInt()
-            c.drawText(ellipsize(item.text, subPaint, tw), tx, y + dp(41f), subPaint)
+            // 网易云等 App 在会话空闲时会把标题和副标题都填成应用名；重复两行“网易云音乐”很廉价，
+            // 这种情况改为显示状态（播放中隐藏，暂停时显示“已暂停”）。
+            val subRaw = item.text.trim()
+            val titleRaw = item.title.trim()
+            val subLabel = when {
+                subRaw.isEmpty() -> ""
+                subRaw == titleRaw -> if (item.playing) "" else "已暂停"
+                else -> subRaw
+            }
+            if (subLabel.isNotEmpty()) c.drawText(ellipsize(subLabel, subPaint, tw), tx, y + dp(41f), subPaint)
 
             // 进度行
             val py = y + artSz + dp(13f)
@@ -1199,9 +2402,20 @@ object IslandUi {
             val padH = dp(18f)
             val y = dp(15f)
             val iconSz = dp(50f)
-            drawRoundMedia(c, null, item.icon, padH, y, iconSz, dp(14f), item.title)
+            val hasPause = item.pauseAction != null
+            if (item.call) {
+                val wig = callWiggleAngle()
+                if (wig != 0f) {
+                    c.save()
+                    c.rotate(wig, padH + iconSz / 2f, y + iconSz / 2f)
+                }
+                drawRoundMedia(c, null, item.icon, padH, y, iconSz, dp(14f), item.title)
+                if (wig != 0f) c.restore()
+            } else {
+                drawRoundMedia(c, null, item.icon, padH, y, iconSz, dp(14f), item.title)
+            }
             val tx = padH + iconSz + dp(12f)
-            val tw = w - tx - padH
+            val tw = w - tx - padH - if (hasPause) dp(54f) else 0f
             titlePaint.textSize = sp(17f)
             c.drawText(ellipsize(item.title, titlePaint, tw), tx, y + dp(22f), titlePaint)
             subPaint.textSize = sp(12.5f)
@@ -1216,6 +2430,39 @@ object IslandUi {
                 c.restore()
             }
 
+            // 下载/进度通知：进度条
+            if (item.progressPct != null) {
+                val pct = item.progressPct.coerceIn(0f, 1f)
+                val py = pl.heroProgressY
+                val bh = dp(4f)
+                tmpRect2.set(padH, py, w - padH, py + bh)
+                c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, trackPaint)
+                if (pct > 0f) {
+                    tmpRect2.set(padH, py, padH + (w - 2 * padH) * pct, py + bh)
+                    chargeFill.color = if (item.paused) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                    c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, chargeFill)
+                }
+            }
+
+            // 右侧圆形暂停/继续按钮（外圈进度环）
+            item.pauseAction?.let {
+                val cx = w - padH - dp(22f)
+                val cy = y + dp(25f)
+                val r = dp(19f)
+                chipPaint.color = if (item.paused) 0x2EFFFFFF else 0x38FFFFFF
+                c.drawCircle(cx, cy, r, chipPaint)
+                chargeStroke.strokeWidth = dp(2.4f)
+                chargeStroke.color = 0x33FFFFFF
+                c.drawCircle(cx, cy, r - dp(1.5f), chargeStroke)
+                val pct = (item.progressPct ?: 0f).coerceIn(0f, 1f)
+                if (pct > 0f) {
+                    chargeStroke.color = if (item.paused) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                    tmpRect2.set(cx - r + dp(1.5f), cy - r + dp(1.5f), cx + r - dp(1.5f), cy + r - dp(1.5f))
+                    c.drawArc(tmpRect2, -90f, 360f * pct, false, chargeStroke)
+                }
+                drawGlyph(c, if (item.paused) G_PLAY else G_PAUSE, cx, cy, dp(19f))
+            }
+
             if (item.actions.isNotEmpty()) {
                 val ap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = sp(12.5f)
@@ -1223,7 +2470,7 @@ object IslandUi {
                 }
                 val ah = dp(32f)
                 var ax = padH
-                val ay = pl.heroBodyTop + (pl.heroBody?.height ?: 0) + dp(10f)
+                val ay = pl.heroActionsTop
                 item.actions.forEach { act ->
                     val bw = (ap.measureText(act.label) + dp(28f)).coerceAtLeast(dp(64f))
                     tmpRect2.set(ax, ay, ax + bw, ay + ah)
@@ -1241,21 +2488,26 @@ object IslandUi {
         private fun drawHeroCamera(c: Canvas, m: Model, pl: Plan, w: Float) {
             val padH = dp(18f)
             val y = dp(15f)
-            drawYellowDot(c, padH + dp(8f), y + dp(13f), dp(6.5f))
+            drawYellowDot(c, padH + dp(5f), y + dp(13.5f), dp(5.2f))
             titlePaint.textSize = sp(16.5f)
-            c.drawText("相机正在使用", padH + dp(26f), y + dp(19f), titlePaint)
-            subPaint.textSize = sp(13f)
+            titlePaint.color = 0xFFFFFFFF.toInt()
+            c.drawText("相机正在使用", padH + dp(20f), y + dp(19f), titlePaint)
+            subPaint.textSize = sp(12.5f)
+            subPaint.color = 0x99FFFFFF.toInt()
+            c.drawText(
+                ellipsize(m.cameraLabel ?: "某个应用正在调用相机", subPaint, w - padH * 2 - dp(52f)),
+                padH, y + dp(44f), subPaint
+            )
             subPaint.color = 0xB3FFFFFF.toInt()
-            c.drawText(ellipsize(m.cameraLabel ?: "某个应用正在调用相机", subPaint, w - padH * 2 - dp(56f)), padH, y + dp(46f), subPaint)
-            faintPaint.color = 0x73FFFFFF.toInt()
-            faintPaint.textSize = sp(11.5f)
-            c.drawText("轻点空白处收起", padH, y + dp(74f), faintPaint)
             // 右侧相机徽标
-            val cx = w - padH - dp(23f)
-            val cy = y + dp(30f)
-            chipPaint.color = 0x1FFFFFFF
-            c.drawCircle(cx, cy, dp(23f), chipPaint)
-            drawCameraGlyph(c, cx, cy, dp(24f), 0xF2FFFFFF.toInt())
+            val cx = w - padH - dp(21f)
+            val cy = y + dp(27f)
+            chipPaint.color = 0x1CFFFFFF
+            c.drawCircle(cx, cy, dp(21f), chipPaint)
+            chargeStroke.color = 0x2EFFFFFF
+            chargeStroke.strokeWidth = dp(0.9f)
+            c.drawCircle(cx, cy, dp(21f), chargeStroke)
+            drawCameraGlyph(c, cx, cy, dp(22f), 0xF2FFFFFF.toInt())
         }
 
         private fun drawCameraStrip(c: Canvas, m: Model, pl: Plan, w: Float, r: Row) {

@@ -21,6 +21,36 @@ object Root {
 
     private const val TIMEOUT_MS = 6000L
 
+    /** 第三级保底：持久化总停用属性名（反射读取，不依赖 root，容错回落 false）。 */
+    private const val MASTER_PROP = "persist.mimupro.master_off"
+
+    /**
+     * 一次性可信通道：仅 [SystemUiGuard.restore] 还原属性时短暂置真，允许这一次 Root 写；
+     * 其余线程/调用一律视为不可信。用 ThreadLocal 隔离，恢复结束立刻 remove，不留状态。
+     */
+    private val trusted = ThreadLocal<Boolean>()
+
+    /** 包一层可信块：块内允许 Root 写，块结束自动复位。 */
+    fun <T> trusted(block: () -> T): T {
+        trusted.set(true)
+        return try {
+            block()
+        } finally {
+            trusted.remove()
+        }
+    }
+
+    /** master_off=1 且不在可信通道内 → 本次 Root 调用直接丢弃，不起任何 su 进程。 */
+    private fun blocked(): Boolean = trusted.get() != true && masterPropOff()
+
+    private fun masterPropOff(): Boolean = try {
+        val c = Class.forName("android.os.SystemProperties")
+        val m = c.getMethod("get", String::class.java, String::class.java)
+        (m.invoke(null, MASTER_PROP, "0") as? String) == "1"
+    } catch (_: Throwable) {
+        false
+    }
+
     private val pool = Executors.newSingleThreadExecutor { r ->
         Thread(r, "mimu-root").apply { isDaemon = true }
     }
@@ -45,6 +75,8 @@ object Root {
         dedupKey: String? = null,
         onDone: ((String) -> Unit)? = null
     ) {
+        // 第三级保底：已停用全部 Root 提权，命令直接丢弃，不投递 su。
+        if (blocked()) return
         val key = dedupKey ?: "u:${System.nanoTime()}"
         pending[key] = cmd
         pool.execute {
@@ -59,7 +91,11 @@ object Root {
     }
 
     /** 执行并等待结果（**只允许在后台线程调用**）。 */
-    fun execAndWait(cmd: String): String = runBlocking(cmd).text
+    fun execAndWait(cmd: String): String {
+        // 第三级保底：不起 su，返回空串。
+        if (blocked()) return ""
+        return runBlocking(cmd).text
+    }
 
     /** 读取一条属性值（后台线程用）。 */
     fun prop(key: String, def: String = ""): String {
@@ -77,6 +113,11 @@ object Root {
      *   现在 resetprop 失败立刻回落 setprop，两条都试。
      */
     fun setProp(key: String, value: Any) {
+        // 第三级保底：已停用 Root 提权，直接返回，不投递任何写命令。
+        if (blocked()) return
+        // Quote the value as one shell argument. Color presets begin with '#';
+        // without quoting, sh treats that as a comment and silently drops it.
+        val shellValue = "'" + value.toString().replace("'", "'\\''") + "'"
         // ★ 2026-12-04 改：**两个通道都执行**，顺序是先 setprop 再 resetprop。
         //
         //   原来的写法是 `resetprop -n K V || setprop K V` —— 只要 resetprop 返回 0
@@ -90,12 +131,13 @@ object Root {
         //   两条互不依赖，谁成功都算成功，最坏情况是"当前生效但重启丢"，
         //   而 BootFix 里已经改成拿不到属性时按 SharedPreferences 兜底。
         exec(
-            "setprop $key $value 2>/dev/null; resetprop -n $key $value 2>/dev/null",
+            "setprop $key $shellValue 2>/dev/null; resetprop -n $key $shellValue 2>/dev/null",
             dedupKey = "prop:$key"
         )
     }
 
     fun delProp(key: String) {
+        if (blocked()) return
         exec("resetprop --delete $key", dedupKey = "prop:$key")
     }
 
@@ -116,6 +158,10 @@ object Root {
     data class Probe(val ok: Boolean, val suPath: String, val raw: String, val reason: String)
 
     fun probe(): Probe {
+        // 第三级保底：不尝试任何 su 路径，直接返回停用原因。
+        if (blocked()) {
+            return Probe(false, "", "", "已停用全部 Hook 与 Root 提权（安全性第三级保底）")
+        }
         for (path in arrayOf("su", "/sbin/su", "/system/xbin/su", "/system/bin/su", "/su/bin/su")) {
             val out = runProcess(arrayOf(path, "-c", "id"))
             val text = out.text

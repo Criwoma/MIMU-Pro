@@ -38,16 +38,16 @@ object AboutData {
     /** 设备与系统。★ 按需求不再暴露具体机型与芯片，只保留系统版本。 */
     const val DEVICE = "Android 8.1（API 27）"
 
-    /** 一句话定位：一个 APK 两种身份。 */
-    const val TAGLINE = "普通应用 + 系统模块，一个 APK 两种身份"
+    /** 一句话定位：独立应用与系统模块一体化。 */
+    const val TAGLINE = "独立应用与系统模块一体化"
 
     const val PKG = "com.mimu.ui.pro"
 
     /** 编译与目标 SDK。 */
     const val SDK = "minSdk 25 / targetSdk 36"
 
-    /** 注入作用域（与 scope.list 一致）。 */
-    const val SCOPE = "systemui / settings / phone / system"
+    /** 生效范围（与 scope.list 一致）。 */
+    const val SCOPE = "系统界面、设置、电话、系统服务"
 
     /** 版本号一行（三套界面的「版本条」都显示这个）。 */
     val versionLine: String get() = BuildConfig.VERSION_NAME
@@ -63,10 +63,9 @@ object AboutData {
      *   写在使用者能看到的界面上属于泄底，而且对使用者没有任何用处。
      */
     fun buildRows(): List<Pair<String, String>> = listOf(
-        "包名" to PKG,
-        "版本" to "${versionLine} · ${versionCode}",
-        "SDK" to SDK,
-        "系统" to "Android 8.1（API 27）"
+        "版本" to versionLine,
+        "构建" to versionCode.toString(),
+        "系统" to "Android 8.1"
     )
 
     /**
@@ -74,7 +73,7 @@ object AboutData {
      * ★ 2026-12-18：只统计真实开源仓库 —— 设计参考、自研模块、在线服务都不再计入。
      */
     fun creditsSummary(): String =
-        "仅列出可溯源的开源仓库 · 共 ${Credits.openSourceCount} 个"
+        "仅列出可溯源的开源项目 · 共 ${Credits.openSourceCount} 个"
 
     /**
      * 诊断要跑的命令（三套界面的「采集状态」按钮共用）。
@@ -85,11 +84,11 @@ object AboutData {
     fun diagCommand(): String =
         "echo '--- root ---'; id; " +
                 "echo '--- 模块 ---'; pm path com.mimu.ui.pro; " +
-                "echo '--- 注入 ---'; logcat -d -t 6000 2>/dev/null | " +
+                "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | " +
                 "grep -aE 'MIMUPro|Failed to instantiate' | tail -12; " +
                 "echo '--- 无障碍 ---'; settings get secure ${A11yCfg.K_SERVICES}; " +
                 "settings get secure ${A11yCfg.K_ENABLED}; " +
-                "echo '--- 抓栈 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null"
+                "echo '--- 记录 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null"
 }
 
 /**

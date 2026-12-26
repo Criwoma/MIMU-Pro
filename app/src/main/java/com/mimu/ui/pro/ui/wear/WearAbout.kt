@@ -69,7 +69,7 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
 
         // ── ② 构建信息 ──
         enter(1) {
-            AboutSection("构建信息")
+            AboutSection("版本信息")
             AboutKvCard(AboutData.buildRows())
         }
 
@@ -80,14 +80,13 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
                 listOf(
                     "界面风格" to a.uiStyleState.value.label,
                     "Root" to rootText(rootOk),
-                    "作用域" to AboutData.SCOPE
+                    "生效范围" to AboutData.SCOPE
                 )
             )
         }
         item {
             Text(
-                text = "本应用需要 Root 权限才能使用：启动时会自动检测，未获取 Root 或未授予本应用 Root 权限时，" +
-                        "会弹窗拦截并提示无法使用；请在 Root 管理器中为 MIMU Pro 授权后重新检测。",
+                text = "本应用需要 Root 权限才能使用。启动时会自动检测；如尚未授权，请在 Root 管理器中为 MIMU Pro 授予权限后重新检测。",
                 style = MaterialTheme.typography.caption3,
                 fontSize = 12.sp,
                 color = AboutSub,
@@ -229,7 +228,7 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
             // ★ 2026-11-28 需求：**去掉这句提示**。
             //   长按仍然是进开发者选项的入口（功能没动），只是不再在界面上写出来。
             Text(
-                text = "code ${AboutData.versionCode}",
+                text = "构建 ${AboutData.versionCode}",
                 style = MaterialTheme.typography.caption3,
                 fontSize = 12.sp,
                 color = AboutSub

@@ -36,6 +36,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.mimu.ui.pro.center.ThemeCenter
 
@@ -63,6 +64,8 @@ fun ThemeCenterScreen(a: Context) {
     var importing by remember { mutableStateOf(false) }
     /** 待确认删除的 id（点一次变「确认删除」，再点才真删）。 */
     var pendingDel by remember { mutableStateOf<String?>(null) }
+    // 3.1.1：改用 MiuX 官方胶囊选项卡（内置 / 第三方 / 导入），不再把三段堆在一条长列表里。
+    var tab by remember { mutableStateOf(0) }
 
     // ★ 2026-11-29：导入改用**内置文件浏览器**（ui/FileBrowserScreen），
     //   不再拉起系统 DocumentsUI —— 手表上那个选择器要点三层还落不到「下载」，
@@ -137,98 +140,109 @@ fun ThemeCenterScreen(a: Context) {
     }
 
     Scaffold { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
-            item { HxSectionTitle("内置主题") }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    ThemeCenter.builtIns.forEachIndexed { i, t ->
-                        if (i > 0) HxDivider()
-                        ThemeRow(
-                            t = t,
-                            selected = t.id == cur,
-                            onClick = {
-                                ThemeCenter.select(ctx, t.id)
-                                cur = t.id
+        Column(Modifier.padding(pad).fillMaxWidth()) {
+            TabRow(
+                tabs = listOf("内置", "第三方", "导入"),
+                selectedTabIndex = tab,
+                onTabSelected = { tab = it; pendingDel = null },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                when (tab) {
+                    0 -> {
+                        item { HxSectionTitle("内置主题") }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                ThemeCenter.builtIns.forEachIndexed { i, t ->
+                                    if (i > 0) HxDivider()
+                                    ThemeRow(
+                                        t = t,
+                                        selected = t.id == cur,
+                                        onClick = {
+                                            ThemeCenter.select(ctx, t.id)
+                                            cur = t.id
+                                        }
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
-                }
-            }
-
-            item { HxSectionTitle("第三方主题") }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    if (installed.isEmpty()) {
-                        BasicComponent(
-                            title = "还没有第三方主题",
-                            summary = "导入 .mimu-theme 主题包后出现在这里",
-                            // 空状态也要给 onClick：组件签名要求
-                            onClick = {}
-                        )
-                    } else {
-                        installed.forEachIndexed { i, t ->
-                            if (i > 0) HxDivider()
-                            ThemeRow(
-                                t = t,
-                                selected = t.id == cur,
-                                onClick = {
-                                    pendingDel = null
-                                    ThemeCenter.select(ctx, t.id)
-                                    cur = t.id
-                                },
-                                // 右侧「删除 / 确认删除」：两段式，避免误删
-                                action = if (pendingDel == t.id) "确认删除" else "删除",
-                                actionColor = if (pendingDel == t.id) ColorWarn(c) else c.onSurfaceVariantSummary,
-                                onAction = {
-                                    if (pendingDel == t.id) {
-                                        val ok = ThemeCenter.remove(ctx, t.id)
-                                        pendingDel = null
-                                        ver++
-                                        // 删掉的正是当前主题时，current 已经回落默认，这里同步一下
-                                        cur = ThemeCenter.currentId(ctx)
-                                        Toast.makeText(
-                                            ctx,
-                                            if (ok) "已删除「${t.name}」" else "删除失败",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        pendingDel = t.id
+                    1 -> {
+                        item { HxSectionTitle("第三方主题") }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                if (installed.isEmpty()) {
+                                    BasicComponent(
+                                        title = "还没有第三方主题",
+                                        summary = "导入 .mimu-theme 主题包后出现在这里",
+                                        onClick = {}
+                                    )
+                                } else {
+                                    installed.forEachIndexed { i, t ->
+                                        if (i > 0) HxDivider()
+                                        ThemeRow(
+                                            t = t,
+                                            selected = t.id == cur,
+                                            onClick = {
+                                                pendingDel = null
+                                                ThemeCenter.select(ctx, t.id)
+                                                cur = t.id
+                                            },
+                                            action = if (pendingDel == t.id) "确认删除" else "删除",
+                                            actionColor = if (pendingDel == t.id) ColorWarn(c) else c.onSurfaceVariantSummary,
+                                            onAction = {
+                                                if (pendingDel == t.id) {
+                                                    val ok = ThemeCenter.remove(ctx, t.id)
+                                                    pendingDel = null
+                                                    ver++
+                                                    cur = ThemeCenter.currentId(ctx)
+                                                    Toast.makeText(
+                                                        ctx,
+                                                        if (ok) "已删除「${t.name}」" else "删除失败",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    pendingDel = t.id
+                                                }
+                                            }
+                                        )
                                     }
                                 }
-                            )
+                            }
+                        }
+                    }
+                    else -> {
+                        item { HxSectionTitle("导入") }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                BasicComponent(
+                                    title = if (importing) "正在安装…" else "导入主题包",
+                                    summary = "选一个 .mimu-theme 文件（本质是 zip）",
+                                    onClick = { if (!importing) openBrowser() }
+                                )
+                                HxDivider()
+                                BasicComponent(
+                                    title = "用系统选择器导入",
+                                    summary = "没有存储权限时走这条（系统会临时授权该文件）",
+                                    onClick = { if (!importing) picker.launch(arrayOf("*/*")) }
+                                )
+                                HxDivider()
+                                BasicComponent(
+                                    title = "主题包格式",
+                                    summary = "zip 内含 theme.json（id / name / author / radius / " +
+                                            "colors{background,surface,primary,onSurface}），" +
+                                            "可选 bg.png 作为背景图；颜色支持 #RGB / #RRGGBB / #AARRGGBB",
+                                    onClick = {}
+                                )
+                            }
                         }
                     }
                 }
             }
-
-            item { HxSectionTitle("导入") }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    BasicComponent(
-                        title = if (importing) "正在安装…" else "导入主题包",
-                        summary = "选一个 .mimu-theme 文件（本质是 zip）",
-                        onClick = { if (!importing) openBrowser() }
-                    )
-                    HxDivider()
-                    BasicComponent(
-                        title = "用系统选择器导入",
-                        summary = "没有存储权限时走这条（系统会临时授权该文件）",
-                        onClick = { if (!importing) picker.launch(arrayOf("*/*")) }
-                    )
-                    HxDivider()
-                    // 格式说明写在界面里：作者做包时不用再去翻文档
-                    BasicComponent(
-                        title = "主题包格式",
-                        summary = "zip 内含 theme.json（id / name / author / radius / " +
-                                "colors{background,surface,primary,onSurface}），" +
-                                "可选 bg.png 作为背景图；颜色支持 #RGB / #RRGGBB / #AARRGGBB",
-                        onClick = {}
-                    )
-                }
-            }
         }
-    }
-}
+    }}
 
 /** 深色主题下的"危险色"要亮一点，浅色下用红 —— 跟着主题走，不写死。 */
 private fun ColorWarn(c: top.yukonga.miuix.kmp.theme.Colors) =

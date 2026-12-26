@@ -84,7 +84,7 @@ object SettingsIndex {
         listOf("位置", "定位", "gps", "location", "wz", "dw") to "com.android.settings.Settings\$LocationSettingsActivity",
         listOf("安全", "锁屏", "密码", "security", "aq", "sp") to "com.android.settings.Settings\$SecurityDashboardActivity",
         listOf("隐私", "权限", "privacy", "ys", "qx") to "com.android.settings.Settings\$PrivacySettingsActivity",
-        listOf("语言", "输入法", "language", "yy", "srf") to "com.android.settings.Settings\$LanguageSettingsActivity",
+        listOf("语言", "输入法", "language", "srf") to "com.android.settings.Settings\$LanguageSettingsActivity",
         listOf("日期", "时间", "date", "time", "rq", "sj") to "com.android.settings.Settings\$DateTimeSettingsActivity",
         listOf("关于", "版本", "系统信息", "about", "gy", "bb") to "com.android.settings.Settings\$MyDeviceInfoActivity",
         listOf("开发者", "开发", "developer", "kfz", "kf") to "com.android.settings.Settings\$DevelopmentSettingsDashboardActivity",
@@ -99,6 +99,15 @@ object SettingsIndex {
     /** 枚举 + 缓存。第一次调用会做一次包查询，之后直接复用。 */
     fun all(ctx: Context): List<Entry> {
         cache?.let { return it }
+        synchronized(this) {
+            cache?.let { return it }
+            val built = buildIndex(ctx)
+            cache = built
+            return built
+        }
+    }
+
+    private fun buildIndex(ctx: Context): List<Entry> {
         val out = LinkedHashMap<String, Entry>()
 
         // ① 静态表：先用关键词表建一份（保证有中文标题）
@@ -152,7 +161,6 @@ object SettingsIndex {
         }
 
         val list = out.values.toList()
-        cache = list
         Log.i(TAG, "索引完成：${list.size} 个页面（厂商 ${list.count { it.vendor }} 个）")
         return list
     }

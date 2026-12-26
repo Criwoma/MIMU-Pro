@@ -65,28 +65,30 @@ object Catalog {
         key = "sys",
         title = "系统增强",
         short = "系统",
-        summary = "性能 · 快充 · 侧边栏 · 投屏 · 权限窗",
+        summary = "性能 · 快充 · 侧边栏 · 投屏",
         icon = Icons.Rounded.Bolt,
         items = listOf(
             // ★ 2026-12-19 需求：无障碍保活挪进「设置 → 实验性」（不再放系统增强）。
             // 2026-11-29：任意命令 + su 授权状态（之前 root 失败只能靠猜）
-            Feature("root-console", "Root 控制台", "执行任意命令 · 查看 su 是否授权", Icons.Rounded.Build),
-            Feature("perf", "性能选择", "三档频率上限 · 节能/均衡锁频 · 高性能动态", Icons.Rounded.Bolt),
+            Feature("root-console", "命令行", "执行系统命令 · 查看 Root 授权状态", Icons.Rounded.Build),
+            Feature("perf", "性能选择", "三档性能模式 · 按需调节运行频率", Icons.Rounded.Bolt),
             // 可选功能：直接写充电 IC 的 force_chg_cur（需要 Root，不需要 Hook）
-            Feature("chargeboost", "快充加速", "强制充电电流 400–1200 mA · 需 Root", Icons.Rounded.Bolt),
-            // ★ 2026-11-28 需求：灵动通知已经稳定，从开发者选项**移出来**当正式功能。
+            Feature("chargeboost", "快充加速", "提升充电速度 · 需 Root 权限", Icons.Rounded.Bolt),
+            // ★ 2026-11-28 需求：灵动岛已经稳定，从开发者选项**移出来**当正式功能。
             //   它本来就是这套 App 的招牌（「有通知就浮出来」），藏在开发者选项里没道理。
-            Feature("island", "灵动通知", "苹果形态 · 实时模糊 · 有消息才弹出 · 相机黄点", Icons.Rounded.Notifications),
+            Feature("island", "灵动岛", "苹果形态 · 实时模糊 · 有消息才弹出 · 相机指示灯", Icons.Rounded.Notifications),
             // ★ 2026-12-04 修复：这里原来还有一条 Feature("console", "root 控制台"),
             //   和上面的 root-console 是同一个东西 —— 列表里出现两行一模一样的入口，
             //   点进去也是同一页。已删掉重复项，只保留 root-console。
-            Feature("sidebar", "侧边栏", "右缘白色把手 · 一组两列", Icons.Rounded.Menu),
+            Feature("sidebar", "侧边栏", "右侧边缘把手 · 双列快捷入口", Icons.Rounded.Menu),
             // ★ 2026-12-04 需求：无线投屏从「应用与投屏」搬进「系统增强」。
             //   那个分类删掉了 WebView 锁定与系统伪装之后只剩投屏一项，
             //   单独占一个底栏格子不划算；投屏本身就是"跟系统较劲"，归这里更顺。
-            Feature("cast", "无线投屏", "应用内直接搜索并连接设备", Icons.Rounded.Cast),
-            // ★ 2026-12-19 需求：权限窗（全屏权限确认）挪到「系统增强」，不再放在设置里。
-            Feature("perm-sheet", "权限窗", "权限确认改成全屏 · 一键开启", Icons.Rounded.Visibility)
+            Feature("cast", "无线投屏", "在应用内搜索并连接设备", Icons.Rounded.Cast),
+            // ★ 2026-12-19 需求：权限窗（全屏权限确认）曾挪到「系统增强」。
+            // 2026-12-20：系统已原生拥有权限窗口，不再需要 MIMU 自绘权限窗；
+            // 入口隐藏，PermissionDialogHook / PermSheetScreen 代码保留不删。
+            // Feature("perm-sheet", "权限窗", "全屏权限确认界面 · 一键开启", Icons.Rounded.Visibility)
         )
     )
 
@@ -107,8 +109,8 @@ object Catalog {
         summary = "风格 · 动效 · 护眼",
         icon = Icons.Rounded.Settings,
         items = listOf(
-            Feature("appearance", "界面风格", "手表版 / AI 自绘版 / MIMUX", Icons.Rounded.Settings),
-            Feature("eyecare", "护眼模式", "琥珀遮罩 · 降蓝光", Icons.Rounded.Visibility),
+            Feature("appearance", "界面风格", "手表版 / AI 风格 / MIMUX", Icons.Rounded.Settings),
+            Feature("eyecare", "护眼模式", "降低蓝光 · 柔和护眼", Icons.Rounded.Visibility),
             // ★ 2026-11-29 需求：加载态整体下线（含三环闸门与这个入口），
             //   不再对外暴露任何"启动加载"相关设置。
             // ★ 2026-11-28 需求：**iOS 动效整块下线**。
@@ -151,21 +153,22 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置捷径 · 应用更新 · 实验性",
+        summary = "关于 · 向导 · 生效范围 · 快捷方式 · 更新 · 实验性",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
             Feature("about", "关于", "版本 · 运行状态 · 致谢", Icons.Rounded.Info),
-            // 2026-11-20 新增：把任意应用挂进系统设置首页
-            Feature("shortcut", "设置捷径", "把应用挂进系统设置 · 像 MIMU Pro 一样", Icons.Rounded.Settings),
-            // 2026-11-20 新增：GitHub Releases 更新检查
-            Feature("update", "应用更新", "检查 GitHub 最新版本", Icons.Rounded.Refresh),
             // 2026-12-06 新增：四页向导，讲清界面 / 权限 / 常用入口 / 市场投稿
-            Feature("guide", "使用向导", "四页讲清怎么用", Icons.Rounded.Info),
+            Feature("guide", "使用向导", "四步了解使用方法", Icons.Rounded.Info),
             // 2026-12-06：作用域说明（模块要进哪些进程、为什么）
-            Feature("scope", "作用域", "哪些进程要勾选 · 一键前往", Icons.Rounded.Info),
+            Feature("scope", "生效范围", "需要启用的系统组件 · 一键前往", Icons.Rounded.Info),
+            // 2026-11-20 新增：把任意应用挂进系统设置首页
+            Feature("shortcut", "设置快捷方式", "将应用添加到系统设置首页", Icons.Rounded.Settings),
+            // 2026-11-20 新增：GitHub Releases 更新检查
+            Feature("update", "应用更新", "检查并安装最新版本", Icons.Rounded.Refresh),
             // ★ 2026-12-18：实验性功能收进独立入口 —— 步数改写从设置组挪进「实验性」子页。
-            Feature("experimental", "实验性", "通常不能正常使用 · 开发者正在排查", Icons.Rounded.Build),
+            // ★ 2026-12-20：主题中心、动态壁纸一并收进「实验性」。
+            Feature("experimental", "实验性", "尚未完善，可能不稳定", Icons.Rounded.Build),
         )
     )
 
@@ -192,12 +195,13 @@ object Catalog {
      */
     private val SUB_TITLES = mapOf(
         "theme-center" to "主题中心",
+        "wallpaper" to "动态壁纸",
         "theme-maker" to "主题制作器",
         // ★ 2026-12-18：实验性及其内部的步数改写不在首页分组里，这里补上顶栏标题。
         // ★ 2026-12-19：无障碍保活已从系统增强挪进「实验性」，同样不在首页分组里。
         "experimental" to "实验性",
-        "walk-steps" to "步数改写",
-        "a11y" to "无障碍保活"
+        "walk-steps" to "步数同步",
+        "a11y" to "无障碍服务守护"
     )
 
     /** 顶栏标题：分类页用分类名，功能页用功能名，二级页用 [SUB_TITLES]。 */

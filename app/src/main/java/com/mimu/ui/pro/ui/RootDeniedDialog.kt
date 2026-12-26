@@ -34,7 +34,7 @@ import com.mimu.ui.pro.center.ThemeCenter
  * RootDeniedDialog —— 没有 Root / 未授予 Root 时的启动拦截弹窗。
  *
  * ★ 为什么做成不可取消：
- *   本应用（性能选择、灵动通知、侧边栏、系统设置注入…）的核心能力都要写系统节点
+ *   本应用（性能选择、灵动岛、侧边栏、系统设置注入…）的核心能力都要写系统节点
  *   或注入系统进程，没有 root 就只是个空壳。以前「没有 root 也能浏览、功能静默失败」
  *   的体验很糟 —— 界面看起来能用，点下去什么都不发生。
  *   现在启动即检测，没 root 直接弹窗说清「无法使用」，只留「重新检测」和「退出应用」。
@@ -85,7 +85,7 @@ fun RootDeniedDialog(
             }
             Spacer(Modifier.height(8.dp))
             BasicText(
-                text = "未进行 Root · 无法使用",
+                text = "未授予 Root · 无法使用",
                 style = TextStyle(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,

@@ -48,7 +48,8 @@ object SidebarHook {
     private const val PROP_ITEM = "persist.mimupro.sb."
 
     private const val TYPE_OVERLAY = 2010          // TYPE_SYSTEM_ALERT
-    private const val MAX_APPS = 12
+    /** 与 core/Sidebar.MAX_APPS 保持一致：两列 × 8 行，上限 15。 */
+    private const val MAX_APPS = 15
     private const val ICON_DP = 56f
     private const val CELL_DP = 70f
 

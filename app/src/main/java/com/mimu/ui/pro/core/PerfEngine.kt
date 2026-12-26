@@ -37,12 +37,17 @@ object PerfEngine {
     const val MODE_POWERSAVE = 0
     const val MODE_BALANCED = 1
     const val MODE_PERF = 2
+    /** 3.1.1 新增：激进模式（性能页最下方按钮展开）。 */
+    const val MODE_AGGR_POWER = 3
+    const val MODE_AGGR_PERF = 4
 
     /** 全部档位数 —— 界面按它渲染列表，加档位只改这里和下面的名字/说明。 */
-    val MODE_COUNT = 3
+    val MODE_COUNT = 5
+
+    const val P_PERF_MODE = "persist.mimupro.perf_mode"
 
     // ★ 对外一律用规范的档位名（2026-11-14 需求去掉「1.1G」这类口语写法）
-    val MODE_NAME = arrayOf("节能", "均衡", "高性能")
+    val MODE_NAME = arrayOf("节能", "均衡", "高性能", "激进省电", "激进性能")
     // ★ 频率以 2026-11-08 实测为准：cpuinfo_max_freq 四核全是 1600000，
     //   scaling_available_frequencies = 768/900/1100/1300/1400/1500/1600 MHz。
     //   性能档上限即硬件天花板 1.6GHz；1.1GHz / 1.3GHz 都在表内。
@@ -66,7 +71,9 @@ object PerfEngine {
             return arrayOf(
                 "频率锁定 ${ghz(ecoFreq(max))} · 前台四核 · 后台限 2 核",
                 "频率锁定 ${ghz(balFreq(max))} · 前台四核 · 后台限 2 核",
-                "峰值 ${ghz(max)} · 动态调频 · 轻载回落不钉频"
+                "峰值 ${ghz(max)} · 动态调频 · 轻载回落不钉频",
+                "最高锁定 ${ghz(nearestFreq(900_000L))} · 仅两核在线并锁死",
+                "最高/最低都锁定 ${ghz(max)} · 四核全开并锁死"
             )
         }
 
@@ -148,6 +155,10 @@ object PerfEngine {
 
     /** 取到最近的 100MHz 档位（本机可用档位是 768/900/1100/1300/1400/1500/1600）。 */
     private fun roundTo100Mhz(f: Long): Long = (f + 50_000) / 100_000 * 100_000
+
+    /** 就近取本机可用频档（用于激进省电的 0.9GHz：本机实测有 900MHz 档）。 */
+    private fun nearestFreq(target: Long): Long =
+        availFreqs().minByOrNull { kotlin.math.abs(it - target) } ?: target
 
     /** 频率 → "1.6 GHz" / "900 MHz" 这种人读的写法。 */
     private fun ghz(f: Long): String =
@@ -232,8 +243,42 @@ object PerfEngine {
             MODE_POWERSAVE -> lock(ecoFreq(hwMaxFreq()), "0-1", sb)
             MODE_BALANCED -> lock(balFreq(hwMaxFreq()), "0-1", sb)
             MODE_PERF -> dynamic(sb)
+            MODE_AGGR_POWER -> aggressivePower(sb)
+            MODE_AGGR_PERF -> aggressivePerf(sb)
         }
         Root.exec(sb.toString(), dedupKey = "perf")
+        // SystemUI 进程读不到 App 私有偏好；把当前档位写到系统属性，灵动岛用它判断是否处于激进模式。
+        Root.setProp(P_PERF_MODE, mode)
+    }
+
+    /**
+     * 激进省电：CPU 最高锁定 0.9GHz，只保留 cpu0/cpu1 两核并全部锁死。
+     * 同步收窄 cpuset，避免热插拔被系统拉回四核；前后台都只给 0-1，保证系统不断流。
+     */
+    private fun aggressivePower(sb: StringBuilder) {
+        val f = nearestFreq(900_000L)
+        sb.append("echo 1 > ${SYS_CPU}cpu0/online 2>/dev/null\n")
+        sb.append("echo 1 > ${SYS_CPU}cpu1/online 2>/dev/null\n")
+        sb.append("echo 0 > ${SYS_CPU}cpu2/online 2>/dev/null\n")
+        sb.append("echo 0 > ${SYS_CPU}cpu3/online 2>/dev/null\n")
+        for (set in listOf("top-app", "foreground", "background", "system-background")) {
+            sb.append(cpuset(set, "0-1"))
+        }
+        sb.append(govAll("performance"))
+        sb.append(maxFreqAll(f.toString()))
+        sb.append(minFreqAll(f.toString()))
+    }
+
+    /** 激进性能：四核全在线，governor=performance，最高/最低都锁死在硬件峰值 1.6GHz。 */
+    private fun aggressivePerf(sb: StringBuilder) {
+        val f = hwMaxFreq()
+        sb.append(onlineAll())
+        for (set in listOf("top-app", "foreground", "background", "system-background")) {
+            sb.append(cpuset(set, "0-3"))
+        }
+        sb.append(govAll("performance"))
+        sb.append(maxFreqAll(f.toString()))
+        sb.append(minFreqAll(f.toString()))
     }
 
     // ---------------- 内部 ----------------

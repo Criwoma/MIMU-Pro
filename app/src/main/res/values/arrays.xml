@@ -37,6 +37,7 @@
           （从外面改文件会被 SELinux 拦住，见 WalkHook 的注释）。
         -->
         <item>com.hsc.walk</item>
+        <item>com.hsc.emotion</item>
         <!--
           system_server：无障碍守护必须在 system_server 里拦 Settings.Secure 的写入，
           AccessibilityManagerService 就在这个进程；不注入就完全拦不到。

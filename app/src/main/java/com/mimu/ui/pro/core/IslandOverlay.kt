@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * IslandOverlay —— 灵动通知（悬浮窗版）· 2026-11-27 全量重写。
+ * IslandOverlay —— 灵动岛（悬浮窗版）· 2026-11-27 全量重写。
  *
  * ══════════════════════════════════════════════════════════════════════
  *  这次重写做了什么（相对 11-22 那版）

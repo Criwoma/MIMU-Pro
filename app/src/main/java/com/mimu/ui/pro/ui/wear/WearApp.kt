@@ -1,5 +1,10 @@
 package com.mimu.ui.pro.ui.wear
 
+import androidx.activity.compose.BackHandler
+import com.mimu.ui.pro.ui.rememberAppNavigation
+import com.mimu.ui.pro.ui.MARKET_SUBMIT_ROUTE
+import com.mimu.ui.pro.ui.MARKET_MINE_ROUTE
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -9,6 +14,8 @@ import com.mimu.ui.pro.ui.watch.LocalWatchDark
 import com.mimu.ui.pro.ui.watch.WatchThemePref
 import com.mimu.ui.pro.ui.watch.watchColorsOf
 import com.mimu.ui.pro.ui.Catalog
+import com.mimu.ui.pro.ui.GlassState
+import com.mimu.ui.pro.hook.glass.AppGlass
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.Crossfade
@@ -85,7 +92,10 @@ import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.GuideScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.ExperimentalScreen
+import com.mimu.ui.pro.ui.SystemUiEnhanceScreen
+import com.mimu.ui.pro.ui.ROUTE_SYSTEMUI_ENHANCE
 import com.mimu.ui.pro.ui.ScopeScreen
+import com.mimu.ui.pro.ui.SafetyScreen
 import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.UiTransitions
@@ -112,8 +122,10 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun WearAppRoot(a: MainActivity, initialRoute: String) {
-    var route by remember { mutableStateOf(initialRoute) }
-    val back: () -> Unit = { route = "" }
+    val navigation = rememberAppNavigation(initialRoute)
+    val route = navigation.route
+    val back: () -> Unit = { navigation.back() }
+    BackHandler(route.isNotEmpty(), onBack = back)
     val reduced = StylePref.reducedMotion(a)
 
     // ★ 2026-11-28：共享浮层（开发者选项）发来的跳转请求 ——
@@ -122,7 +134,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
     val navReq = a.navRequest.value
     LaunchedEffect(navReq) {
         val req = navReq ?: return@LaunchedEffect
-        if (req.route.isNotEmpty()) route = req.route
+        if (req.route.isNotEmpty()) navigation.open(req.route)
     }
 
     // ★ 2026-11-20：Wear MD3 支持深/浅切换。
@@ -138,24 +150,24 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                     // ★ 顶栏固定在外层：切页时只有内容滑动，标题不会跟着横移 —— 这是"连贯"的关键
                     WearHeader(
                         title = titleOf(route),
-                        onBack = if (route.isNotEmpty()) ({ route = "" }) else null
+                        onBack = if (route.isNotEmpty()) ({ navigation.back() }) else null
                     )
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                     AnimatedContent(
                         targetState = route,
                         // 2026-12-04：手表版改为纵向推入（pageVertical）——
                             // watchOS 的页面栈是上下堆叠，左右滑是手机的隐喻
-                            transitionSpec = { UiTransitions.pageVertical(targetState.isNotEmpty(), reduced) },
+                            transitionSpec = { UiTransitions.pageVertical(navigation.forward, reduced) },
                         label = "wearNav",
                         modifier = Modifier.fillMaxSize()
                     ) { r ->
                         when {
-                            r.isEmpty() -> WHome(a) { route = it }
+                            r.isEmpty() -> WHome(a) { navigation.open(it) }
                             // 分类页：一个分类一页（系统增强 / 应用与投屏 / 外观与动效 / 日常工具 / 设置）
                             r.startsWith(Catalog.CAT_PREFIX) ->
-                                WCat(a, r.removePrefix(Catalog.CAT_PREFIX)) { route = it }
+                                WCat(a, r.removePrefix(Catalog.CAT_PREFIX)) { navigation.open(it) }
                             // 功能页：一个功能一页
-                            r == "appearance" -> WAppearance(a, back) { route = it }
+                            r == "appearance" -> WAppearance(a, back) { navigation.open(it) }
                             r == "island" -> WIsland(a, back)
                             r == "a11y" -> WA11y(a, back)
                             r == "perf" -> WPerf(a, back)
@@ -164,7 +176,13 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "weather" -> WWeather(a, back)
                             r == "about" -> WAbout(a, back)
                             r == "diag" -> WDiag(a, back)
-                            r == "market" -> WMarket(a, back)
+                            r == "market" -> WMarket(a, back) { navigation.open(it) }
+                             r == MARKET_SUBMIT_ROUTE -> MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+                                 MarketSubmitScreen(a, back)
+                             }
+                             r == MARKET_MINE_ROUTE -> MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+                                 MarketMineScreen(a, back)
+                             }
                             r == "chargeboost" -> WChargeBoost(a, back)
                             // 设置里的两个新页面（2026-11-20）
                             r == "shortcut" -> WShortcut(a, back)
@@ -182,16 +200,21 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             // ★ 2026-12-06：主题两页 + 使用向导。
                             //   插件入口已从功能清单撤下，这里不再挂路由 ——
                             //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
-                            r == "theme-center" -> WThemeCenter(a, back) { route = it }
+                            r == "theme-center" -> WThemeCenter(a, back) { navigation.open(it) }
+                            // ★ 2026-12-20：动态壁纸（实验性入口），复用 MIMUX 页面。
+                            r == "wallpaper" -> WWallpaper(a, back)
                             r == "theme-maker" -> WThemeMaker(a, back)
                             r == "scope" -> ScopeScreen(a)
+                            // ★ 2026-12-20：安全性 → SystemUI 异常监控与三级保底
+                            r == "safety" -> SafetyScreen(a)
                             // ★ 2026-12-18：设置 → 实验性 合集页（内含步数改写）
-                            r == "experimental" -> ExperimentalScreen(a) { route = it }
+                            r == "experimental" -> ExperimentalScreen(a) { navigation.open(it) }
+                            r == ROUTE_SYSTEMUI_ENHANCE -> SystemUiEnhanceScreen(a)
                             r == "walk-steps" -> WalkStepsScreen(a)
                             r == "perm-sheet" -> com.mimu.ui.pro.ui.PermSheetScreen(a)
                             r == "guide" -> GuideScreen(a) {
                                 com.mimu.ui.pro.core.Onboarding.markDone(a)
-                                route = ""
+                                navigation.root()
                             }
                             else -> WTool(r, back)
                         }
@@ -203,7 +226,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                     //   · 只在子页出现 —— 首页没有"返回"这回事。
                     // ★ 2026-12-06：向导页不显示它。向导底部自己有一排按钮，
                     //   圆钮会直接压在「下一步」上（截图确认过）。
-                    if (route.isNotEmpty() && route != "guide") {
+                    if (route.isNotEmpty() && route !in setOf("guide", MARKET_SUBMIT_ROUTE, MARKET_MINE_ROUTE)) {
                         WM3BackButton(
                             onBack = back,
                             modifier = Modifier
@@ -296,7 +319,7 @@ internal fun WearPage(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.caption3,
-                    // ★ 2026-11-28：列表页那行状态字（节能 · 灵动通知开 · 守护中）
+                    // ★ 2026-11-28：列表页那行状态字（节能 · 灵动岛开 · 守护中）
                     //   原来只有 11sp，截图里几乎读不出来 —— 提到 12.5sp
                     fontSize = 13.sp,
                     color = WearSubText,
@@ -348,7 +371,7 @@ internal fun WearHeader(title: String, onBack: (() -> Unit)?) {
 internal fun titleOf(route: String): String = when (route) {
     "" -> "MIMU Pro"
     "appearance" -> "外观"
-    "island" -> "灵动通知"
+    "island" -> "灵动岛"
     "a11y" -> "无障碍守护"
     "perf" -> "性能选择"
     "sidebar" -> "侧边栏"
@@ -357,6 +380,8 @@ internal fun titleOf(route: String): String = when (route) {
     "about" -> "关于"
     "diag" -> "诊断"
     "market" -> "市场"
+    "safety" -> "安全性"
+    ROUTE_SYSTEMUI_ENHANCE -> "SystemUI 增强"
     // ★ 分类页（cat:sys / cat:apps ...）必须走 Catalog —— 这里以前自己维护一张表，
     //   漏了 cat: 前缀，结果每个分类页的顶栏都写成「功能」，看着就像串页了。
     else -> Catalog.titleOf(route)
@@ -376,7 +401,7 @@ private fun EnterItem(index: Int, content: @Composable () -> Unit) {
     }
     val p by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = UiMotion.out(260),
+        animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.STANDARD_MS.toInt()),
         label = "enter"
     )
     Box(
@@ -523,7 +548,7 @@ private fun WHome(a: MainActivity, go: (String) -> Unit) {
         title = "MIMU Pro",
         subtitle = listOfNotNull(
             PerfEngine.MODE_NAME[mode],
-            if (island) "灵动通知开" else null,
+            if (island) "灵动岛开" else null,
             if (guard) "守护中" else null
         ).joinToString(" · ")
     ) {
@@ -575,6 +600,15 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
                 WNav(i, f.title, f.summary, f.icon) { go(f.route) }
             }
         }
+        // ★ 2026-12-20：安全性入口（Catalog 未登记，手表版在设置分类末尾补一行）
+        if (group.key == "settings") {
+            enter(group.items.size) {
+                WNav(
+                    group.items.size, "异常监控",
+                    "系统界面异常时逐级保底 · 可一键恢复", Icons.Rounded.Info
+                ) { go("safety") }
+            }
+        }
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -596,6 +630,8 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
     val p = a.prefs()
     val cur = a.uiStyleState.value
     var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
+    // ★ 2026-12-20：液态玻璃 2.0（应用内真实 GLSL 模糊 + 折射），与实验性 1.0 相互独立。
+    var liquidOn by remember { mutableStateOf(p.getBoolean(AppGlass.KEY_LIQUID, false)) }
     // ★ 2026-11-28：AI 版的浅色开关在这里也能调 —— 三套界面的「外观」页面对齐：
     //   以前只有 MIMUX 的设置页有它，切到手表版/AI 版之后就再也找不到。
     var aiLight by remember { mutableStateOf(AiTheme.light) }
@@ -645,15 +681,20 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                 Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
             }
         }
-        // ★ 2026-12-06：主题中心归到「外观」下面 —— 换主题就是换外观，
-        //   不该在底栏另占一格。手表版原来没有这一页，想换主题只能切到 MIMUX 再切回来。
-        enter(5) {
-            WM3Row(
-                title = "主题中心",
-                summary = "内置与已装主题 · 点选即生效",
-                icon = Icons.Rounded.Build
-            ) { go("theme-center") }
-        }
+        // 液态玻璃 2.0 入口已紧急隐藏（开启后底栏位置异常）
+        /* item {
+            WToggle(
+                "液态玻璃 2.0",
+                if (liquidOn) "应用内真实模糊与折射玻璃" else "关闭 · 保持原有磨砂 / 实色样式",
+                Icons.Rounded.Visibility,
+                liquidOn
+            ) { v ->
+                liquidOn = v
+                AppGlass.setLiquidOn(a, v)
+                GlassState.version++
+            }
+        } */
+        // ★ 2026-12-20：主题中心、动态壁纸已收进「实验性」，外观页不再重复摆放。
         item {
             Text(
                 // ★ 原来写「切换即时生效，不需要重启 Activity」——"Activity"是源码里的词。
@@ -676,7 +717,7 @@ private fun styleIcon(s: UiStyle): ImageVector = when (s) {
 }
 
 // =====================================================================
-//  灵动通知
+//  灵动岛
 // =====================================================================
 
 @Composable
@@ -701,7 +742,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         Root.setProp(IslandCfg.P_ON, if (on) 1 else 0)
     }
 
-    WearPage("灵动通知", if (on) "已启用" else "已关闭", back) {
+    WearPage("灵动岛", if (on) "已启用" else "已关闭", back) {
         enter(0) {
             WToggle("有通知 / 相机时弹出", "没消息自动隐藏", Icons.Rounded.Notifications, on) {
                 on = it; persist()
@@ -728,13 +769,13 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                         a.sendBroadcast(
                             Intent(TestNotiReceiver.ACTION)
                                 .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-                                .putExtra("t", "灵动通知测试 ${i + 1}")
+                                .putExtra("t", "灵动岛通知 ${i + 1}")
                                 .putExtra("c", "第 ${i + 1} 条 · 灵动岛")
                         )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("连发 3 条测试通知") }
+            ) { Text("发送 3 条通知") }
         }
         enter(4) {
             Button(
@@ -745,7 +786,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                     )
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("清除测试通知") }
+            ) { Text("清除通知") }
         }
     }
 }
@@ -788,7 +829,7 @@ private fun WA11y(a: MainActivity, back: () -> Unit) {
             WNav(
                 1,
                 "当前状态",
-                if (flag == "1") "已开启 · $services" else "已关闭（$flag）",
+                if (flag == "1") "已开启 · $services" else "已关闭",
                 Icons.Rounded.Info
             ) { scope.launch { refresh(); msg = "已刷新" } }
         }
@@ -819,7 +860,7 @@ private fun WA11y(a: MainActivity, back: () -> Unit) {
         item {
             Text(
                 text = if (trace.isBlank()) {
-                    "还没有拦截记录。把无障碍打开、退出本应用等十几秒再刷新。"
+                    "还没有拦截记录。开启无障碍并退出本应用等待十几秒后，再点「刷新状态」。"
                 } else {
                     trace.take(700)
                 },
@@ -1043,7 +1084,7 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
     var report by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
 
-    WearPage("诊断与测试", "注入 · 无障碍 · 状态", back) {
+    WearPage("运行状态", "Root · 无障碍 · 运行状态", back) {
         enter(0) {
             Button(
                 onClick = {
@@ -1051,10 +1092,10 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
                     Root.exec(
                         "echo '--- root ---'; id; " +
                                 "echo '--- 模块 ---'; pm path com.mimu.ui.pro; " +
-                                "echo '--- 注入 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12; " +
+                                "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12; " +
                                 "echo '--- 无障碍 ---'; settings get secure ${A11yCfg.K_SERVICES}; " +
                                 "settings get secure ${A11yCfg.K_ENABLED}; " +
-                                "echo '--- 抓栈 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null",
+                                "echo '--- 记录 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null",
                         dedupKey = "wear:diag"
                     ) { out -> report = out; msg = "完成" }
                 },
@@ -1066,7 +1107,7 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
                 text = when {
                     report.isNotBlank() -> report.take(1200)
                     msg.isNotBlank() -> msg
-                    else -> "和命令行 tools/diag.sh 采的是同一批数据。"
+                    else -> "采集内容与命令行诊断脚本一致。"
                 },
                 style = MaterialTheme.typography.caption3,
                 color = WearSubText,
@@ -1111,25 +1152,7 @@ private fun WTool(route: String, back: () -> Unit) {
 // =====================================================================
 
 @Composable
-private fun WMarket(a: MainActivity, back: () -> Unit) {
-    // 投稿与「我的投稿」是整页表单 / 列表，借用 MIMUX 的实现（只有一份），
-    // 外层套本套的配色 —— 和「快充加速」用同一套复用方式。
-    // ★ 为什么不在手表屏上重写一份表单：那是五六个输入框，1.5 英寸屏上填完
-    //   平均要两分钟，复用它反而更省事也更不容易出错。
-    var page by remember { mutableStateOf("") }
-    if (page == "submit") {
-        MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
-            MarketSubmitScreen(a) { page = "" }
-        }
-        return
-    }
-    if (page == "mine") {
-        MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
-            MarketMineScreen(a) { page = "" }
-        }
-        return
-    }
-
+private fun WMarket(a: MainActivity, back: () -> Unit, onOpen: (String) -> Unit) {
     var source by remember { mutableStateOf(Market.source(a)) }
     var items by remember { mutableStateOf(Market.load(a)) }
     var msg by remember { mutableStateOf("") }
@@ -1237,14 +1260,14 @@ private fun WMarket(a: MainActivity, back: () -> Unit) {
             ) {
                 WearCapsuleButton(
                     text = "提交到市场",
-                    primary = false,
+                    primary = true,
                     modifier = Modifier.weight(1f)
-                ) { page = "submit" }
+                ) { onOpen(MARKET_SUBMIT_ROUTE) }
                 WearCapsuleButton(
                     text = "我的投稿",
                     primary = false,
                     modifier = Modifier.weight(1f)
-                ) { page = "mine" }
+                ) { onOpen(MARKET_MINE_ROUTE) }
             }
         }
 
@@ -1400,6 +1423,14 @@ private fun WChargeBoost(a: MainActivity, back: () -> Unit) {
 }
 
 /** iOS 动效模块的安装 / 卸载。 */
+
+/** 动态壁纸（复用 MIMUX 页面，套手表版明暗配色）。 */
+@Composable
+private fun WWallpaper(a: MainActivity, back: () -> Unit) {
+    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
+        com.mimu.ui.pro.ui.WallpaperScreen(a)
+    }
+}
 
 // =====================================================================
 //  设置里的两个新页面（手表版，2026-11-20）

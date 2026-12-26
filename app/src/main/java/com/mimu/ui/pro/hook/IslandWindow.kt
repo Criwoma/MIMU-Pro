@@ -19,7 +19,7 @@ import android.widget.FrameLayout
 import com.mimu.ui.pro.hook.xp.Hook
 
 /**
- * IslandWindow —— 灵动通知的宿主。
+ * IslandWindow —— 灵动岛的宿主。
  *
  * ══════════════════════════════════════════════════════════════════════
  *  2026-11-28 重写：**直接绑定 SystemUI**（需求「直接绑定 System UI」）
@@ -87,6 +87,8 @@ object IslandWindow {
     private var added = false
     private var curW = 0
     private var curH = 0
+    /** 窗口当前顶部 y（px）：灵动岛弹出/收回动画期间会临时上移到 0。 */
+    private var curTop = 0
 
     /** 真正加成功的窗口类型；0 表示还没加过。诊断页会显示它。 */
     @Volatile
@@ -102,7 +104,7 @@ object IslandWindow {
     /**
      * 触摸调试开关：`setprop persist.mimupro.debug_touch 1` 打开。
      *
-     * 排查「灵动通知点不动」时用，日志里能分清三种情况：
+     * 排查「灵动岛点不动」时用，日志里能分清三种情况：
      *   ① 连 root touch 都没有 → 事件没进窗口（窗口标志位 / 输入分发的问题）
      *   ② 有 root touch、没有 card touch → 进了窗口没进卡片（布局 / 视图树的问题）
      *   ③ 有 card touch、没有 click → 进了卡片但点击被判掉了（按下态 / 手势拦截）
@@ -128,7 +130,7 @@ object IslandWindow {
     }
 
     /**
-     * 灵动通知的根画布。
+     * 灵动岛的根画布。
      *
      * 单独抽成一个类只为一件事：**能在日志里看见触摸到底有没有进来**。
      * 绑进 SystemUI 之后这一条更值钱了 —— 事件来源从「窗口」变成了
@@ -251,7 +253,12 @@ object IslandWindow {
                 val v = views[i] as? ViewGroup ?: continue
                 // Android 7+ 的状态栏窗口是全屏尺寸（下拉通知栏也画在里面），
                 // 只有这种才装得下展开态的岛；矮的那种直接放弃，回落独立窗口。
-                if (v.height > 0 && v.height < v.resources.displayMetrics.heightPixels * 0.6f) {
+                // 3.1.2 修复：SystemUI 刚重启时状态栏还没布局，height=0。
+                // 以前会误以为"能装下"而提前绑进这张尚未成形的窗口，结果被裁成 0px，
+                // 灵动岛整体看不见且再也不会回落。height<=0 一律跳过、不置 upgradeDead，
+                // 等下一次心跳布局完成后再决定：装得下就迁入，装不下就永久回落独立窗口。
+                if (v.height <= 0) continue
+                if (v.height < v.resources.displayMetrics.heightPixels * 0.6f) {
                     // ★ 2026-12-19：这种 ROM 的状态栏窗口永远只有 1px，反复探测只会每秒刷一条日志、
                     //   还白白做一次反射；标记 upgradeDead 后就不再尝试迁回 SystemUI。
                     upgradeDead = true
@@ -349,6 +356,7 @@ object IslandWindow {
             sysuiParent = parent
             curW = w
             curH = h
+            curTop = top
             true
         } catch (t: Throwable) {
             Hook.log("MIMUPro/Island: 挂进状态栏窗口失败 → ${t.javaClass.simpleName}: ${t.message}")
@@ -380,6 +388,7 @@ object IslandWindow {
         }
         added = false
         lp = null
+        curTop = 0
         if (bindSystemUi(view, w, h, top)) {
             added = true
             host = 1
@@ -403,6 +412,7 @@ object IslandWindow {
                 added = true
                 curW = w
                 curH = h
+                curTop = top
                 type = t
                 return
             } catch (t1: Throwable) {
@@ -443,19 +453,34 @@ object IslandWindow {
      *   的重新布局，只脏状态栏这一棵子树；回落方案才需要 updateViewLayout。
      */
     fun update(width: Int, height: Int) {
+        updateFrame(width, height, curTop)
+    }
+
+    /**
+     * 同时更新窗口尺寸和顶部位置。
+     * 3.1.1 灵动岛弹出/收回动画需要：先把窗口临时上沿拉到屏幕最顶（y=0、高度加上顶部偏移），
+     * 在窗口内画「小圆点落下 / 圆点向上收回」，动画结束再切回正常位置或收起窗口。
+     */
+    fun updateFrame(width: Int, height: Int, top: Int) {
         if (!added) return
-        if (width == curW && height == curH) return
+        if (width == curW && height == curH && top == curTop) return
         val view = root ?: return
 
         if (host == 1) {
             val p = view.layoutParams as? FrameLayout.LayoutParams ?: return
+            // 3.1.2 动画修复：每次改尺寸都显式把水平居中写回 LayoutParams，避免收缩到小胶囊时
+            // 根视图短暂丢失 CENTER_HORIZONTAL 对齐而横移 / 闪到左边；收缩全程居中到状态栏胶囊位置。
+            p.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             p.width = width
             p.height = height
+            p.topMargin = top
             try {
                 view.layoutParams = p
+                view.requestLayout()
                 (view.parent as? ViewGroup)?.requestLayout()
                 curW = width
                 curH = height
+                curTop = top
             } catch (_: Throwable) {
                 added = false
             }
@@ -466,10 +491,12 @@ object IslandWindow {
         val manager = wm ?: return
         p.width = width
         p.height = height
+        p.y = top
         try {
             manager.updateViewLayout(view, p)
             curW = width
             curH = height
+            curTop = top
         } catch (_: Throwable) {
             // 窗口已经被系统回收：下次 ensure 会重新 add
             added = false
@@ -477,7 +504,7 @@ object IslandWindow {
     }
 
     // ------------------------------------------------------------------
-    //  弹出 / 收回动效（iOS 灵动通知的手感）
+    //  弹出 / 收回动效（iOS 灵动岛的手感）
     // ------------------------------------------------------------------
 
     /** 正在跑的尺寸补间，再次展开/收起时先打断它，避免两条动画打架。 */
@@ -686,6 +713,7 @@ object IslandWindow {
         sysuiParent = null
         curW = 0
         curH = 0
+        curTop = 0
     }
 
     /** 模块被卸载 / 作用域移除时用：连画布一起丢掉。 */

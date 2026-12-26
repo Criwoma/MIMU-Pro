@@ -258,7 +258,7 @@ fun AiHeader(title: String, onBack: (() -> Unit)?) {
         if (onBack != null) {
             val src = remember { MutableInteractionSource() }
             val pressed by src.collectIsPressedAsState()
-            val sc by animateFloatAsState(if (pressed) 0.9f else 1f, UiMotion.still(), label = "aiBack")
+            val sc by animateFloatAsState(if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f, UiMotion.press(), label = "aiBack")
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
@@ -377,8 +377,8 @@ fun WRow(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = UiMotion.still(),
+        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        animationSpec = UiMotion.press(),
         label = "rowPress"
     )
     Row(
@@ -476,12 +476,12 @@ fun WIcon(icon: ImageVector, tint: Color, box: Int = 28, glyph: Int = 17) {
 fun WSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val x by animateDpAsState(
         targetValue = if (checked) 18.dp else 2.dp,
-        animationSpec = UiMotion.still(),
+        animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.HINT_MS.toInt()),
         label = "wswitch"
     )
     val bg by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = UiMotion.out(160),
+        animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.HINT_MS.toInt()),
         label = "wswitchBg"
     )
     Box(
@@ -617,8 +617,8 @@ fun WButton(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = UiMotion.still(),
+        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        animationSpec = UiMotion.press(),
         label = "btnPress"
     )
     Box(
@@ -723,14 +723,14 @@ fun WGrid(entries: List<WGridEntry>, onGo: (String) -> Unit) {
                     }
                     val ap by animateFloatAsState(
                         targetValue = if (shown) 1f else 0f,
-                        animationSpec = UiMotion.out(240),
+                        animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.STANDARD_MS.toInt()),
                         label = "cell"
                     )
                     val src = remember { MutableInteractionSource() }
                     val pressed by src.collectIsPressedAsState()
                     val cellScale by animateFloatAsState(
-                        targetValue = if (pressed) 0.95f else 1f,
-                        animationSpec = UiMotion.still(),
+                        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+                        animationSpec = UiMotion.press(),
                         label = "cellPress"
                     )
                     Box(

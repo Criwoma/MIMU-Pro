@@ -58,8 +58,8 @@ fun ScopeScreen(a: Context) {
         ) {
             Spacer(Modifier.height(12.dp))
             BasicText(
-                text = "模块要生效，需要下面这些进程在作用域里。推荐清单已经写进模块声明，" +
-                    "重新启用模块时框架会预先勾选；如果还没勾上，点下面的按钮直接去框架里改。",
+                text = "模块要生效，需要把下面这些应用纳入生效范围。推荐清单已写入模块声明，" +
+                    "重新启用模块时会预先勾选；如果还没勾上，点下面按钮前往管理器设置。",
                 style = TextStyle(
                     fontSize = 12.5.sp,
                     lineHeight = 18.sp,
@@ -114,7 +114,7 @@ fun ScopeScreen(a: Context) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicText(
-                    text = "打开框架管理器",
+                    text = "打开模块管理器",
                     style = TextStyle(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
@@ -126,8 +126,8 @@ fun ScopeScreen(a: Context) {
             if (failed) {
                 Spacer(Modifier.height(8.dp))
                 BasicText(
-                    text = "没找到框架管理器：请在桌面上打开它，进入 MIMU Pro 的模块详情，" +
-                        "把以上进程逐个勾上，然后重启设备。",
+                    text = "没找到模块管理器：请在桌面打开它，进入 MIMU Pro 的模块详情，" +
+                        "把以上应用逐个勾选，然后重启设备。",
                     style = TextStyle(
                         fontSize = 11.5.sp,
                         lineHeight = 17.sp,

@@ -33,8 +33,8 @@ object Sidebar {
     /** 面板列数：一组两列。 */
     const val COLS = 2
 
-    /** 最多放几个应用：两列 × 6 行。 */
-    const val MAX_APPS = 12
+    /** 最多放几个应用：两列 × 8 行，上限 15。 */
+    const val MAX_APPS = 15
 
     private const val PROP_ON = "persist.mimupro.sidebar"
     private const val PROP_COUNT = "persist.mimupro.sb.count"
@@ -118,10 +118,10 @@ object Sidebar {
     /**
      * 把一份列表写进属性。
      *
-     * ★ 先把 12 个槽位全清一遍再写：只写前 N 个的话，删掉一项之后旧的第 N 个
+     * ★ 先把 15 个槽位全清一遍再写：只写前 N 个的话，删掉一项之后旧的第 N 个
      *   还留着包名，下次多读一格就"复活"了。清空是幂等的。
      *
-     * ★ 合并成**一条 shell 命令**执行：13 个属性如果逐个 setProp，就是 13 次 su
+     * ★ 合并成**一条 shell 命令**执行：16 个属性如果逐个 setProp，就是 16 次 su
      *   进程创建（每次几十到上百毫秒），保存一次要愣好几秒。拼成一条命令只起一次 su，
      *   而且写的过程中不会有"只写了一半"的中间状态被巡检读到。
      */

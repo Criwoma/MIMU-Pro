@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -318,8 +319,8 @@ fun MxButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 900f),
+        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        animationSpec = UiMotion.press(),
         label = "btn-scale"
     )
 
@@ -365,9 +366,14 @@ fun MxChoice(
     onClick: () -> Unit
 ) {
     val colors = if (selected) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors()
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.98f,
+        animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.HINT_MS.toInt()),
+        label = "mxChoiceSelection"
+    )
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
         enabled = enabled,
         cornerRadius = 10.dp,
         minWidth = 0.dp,
@@ -403,12 +409,20 @@ fun HxChip(
     onClick: () -> Unit
 ) {
     val c = MiuixTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else if (selected) 1f else 0.98f,
+        animationSpec = UiMotion.press(),
+        label = "hxChipPress"
+    )
     Box(
         modifier = modifier
             .height(28.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) c.primary else c.secondaryVariant)
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(

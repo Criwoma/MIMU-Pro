@@ -166,6 +166,25 @@
             </intent-filter>
         </receiver>
 
+        <!-- 3.1.1：灵动岛电流异常提醒「立即关闭」→ 恢复均衡档 -->
+        <receiver
+            android:name=".core.PerfAlertReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.mimu.ui.pro.PERF_EMERGENCY_OFF" />
+            </intent-filter>
+        </receiver>
+
+        <!-- SystemUI 异常监控与三级保底：开机排队周期检测，AlarmManager 到点唤醒 -->
+        <receiver
+            android:name=".core.SystemUiGuardReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.mimu.ui.pro.GUARD_TICK" />
+            </intent-filter>
+        </receiver>
+
         <!-- 灵动岛堆叠验证：发真实通知 / 一键清掉测试通知 -->
         <receiver
             android:name=".core.TestNotiReceiver"

@@ -81,7 +81,7 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
             WDivider()
             AAiKv("Root", rootText(rootOk))
             WDivider()
-            AAiKv("作用域", AboutData.SCOPE)
+            AAiKv("生效范围", AboutData.SCOPE)
         }
         WHint("本应用需要 Root 权限才能使用：启动时会自动检测，未获取或未授权时会弹窗拦截，请先在 Root 管理器中为 MIMU Pro 授权。")
 
@@ -118,10 +118,7 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
                 .padding(top = 10.dp, bottom = 10.dp)
         )
 
-        // ★ 2026-12-06：页脚注明设计出处（10sp · 次要色，见 AiButtons.AiIosNote）。
-        //   这一版借的是 iOS 的**原则** —— 克制的圆角、克制的动效、清晰的层级，
-        //   不是像素级复刻；写明一句，避免被当成"照着 iOS 抄外观"。
-        AiIosNote()
+        AiMotionNote()
     }
 }
 
@@ -204,7 +201,7 @@ private fun AAiHero(a: MainActivity, onDev: () -> Unit) {
             // ★ 2026-11-28 需求：去掉"长按进开发者选项"这句提示。
             //   长按入口保留（仍在版本条上），只是不再写在界面上。
             BasicText(
-                text = "code ${AboutData.versionCode}",
+                text = "构建 ${AboutData.versionCode}",
                 style = TextStyle(fontSize = 11.5.sp, color = WC.sub)
             )
         }
@@ -239,7 +236,7 @@ private fun AAiKv(k: String, v: String) {
         BasicText(
             text = v,
             style = TextStyle(fontSize = 12.sp, color = WC.sub),
-            // 值右对齐：长值（作用域那行）会换行，靠右对齐才不会和键挤在一起
+            // 值右对齐：长值（生效范围那行）会换行，靠右对齐才不会和键挤在一起
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 2
         )

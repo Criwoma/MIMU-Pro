@@ -314,9 +314,9 @@ object ThemeCenter {
      *   · 图片必须能被 BitmapFactory 解出来才算数（防止塞个假文件当背景）。
      */
     fun install(c: Context, uri: Uri): Result<Theme> {
-        return try {
-            // ① 先把 uri 落到本地临时 zip（有些 provider 只给一次性流）
-            val zipFile = File(c.filesDir, "theme_import.zip")
+        // ① 先把 uri 落到本地临时 zip（有些 provider 只给一次性流）
+        val zipFile = File(c.filesDir, "theme_import.zip")
+        val result = try {
             c.contentResolver.openInputStream(uri)?.use { input ->
                 zipFile.outputStream().use { out -> input.copyTo(out) }
             } ?: return Result.failure(Exception("读不到文件"))
@@ -324,6 +324,9 @@ object ThemeCenter {
         } catch (t: Throwable) {
             Result.failure(Exception(t.message ?: t.javaClass.simpleName))
         }
+        // 失败路径（包损坏 / 校验不过 / 解析失败）也要清掉临时包，避免在 filesDir 残留
+        if (result.isFailure) runCatching { zipFile.delete() }
+        return result
     }
 
     /**
