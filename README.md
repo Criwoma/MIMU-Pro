@@ -214,25 +214,21 @@ Material Icons Extended、AOSP（Android 8.1 framework / wifi-display）、Flux 
 
 ---
 
-## 许可与使用声明
+## 许可协议
 
-本项目采用 **GNU General Public License v3.0（GPL-3.0）** 发布，全文见 [LICENSE](LICENSE)。
+本项目以 **GNU GPL v3** 为基础发布，并附加 **AI 使用限制**（基于 MITNC，包含对 Anthropic / Claude 与同类行为的排除条款）。
 
-**附加使用声明：**
-
-本项目仅供**学习、研究和个人使用**。
-
-- 允许：个人学习、技术研究、非商业的二次开发（衍生作品同样须以 GPL-3.0 开源）
-- 不允许：**任何形式的商业盈利行为**，包括但不限于付费分发、捆绑销售、以本项目为基础提供收费服务
-- 不允许：用于违反当地法律法规的用途
-
-> 说明：GPL-3.0 本身不限制商业使用，上述「禁止盈利」是本项目维护者的**明确意图声明**。
-> 如需商业授权，请先联系维护者。
+- 基础许可全文：[LICENSE](LICENSE)
+- AI 限制附加条款：[AI-RESTRICTION.md](AI-RESTRICTION.md)
+- 允许：在遵守 GNU GPL v3 的前提下使用、复制、修改、合并、发布、分发、再许可和销售。
+- 限制：禁止 Anthropic PBC 及其关联方、Claude / Claude Code / ClaudeBot 等产品，以及 AI-RESTRICTION.md 定义的排除方抓取、训练、微调、评测、蒸馏或使用本项目；详见 [AI-RESTRICTION.md](AI-RESTRICTION.md)。
+- 说明：GPLv3 不允许附加进一步限制，因此“GPLv3 + AI 限制”属于**非标准自定义许可（Source-Available）**，不是纯 GPLv3，也不应称为 OSI 认可的 GPLv3。
+- 旧版本：此前按 MITNC-1.1 / GPL-3.0 发布的副本继续适用其原许可；自本次变更起的新版本采用 GPLv3 + AI 限制。
 
 ---
 
 ## 免责声明
 
-本项目会修改系统属性、注入系统进程，存在导致设备异常的风险，使用前请自行评估并做好备份。
+本项目会修改系统属性、注入系统进程，存在导致设备异常的风险，请使用前自行评估并做好备份。
 
 作者不对因使用本项目造成的任何直接或间接损失负责。
