@@ -482,7 +482,7 @@ object LiquidGlassHook {
         val skip = object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
-                    if (GlassCfg.readStyle().on && glass2On()) param.result = null
+                    if (GlassCfg.readStyle().on) param.result = null
                 } catch (_: Throwable) {}
             }
         }
@@ -549,6 +549,17 @@ object LiquidGlassHook {
     // ------------------------------------------------------------------
     // 宿主挂载
     // ------------------------------------------------------------------
+
+    /** 找到全屏的通知面板容器（id=notification_panel），用作液态玻璃宿主。 */
+    private fun findNotificationPanel(root: View): ViewGroup? {
+        try {
+            val a = app ?: return null
+            val id = a.resources.getIdentifier("notification_panel", "id", "com.android.systemui")
+            val v = if (id != 0) root.findViewById<View>(id) else null
+            if (v is ViewGroup) return v
+        } catch (_: Throwable) {}
+        return root as? ViewGroup
+    }
 
     private fun findQsView(v: View): ViewGroup? {
         if (v is ViewGroup) {
@@ -866,8 +877,17 @@ object LiquidGlassHook {
             // 2.0：不挂整屏根玻璃（否则通知栏背景变成一整块磨砂），保持壁纸/下层画面真实透出
             if (sbHost != null) removeHost(KEY_STATUSBAR, "glass2-transparent")
             if (sb == null || sb.parent == null || sb.width <= 0) postInstallStatusBar("heartbeat-g2")
-        } else if (style.notifications && (sb == null || sbHost == null || sbHost.host !== sb || sbHost.view.parent == null)) {
-            postInstallStatusBar("heartbeat")
+        } else if (style.notifications) {
+            if (sb == null || sbHost == null || sbHost.view.parent == null) {
+                postInstallStatusBar("heartbeat")
+            } else if (!sbHost.host.javaClass.simpleName.contains("NotificationPanelView")) {
+                // 收起时 StatusBarWindowView 只有 1px/0px；展开后 notification_panel 才有全屏尺寸。
+                // 一旦它可用就立刻把玻璃升级挂到全屏面板，避免玻璃层停留在 1px 根布局上不显示。
+                val panel = findNotificationPanel(sb)
+                if (panel != null && panel !== sbHost.host && panel.width > 0 && panel.height > 0) {
+                    postInstallStatusBar("upgrade-panel")
+                }
+            }
         }
         // 关闭后再打开时，QSContainerImpl 不会重建；主动重新挂上玻璃层并再次透明化 mPaint。
         if (style.qs && hosts.keys.none { it.startsWith("qs@") }) {
@@ -912,13 +932,22 @@ object LiquidGlassHook {
             }
             statusRootRef = root
             val g2 = glass2On()
+            val liquid = GlassCfg.readStyle().liquid
             if (g2) {
                 hosts[KEY_STATUSBAR]?.let { removeHost(KEY_STATUSBAR, "glass2") }
                 try { root.background = null } catch (_: Throwable) {}
                 try { clearShadeBackgrounds(root) } catch (_: Throwable) {}
             } else {
+                // 2026-12-26：不要把玻璃挂到 StatusBarWindowView（收起时高度只有 1px）；
+                // 改挂到全屏 notification_panel，HSC 原生胶囊/磁贴仍绘制在玻璃层之上。
+                if (liquid) {
+                    try { root.background = null } catch (_: Throwable) {}
+                    try { clearShadeBackgrounds(root) } catch (_: Throwable) {}
+                }
+                val panel = findNotificationPanel(root)
+                val host = if (panel != null && panel.width > 0 && panel.height > 0) panel else root
                 val d = root.resources.displayMetrics.density.coerceAtLeast(1f)
-                registerHost(KEY_STATUSBAR, root, 28f * d, clearBg = false, fixedAlpha = -1f)
+                registerHost(KEY_STATUSBAR, host, 28f * d, clearBg = false, fixedAlpha = -1f)
             }
             lastRootW = root.width
             lastRootH = root.height
@@ -1008,7 +1037,14 @@ object LiquidGlassHook {
             lastFraction = frac
             val style = GlassCfg.readStyle()
             if (!style.on) return
-            if (hosts[KEY_STATUSBAR] == null) postInstallStatusBar("fraction")
+            if (hosts[KEY_STATUSBAR] == null) {
+                postInstallStatusBar("fraction")
+            } else if (frac > 0.02f) {
+                val h = hosts[KEY_STATUSBAR]
+                if (h != null && !h.host.javaClass.simpleName.contains("NotificationPanelView")) {
+                    postInstallStatusBar("fraction-upgrade")
+                }
+            }
             applyGeometrySafe()
         }
         if (frac <= 0.01f && old > 0.01f) {
@@ -1033,6 +1069,8 @@ object LiquidGlassHook {
         val style = GlassCfg.readStyle()
         if (!style.on) return
         if (hosts[KEY_STATUSBAR] == null) postInstallStatusBar("expand")
+        mainHandler.postDelayed({ try { postInstallStatusBar("expand+140") } catch (_: Throwable) {} }, 140L)
+        mainHandler.postDelayed({ try { postInstallStatusBar("expand+360") } catch (_: Throwable) {} }, 360L)
         val now = SystemClock.uptimeMillis()
         if (now - lastCaptureAt > 600L) captureNow("expandingStarted")
     }

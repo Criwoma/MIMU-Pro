@@ -99,28 +99,28 @@ fun SystemUiEnhanceScreen(context: Context) {
     fun applyPreset(item: SystemUiGlassPreset, liquidActive: Boolean) {
         when (item.id) {
             0 -> {
-                Root.setProp(GlassCfg.P_REFRACT, 24)
-                Root.setProp(GlassCfg.P_REFRACT_PCT, 100)
+                Root.setProp(GlassCfg.P_REFRACT, 18)
+                Root.setProp(GlassCfg.P_REFRACT_PCT, 80)
                 Root.setProp(GlassCfg.P_COLOR, "#10FFFFFF")
                 Root.setProp(GlassCfg.P_TINT, 6)
             }
             1 -> {
-                Root.setProp(GlassCfg.P_REFRACT, 15)
-                Root.setProp(GlassCfg.P_REFRACT_PCT, 78)
+                Root.setProp(GlassCfg.P_REFRACT, 12)
+                Root.setProp(GlassCfg.P_REFRACT_PCT, 55)
                 Root.setProp(GlassCfg.P_COLOR, "#08E8EEFF")
                 Root.setProp(GlassCfg.P_TINT, 3)
             }
             else -> {
-                Root.setProp(GlassCfg.P_REFRACT, 19)
-                Root.setProp(GlassCfg.P_REFRACT_PCT, 86)
-                Root.setProp(GlassCfg.P_COLOR, "#207EC4FF")
-                Root.setProp(GlassCfg.P_TINT, 10)
+                Root.setProp(GlassCfg.P_REFRACT, 14)
+                Root.setProp(GlassCfg.P_REFRACT_PCT, 65)
+                Root.setProp(GlassCfg.P_COLOR, "#1A7EC4FF")
+                Root.setProp(GlassCfg.P_TINT, 8)
             }
         }
         if (liquidActive) {
             // 用户手动调过「通知模糊」滑杆就尊重滑杆值；没调过才跟随预设给默认模糊半径
             if (!hasSavedBlur) {
-                val b = if (item.id == 1) 1 else 2
+                val b = when (item.id) { 0 -> 8; 1 -> 4; else -> 6 }
                 Root.setProp(GlassCfg.P_BLUR, b)
                 blurPct = (b * 100 / 25).coerceIn(0, 100)
             }
