@@ -53,23 +53,20 @@ class SettingsSearchActivity : Activity() {
         try {
             window.setSoftInputMode(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
             )
             window.statusBarColor = Color.TRANSPARENT
         } catch (_: Throwable) {}
 
         setContentView(buildUi())
         val initial = intent?.getStringExtra(EXTRA_QUERY).orEmpty()
-        if (initial.isNotEmpty()) input.setText(initial)
-        render(input.text.toString())
-
-        input.requestFocus()
-        input.postDelayed({
-            try {
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-            } catch (_: Throwable) {}
-        }, 260L)
+        if (initial.isNotEmpty()) {
+            input.setText(initial)
+            input.postDelayed({ hideIme() }, 80L)
+        } else {
+            render("")
+            input.postDelayed({ showIme() }, 220L)
+        }
     }
 
     override fun onDestroy() {
@@ -133,13 +130,13 @@ class SettingsSearchActivity : Activity() {
             isVerticalScrollBarEnabled = false
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    actionId == EditorInfo.IME_ACTION_DONE ||
+                    actionId == EditorInfo.IME_ACTION_GO
+                ) {
                     val q = input.text.toString().trim()
-                    if (q.isNotEmpty()) {
-                        val first = hits.firstOrNull()
-                            ?: runCatching { SettingsIndex.search(this@SettingsSearchActivity, q).firstOrNull() }.getOrNull()
-                        if (first != null) openEntry(first) else hideIme()
-                    }
+                    hideIme()
+                    if (q.isNotEmpty()) render(q)
                     true
                 } else false
             }
@@ -159,7 +156,7 @@ class SettingsSearchActivity : Activity() {
             isClickable = true
             setOnClickListener {
                 input.setText("")
-                input.requestFocus()
+                showIme()
             }
         }
         clearBtn.visibility = View.INVISIBLE
@@ -182,8 +179,9 @@ class SettingsSearchActivity : Activity() {
             setPadding(0, dp(1f), 0, dp(6f))
         }
         scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = true
+            scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             clipToPadding = false
             addView(results, ViewGroup.LayoutParams(-1, -2))
         }
@@ -246,6 +244,7 @@ class SettingsSearchActivity : Activity() {
                     setOnClickListener {
                         input.setText(label)
                         input.setSelection(input.text.length)
+                        hideIme()
                     }
                 }
                 row.addView(chip, LinearLayout.LayoutParams(0, dp(38f), 1f).apply {
@@ -272,7 +271,7 @@ class SettingsSearchActivity : Activity() {
             results.addView(empty, LinearLayout.LayoutParams(-1, -2))
             return
         }
-        summary.text = "找到 ${found.size} 个设置项"
+        summary.text = "找到 ${found.size} 个设置项" + if (found.size > 4) " · 上下滑动查看" else ""
         found.forEach { e ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -292,7 +291,7 @@ class SettingsSearchActivity : Activity() {
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(-1, -2))
             texts.addView(TextView(this).apply {
-                text = "系统设置" + if (e.vendor) " · 扩展页面" else ""
+                text = "系统设置"
                 textSize = 10.5f
                 setTextColor(0x80FFFFFF.toInt())
                 maxLines = 1
@@ -310,6 +309,7 @@ class SettingsSearchActivity : Activity() {
 
     private fun openEntry(e: SettingsIndex.Entry) {
         try {
+            hideIme()
             startActivity(e.toIntent())
             finish()
         } catch (_: Throwable) {
@@ -317,11 +317,21 @@ class SettingsSearchActivity : Activity() {
         }
     }
 
+    private fun showIme() {
+        input.requestFocus()
+        input.postDelayed({
+            try {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+            } catch (_: Throwable) {}
+        }, 80L)
+    }
+
     private fun hideIme() {
         try {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.hideSoftInputFromWindow(input.windowToken, 0)
-            input.clearFocus()
+            val token = window.decorView.windowToken ?: input.windowToken
+            if (token != null) imm?.hideSoftInputFromWindow(token, 0)
         } catch (_: Throwable) {}
     }
 

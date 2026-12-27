@@ -591,13 +591,14 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
 .maint-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
 .maint-dialog-head h3{flex:1;text-align:center}
 .maint-link{flex:none;padding:4px 6px;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
-.maint-dots{display:flex;align-items:center;justify-content:center;gap:11px;margin:15px 0 13px}
-.maint-dots i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);transition:background .15s,box-shadow .15s}
-.maint-dots i.on{background:linear-gradient(135deg,#9be4ff,#a9b4ff);border-color:rgba(255,255,255,.55);box-shadow:0 0 12px rgba(124,215,255,.55)}
+.maint-pin{width:min(190px,74%);margin:15px auto 13px;padding:0 4px}
+.maint-pin-mask{height:22px;display:flex;align-items:center;justify-content:center;gap:9px;color:#e4f2ff;font:600 17px/1 var(--sans);letter-spacing:0}
+.maint-pin-mask i{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#9be4ff,#a9b4ff);box-shadow:0 0 10px rgba(124,215,255,.5)}
+.maint-pin-line{height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(190,228,255,.72),rgba(255,255,255,.14));box-shadow:0 0 14px rgba(124,215,255,.16)}
 .maint-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:2px}
 .maint-key{height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.055);color:var(--ink);font:600 16px/1 var(--mono);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .maint-key:active{background:rgba(255,255,255,.14)}
-.maint-key.primary{border-color:rgba(124,215,255,.45);background:linear-gradient(120deg,rgba(124,215,255,.24),rgba(143,144,255,.22));font:500 13.5px/1 var(--sans)}
+.maint-key.wide{grid-column:span 2}
 .maint-err{min-height:18px;margin:8px 0 0;font-size:11.5px;color:#ffb3c1}
 .maint-actions{display:flex;gap:10px;margin-top:16px}
 .maint-btn{flex:1;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.055);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
@@ -607,7 +608,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
 @media(max-height:520px){
   .maint-dialog{padding:16px 14px 13px;border-radius:20px}
   .maint-dialog p{margin-top:6px;font-size:12.5px}
-  .maint-dots{margin:11px 0 10px}
+  .maint-pin{margin:11px auto 10px}
   .maint-pad{gap:6px}
   .maint-key{height:35px}
   .maint-err{margin-top:6px}
@@ -636,7 +637,10 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <span style="width:34px" aria-hidden="true"></span>
       </div>
       <p>输入维护口令</p>
-      <div class="maint-dots" id="maintDots" aria-label="口令输入进度"><i></i><i></i><i></i><i></i></div>
+      <div class="maint-pin" id="maintPin" aria-label="维护口令">
+        <div class="maint-pin-mask" id="maintPinMask" aria-hidden="true"></div>
+        <div class="maint-pin-line" aria-hidden="true"></div>
+      </div>
       <div class="maint-pad" id="maintPad">
         <button type="button" class="maint-key" data-digit="1">1</button>
         <button type="button" class="maint-key" data-digit="2">2</button>
@@ -647,9 +651,8 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <button type="button" class="maint-key" data-digit="7">7</button>
         <button type="button" class="maint-key" data-digit="8">8</button>
         <button type="button" class="maint-key" data-digit="9">9</button>
+        <button type="button" class="maint-key wide" data-digit="0">0</button>
         <button type="button" class="maint-key" data-act="back" aria-label="删除">⌫</button>
-        <button type="button" class="maint-key" data-digit="0">0</button>
-        <button type="button" class="maint-key primary" data-act="ok">确认</button>
       </div>
       <div class="maint-err" id="maintCodeErr"></div>
     </div>
@@ -680,10 +683,11 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   var codeErr = d.getElementById('maintCodeErr');
   var confirmErr = d.getElementById('maintConfirmErr');
   var pad = d.getElementById('maintPad');
-  var dots = Array.prototype.slice.call(d.getElementById('maintDots').children);
-  var PIN_LEN = 4;
+  var pinMask = d.getElementById('maintPinMask');
+  var PIN_MAX = 10;
   var pressTimer = null, pressing = false, startX = 0, startY = 0;
   var sealedInput = null, pinLen = 0, unlockEnvelope = null;
+  var lockUntil = 0, wrongAttempts = 0;
 
   try { if (window.MimuPQ) unlockEnvelope = window.MimuPQ.createUnlock(); } catch (e) {}
 
@@ -693,8 +697,12 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   }
   lock(true);
 
-  function paintDots() {
-    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < pinLen);
+  function paintPin() {
+    pinMask.textContent = '';
+    for (var i = 0; i < pinLen; i++) {
+      var dot = d.createElement('i');
+      pinMask.appendChild(dot);
+    }
   }
   function currentPin() {
     if (!sealedInput || !window.MimuPQ) return '';
@@ -709,12 +717,12 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       sealedInput = null;
     }
     v = '';
-    paintDots();
+    paintPin();
   }
   function resetPin() {
     sealedInput = null;
     pinLen = 0;
-    paintDots();
+    paintPin();
   }
   function shake() {
     codeDialog.classList.remove('shake');
@@ -722,27 +730,57 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     codeDialog.classList.add('shake');
   }
   function fail(msg) {
+    wrongAttempts++;
+    lockUntil = Date.now() + Math.min(3000, 500 + wrongAttempts * 400);
     codeErr.textContent = msg || '口令不正确，请重试';
     resetPin();
     shake();
   }
+  function openConfirm() {
+    wrongAttempts = 0;
+    lockUntil = 0;
+    closeCode();
+    confirmErr.textContent = '';
+    confirmModal.hidden = false;
+    try { d.getElementById('maintConfirmOk').focus(); } catch (e) {}
+  }
+  function checkPin() {
+    codeErr.textContent = '';
+    if (!window.MimuPQ) {
+      codeErr.textContent = '安全模块未加载，请刷新页面重试';
+      resetPin();
+      return;
+    }
+    var pin = currentPin();
+    var ok = false;
+    if (pin) {
+      try { ok = window.MimuPQ.verifyPIN(pin); } catch (e) { ok = false; }
+    }
+    pin = '';
+    if (ok) openConfirm();
+    else if (pinLen >= PIN_MAX) fail();
+  }
   function pushDigit(digit) {
-    if (codeModal.hidden || pinLen >= PIN_LEN) return;
+    if (codeModal.hidden || pinLen >= PIN_MAX) return;
+    if (Date.now() < lockUntil) return;
     var cur = currentPin();
     commitPin(cur + digit);
     cur = '';
-    codeErr.textContent = '';
+    checkPin();
   }
   function backspace() {
     if (codeModal.hidden || pinLen <= 0) return;
     var cur = currentPin();
     commitPin(cur.slice(0, -1));
     cur = '';
-    codeErr.textContent = '';
+    if (pinLen > 0) checkPin();
+    else codeErr.textContent = '';
   }
   function openCode() {
     codeErr.textContent = '';
     confirmErr.textContent = '';
+    lockUntil = 0;
+    wrongAttempts = 0;
     resetPin();
     codeModal.hidden = false;
   }
@@ -750,32 +788,6 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     codeModal.hidden = true;
     resetPin();
     codeErr.textContent = '';
-  }
-  function submitCode() {
-    codeErr.textContent = '';
-    if (!window.MimuPQ) {
-      codeErr.textContent = '安全模块未加载，请刷新页面重试';
-      return;
-    }
-    if (pinLen < PIN_LEN) {
-      codeErr.textContent = '请输入 ' + PIN_LEN + ' 位口令';
-      return;
-    }
-    var pin = currentPin();
-    resetPin();
-    var ok = false;
-    if (pin) {
-      try { ok = window.MimuPQ.verifyPIN(pin); } catch (e) { ok = false; }
-    }
-    pin = '';
-    if (ok) {
-      closeCode();
-      confirmErr.textContent = '';
-      confirmModal.hidden = false;
-      try { d.getElementById('maintConfirmOk').focus(); } catch (e) {}
-    } else {
-      fail();
-    }
   }
   function cancelPress() {
     pressing = false;
@@ -828,7 +840,6 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     if (!el || el === pad) return;
     if (el.getAttribute('data-digit') !== null) pushDigit(el.getAttribute('data-digit'));
     else if (el.getAttribute('data-act') === 'back') backspace();
-    else if (el.getAttribute('data-act') === 'ok') submitCode();
   });
   d.getElementById('maintCodeCancel').addEventListener('click', closeCode);
   d.getElementById('maintConfirmCancel').addEventListener('click', function () {
@@ -869,7 +880,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     if (!codeModal.hidden) {
       if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pushDigit(e.key); }
       else if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
-      else if (e.key === 'Enter') { e.preventDefault(); submitCode(); }
+      else if (e.key === 'Enter') { e.preventDefault(); }
     }
   });
 })();
@@ -1230,13 +1241,20 @@ adb shell logcat -d | grep MIMUPro
 
       <div class="logs" id="logList">
         <article class="log-row reveal" style="--i:0">
+          <div class="log-meta"><span class="ver">3.1.2 · Beta</span><time>2026-12-27</time></div>
+          <div class="log-body">
+            <h3>Beta 版本说明</h3>
+            <p>此版本仍为 Beta 测试版，版本号中漏加了 Beta 标识，特此补充说明；版本号仍为 3.1.2（versionCode 43）。</p>
+          </div>
+        </article>
+        <article class="log-row reveal" style="--i:1">
           <div class="log-meta"><span class="ver">3.1.2</span><time>2026-12-26</time></div>
           <div class="log-body">
             <h3>青音液态玻璃接入 · 灵动岛去重 · 系统增强</h3>
             <p>接入青音液态玻璃 3.0.1，重写控制中心与通知栏玻璃层；应用新增「液态外观」，底栏自动悬浮并改用青音玻璃；灵动岛新增独立 ID 与智能去重，修复充电与相机状态残留；新增提醒、充电加速与快捷控制增强。</p>
           </div>
         </article>
-        <article class="log-row reveal" style="--i:1">
+        <article class="log-row reveal" style="--i:2">
           <div class="log-meta"><span class="ver">3.1.0</span><time>2026-12-19</time></div>
           <div class="log-body">
             <h3>灵动岛重写 · 权限窗自绘 · 去无障碍</h3>

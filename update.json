@@ -1,5 +1,8 @@
 {
-  "channel": "public",
-  "note": "",
-  "updated_at": "2026-11-28T04:18:16.998Z"
+  "channel": "beta",
+  "note": "【Beta 公告】当前 3.1.2 版本仍为 Beta 测试版，版本号中漏加了 Beta 标识，特此说明；后续版本检查与更新按 Beta 通道执行。",
+  "announcement": "此版本仍为 Beta 测试版，版本号中漏加了 Beta 标识，特此说明。",
+  "version": "3.1.2-beta",
+  "beta": true,
+  "updated_at": "2026-12-27T10:45:00.000Z"
 }
