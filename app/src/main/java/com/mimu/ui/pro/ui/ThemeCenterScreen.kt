@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import android.Manifest
 import android.content.Context
@@ -154,7 +156,7 @@ fun ThemeCenterScreen(a: Context) {
                     0 -> {
                         item { HxSectionTitle("内置主题") }
                         item {
-                            Card(Modifier.fillMaxWidth()) {
+                            LiquidCard(Modifier.fillMaxWidth()) {
                                 ThemeCenter.builtIns.forEachIndexed { i, t ->
                                     if (i > 0) HxDivider()
                                     ThemeRow(
@@ -172,7 +174,7 @@ fun ThemeCenterScreen(a: Context) {
                     1 -> {
                         item { HxSectionTitle("第三方主题") }
                         item {
-                            Card(Modifier.fillMaxWidth()) {
+                            LiquidCard(Modifier.fillMaxWidth()) {
                                 if (installed.isEmpty()) {
                                     BasicComponent(
                                         title = "还没有第三方主题",
@@ -216,7 +218,7 @@ fun ThemeCenterScreen(a: Context) {
                     else -> {
                         item { HxSectionTitle("导入") }
                         item {
-                            Card(Modifier.fillMaxWidth()) {
+                            LiquidCard(Modifier.fillMaxWidth()) {
                                 BasicComponent(
                                     title = if (importing) "正在安装…" else "导入主题包",
                                     summary = "选一个 .mimu-theme 文件（本质是 zip）",

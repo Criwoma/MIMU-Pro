@@ -22,11 +22,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.ui.GlassState
 import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import top.yukonga.miuix.kmp.basic.Button
@@ -174,13 +178,42 @@ fun HxSectionTitle(text: String, modifier: Modifier = Modifier) {
  * 带 title / summary / 右侧箭头 / 按压涟漪，替代上一版手拼的
  * BasicComponent(onClick) 组合。
  */
+/**
+ * 液态外观全局卡片（2026-12-27）。
+ *
+ * 「外观 → 液态外观」关闭时直接渲染官方 Card，行为与原布局完全一致；
+ * 开启后同一张卡切换为青音液态玻璃面（通透水晶底 + 青音 GlassLens 边缘与反射），
+ * 全应用所有 Card / HxRow / HxCard / HxSwitch 都通过它自动跟随，无需逐页改样式。
+ */
+@Composable
+fun LiquidCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp? = null,
+    content: @Composable () -> Unit
+) {
+    val ctx = LocalContext.current
+    val ver = GlassState.version
+    val liquid = remember(ver) { LiquidLook.isOn(ctx) }
+    if (!liquid) {
+        if (cornerRadius == null) Card(modifier = modifier) { content() }
+        else Card(modifier = modifier, cornerRadius = cornerRadius) { content() }
+        return
+    }
+    val shape = RoundedCornerShape(cornerRadius ?: LocalWatch.current.cardRadius)
+    // 必须保持垂直 Column（与 Miuix Card 的 ColumnScope 一致）：
+    // 之前误用 Box，像关于页「KvRow / HxDivider / KvRow」这种直接多子项会全部叠在一起。
+    Column(modifier.clip(shape).qyinLiquidGlass(MiuixTheme.colorScheme.surface, 0.16f, shape)) {
+        content()
+    }
+}
+
 @Composable
 fun HxRow(
     title: String,
     summary: String? = null,
     onClick: (() -> Unit)? = null
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LiquidCard(modifier = Modifier.fillMaxWidth()) {
         ArrowPreference(
             title = title,
             summary = summary,
@@ -201,7 +234,7 @@ fun HxCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    LiquidCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = Hx.cardH, vertical = Hx.cardV)) {
             content()
         }
@@ -279,7 +312,7 @@ fun HxSwitch(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LiquidCard(modifier = Modifier.fillMaxWidth()) {
         HxSwitchRow(
             title = title,
             summary = summary,

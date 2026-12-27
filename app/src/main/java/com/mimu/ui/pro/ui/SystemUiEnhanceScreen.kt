@@ -74,57 +74,17 @@ fun SystemUiEnhanceScreen(context: Context) {
     var notifications by remember { mutableStateOf(GlassCfg.getProp(GlassCfg.P_NOTIFICATIONS, "1") != "0") }
     var volume by remember { mutableStateOf(GlassCfg.getProp(GlassCfg.P_VOLUME, "1") != "0") }
     var brightness by remember { mutableStateOf(GlassCfg.getProp(GlassCfg.P_BRIGHTNESS, "1") != "0") }
-    var preset by remember {
-        mutableStateOf(prefs.getInt("sysui_glass_preset", prefs.getInt("lens_style", 0)).coerceIn(0, 2))
-    }
-    // ★ 2026-12-26：通知（下拉面板 / 控制中心）底图模糊强度 0–100%，映射到盒式模糊半径 0–25px。
-    //   拖动时只更新本地状态，防抖 180ms 后再写属性，避免连续拖拽时反复起 su。
-    var blurPct by remember {
-        mutableStateOf(
-            prefs.getInt("sysui_noti_blur_pct", -1).takeIf { it in 0..100 }
-                ?: ((GlassCfg.getProp(GlassCfg.P_BLUR, GlassCfg.DEF_BLUR.toString()).toIntOrNull()
-                    ?: GlassCfg.DEF_BLUR).coerceIn(0, 25) * 100 / 25)
-        )
-    }
-    var blurTouched by remember { mutableStateOf(false) }
-    var hasSavedBlur by remember { mutableStateOf(prefs.contains("sysui_noti_blur_pct")) }
-    LaunchedEffect(blurPct, blurTouched) {
-        if (!blurTouched) return@LaunchedEffect
-        delay(180L)
-        val radius = ((blurPct.coerceIn(0, 100) * 25 + 50) / 100).coerceIn(0, 25)
-        Root.setProp(GlassCfg.P_BLUR, radius)
-        prefs.edit().putInt("sysui_noti_blur_pct", blurPct).apply()
-    }
-
+    // ★ 2026-12-27：按用户要求，液态玻璃只保留「最强档」。
+    //   所有预设的参数统一拉满（折射 40px / 100%、模糊 25、采样 100%），界面隐藏样式选择与其他弱样式入口。
     fun applyPreset(item: SystemUiGlassPreset, liquidActive: Boolean) {
-        when (item.id) {
-            0 -> {
-                Root.setProp(GlassCfg.P_REFRACT, 18)
-                Root.setProp(GlassCfg.P_REFRACT_PCT, 80)
-                Root.setProp(GlassCfg.P_COLOR, "#10FFFFFF")
-                Root.setProp(GlassCfg.P_TINT, 6)
-            }
-            1 -> {
-                Root.setProp(GlassCfg.P_REFRACT, 12)
-                Root.setProp(GlassCfg.P_REFRACT_PCT, 55)
-                Root.setProp(GlassCfg.P_COLOR, "#08E8EEFF")
-                Root.setProp(GlassCfg.P_TINT, 3)
-            }
-            else -> {
-                Root.setProp(GlassCfg.P_REFRACT, 14)
-                Root.setProp(GlassCfg.P_REFRACT_PCT, 65)
-                Root.setProp(GlassCfg.P_COLOR, "#1A7EC4FF")
-                Root.setProp(GlassCfg.P_TINT, 8)
-            }
-        }
+        Root.setProp(GlassCfg.P_REFRACT, 40)
+        Root.setProp(GlassCfg.P_REFRACT_PCT, 100)
+        Root.setProp(GlassCfg.P_COLOR, "#00FFFFFF")
+        Root.setProp(GlassCfg.P_TINT, 0)
         if (liquidActive) {
-            // 用户手动调过「通知模糊」滑杆就尊重滑杆值；没调过才跟随预设给默认模糊半径
-            if (!hasSavedBlur) {
-                val b = when (item.id) { 0 -> 8; 1 -> 4; else -> 6 }
-                Root.setProp(GlassCfg.P_BLUR, b)
-                blurPct = (b * 100 / 25).coerceIn(0, 100)
-            }
-            Root.setProp(GlassCfg.P_DOWNSCALE, 50)
+            Root.setProp(GlassCfg.P_BLUR, 25)
+            Root.setProp(GlassCfg.P_DOWNSCALE, 100)
+            Root.setProp(GlassCfg.P_BTN_AGGRESSIVE, 1)
         }
     }
     fun setMaster(value: Boolean) {
@@ -134,28 +94,12 @@ fun SystemUiEnhanceScreen(context: Context) {
         Root.setProp("persist.mimupro.glass2_on", 0)
         Root.setProp(GlassCfg.P_LIQUID, if (value) 1 else 0)
         Root.setProp(GlassCfg.P_ON, if (value) 1 else 0)
-        if (value) applyPreset(systemUiGlassPresets[preset], liquidActive = true)
-    }
-    fun setFrosted(value: Boolean) {
-        frosted = value
-        enabled = false
-        prefs.edit().putBoolean("lens_on", false).putBoolean("sys_glass_on", value).apply()
-        Root.setProp("persist.mimupro.glass2_on", 0)
-        Root.setProp(GlassCfg.P_LIQUID, 0)
-        Root.setProp(GlassCfg.P_ON, if (value) 1 else 0)
+        if (value) applyPreset(systemUiGlassPresets[0], liquidActive = true)
     }
     fun setHost(key: String, property: String, value: Boolean, update: (Boolean) -> Unit) {
         update(value)
         prefs.edit().putBoolean(key, value).apply()
         Root.setProp(property, if (value) 1 else 0)
-    }
-    fun choosePreset(item: SystemUiGlassPreset) {
-        preset = item.id
-        // 换预设时把模糊滑杆恢复为该预设的默认值
-        prefs.edit().putInt("sysui_glass_preset", item.id).remove("sysui_noti_blur_pct").apply()
-        hasSavedBlur = false
-        blurTouched = false
-        applyPreset(item, liquidActive = enabled)
     }
 
     LaunchedEffect(Unit) {
@@ -166,7 +110,7 @@ fun SystemUiEnhanceScreen(context: Context) {
         if (enabled || legacyLiquidEnabled) {
             enabled = true
             frosted = false
-            applyPreset(systemUiGlassPresets[preset], liquidActive = true)
+            applyPreset(systemUiGlassPresets[0], liquidActive = true)
         }
     }
 
@@ -176,13 +120,10 @@ fun SystemUiEnhanceScreen(context: Context) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         BasicText(
-            "液态模式：背景保持原色，由实时高斯模糊提供通透玻璃底；控制中心磁贴保持透明，不扭曲画面、不叠假高光。",
+            "液态玻璃已锁定青音 3.0.1 最高档（HIGH）：折射、厚度、磨砂、高光与反射全部拉满；样式选择已隐藏，只保留这一套最强效果。",
             style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, color = theme.onSurface.copy(alpha = 0.68f))
         )
-        SystemUiToggle("液态玻璃（实时高斯模糊）", "背景原色虚化 · 透明磁贴 · 通透高斯模糊", enabled, theme) { setMaster(!enabled) }
-        SystemUiToggle("毛玻璃（现有样式）", "与液态模式互斥，保留原渲染效果", frosted, theme) {
-            setFrosted(!frosted)
-        }
+        SystemUiToggle("液态玻璃（最强档）", "青音 3.0.1 HIGH · 满参数折射 / 磨砂 / 高光，样式锁定不切换", enabled, theme) { setMaster(!enabled) }
 
         SystemUiSection("覆盖界面")
         SystemUiToggle("下拉面板", "状态栏展开面板的背景层", notifications, theme) {
@@ -193,42 +134,6 @@ fun SystemUiEnhanceScreen(context: Context) {
         }
         SystemUiToggle("亮度调节", "SystemUI 亮度对话框背景", brightness, theme) {
             setHost("sys_glass_brightness", GlassCfg.P_BRIGHTNESS, !brightness) { brightness = it }
-        }
-
-        // ★ 2026-12-26：通知模糊滑杆 0–100%（映射到盒式模糊半径 0–25px，防抖写入）
-        SystemUiSection("模糊强度")
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(theme.surface)
-                .padding(horizontal = 13.dp, vertical = 10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText(
-                    "通知模糊",
-                    Modifier.weight(1f),
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.onSurface)
-                )
-                BasicText("$blurPct%", style = TextStyle(fontSize = 12.sp, color = theme.primary))
-            }
-            Spacer(Modifier.height(2.dp))
-            BasicText(
-                "下拉面板 / 控制中心底图的模糊程度：0 为不模糊，100 为最强",
-                style = TextStyle(fontSize = 10.5.sp, lineHeight = 14.sp, color = theme.onSurface.copy(alpha = 0.62f))
-            )
-            Slider(
-                value = blurPct.toFloat(),
-                onValueChange = { v ->
-                    blurPct = v.toInt().coerceIn(0, 100)
-                    blurTouched = true
-                    hasSavedBlur = true
-                },
-                valueRange = 0f..100f,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        SystemUiSection("玻璃样式")
-        systemUiGlassPresets.forEach { item ->
-            SystemUiPresetRow(item, selected = preset == item.id, theme = theme) { choosePreset(item) }
         }
         Spacer(Modifier.height(36.dp))
     }

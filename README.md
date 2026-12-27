@@ -196,7 +196,7 @@ bash tools/build.sh              # 构建 + 签名
 完整清单见应用内「关于 → 开源致谢」，也可直接查看 [`core/Credits.kt`](app/src/main/java/com/mimu/ui/pro/core/Credits.kt)。
 
 该页面只列**真实开源仓库**（有仓库地址、有开源许可证、确实被本项目使用或参考）：
-Miuix、Jetpack Compose / AndroidX 系列、Haze、Kotlin、kotlinx-coroutines、
+Miuix、Jetpack Compose / AndroidX 系列、青音液态玻璃（Qyin Liquid Glass）、Kotlin、kotlinx-coroutines、
 Material Icons Extended、AOSP（Android 8.1 framework / wifi-display）、Flux Mirror。
 
 设计参考 / 设计文档（如 Apple HIG、watchOS HIG）、本项目自研模块与在线服务

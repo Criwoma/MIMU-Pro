@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -166,7 +168,7 @@ fun MoodScreen(a: MainActivity) {
         // ── 权限 ──
         if (!granted) {
             SectionTitle("需要权限")
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 BasicText(
                     text = "读取心率需要「身体传感器」权限。\n这是系统级危险权限，只能由你手动授予。",
                     modifier = Modifier.padding(14.dp),
@@ -183,7 +185,7 @@ fun MoodScreen(a: MainActivity) {
         } else {
             // ── 实时心率 ──
             SectionTitle("测量")
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 androidx.compose.foundation.layout.Column(
                     Modifier
                         .fillMaxWidth()
@@ -239,7 +241,7 @@ fun MoodScreen(a: MainActivity) {
         result?.let { r ->
             Spacer(Modifier.height(14.dp))
             SectionTitle("结果")
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 androidx.compose.foundation.layout.Column(
                     Modifier
                         .fillMaxWidth()

@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -68,7 +70,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     val c = MiuixTheme.colorScheme
 
     // ── ① 头部卡：图标块 + 名称 + 副标题 + 版本徽章 ──
-    Card(Modifier.fillMaxWidth()) {
+    LiquidCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 字母块：主色渐变底 + 白字 M。代码画而不是图标资源，保持零 drawable 依赖
@@ -158,7 +160,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     Spacer(Modifier.height(14.dp))
     HxSectionTitle("版本信息")
     Spacer(Modifier.height(6.dp))
-    Card(Modifier.fillMaxWidth()) {
+    LiquidCard(Modifier.fillMaxWidth()) {
         // ★ 2026-11-28：行内容统一来自 AboutData.buildRows() ——
         //   以前这里写着「UI：系统原生组件」「Hook：libxposed 101 + 兼容层」，
         //   后半句是框架名（铁律 5 明令不许出现在界面），对使用者也毫无意义。
@@ -176,7 +178,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     // ★ 2026-11-28：Root 状态的读法收到 ui/AboutCommon.kt（rememberRootState / rootText），
     //   三套关于页共用，措辞也统一 —— 以前各写一份，"未授权 / 未检测"混着用。
     val rootOk = rememberRootState()
-    Card(Modifier.fillMaxWidth()) {
+    LiquidCard(Modifier.fillMaxWidth()) {
         KvRow("界面风格", a.uiStyleState.value.label)
         HxDivider()
         KvRow("Root", rootText(rootOk))
@@ -187,7 +189,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
     Spacer(Modifier.height(14.dp))
     HxSectionTitle("链接")
     Spacer(Modifier.height(6.dp))
-    Card(Modifier.fillMaxWidth()) {
+    LiquidCard(Modifier.fillMaxWidth()) {
         LinkRow("我的 GitHub", "github.com/Criwoma", "https://github.com/Criwoma")
         HxDivider()
         LinkRow("应用官网", "criwoma.github.io/MIMU-Pro", "https://criwoma.github.io/MIMU-Pro/")
@@ -231,7 +233,7 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         //   点哪条、看哪条一目了然。
         group.items.forEachIndexed { i, credit ->
             if (i > 0) Spacer(Modifier.height(6.dp))
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 CreditRow(
                     index = i + 1,
                     title = credit.name,

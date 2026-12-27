@@ -80,29 +80,28 @@ void main() {
     vec2 baseUv = uBgOffset + vUv * uBgScale;
     vec2 minUv = uBgOffset + uBgTexel * 1.5;
     vec2 maxUv = uBgOffset + uBgScale - uBgTexel * 1.5;
-    vec2 q2 = abs(pPx) - halfSz + vec2(uCornerPx);
-    vec2 grad = (max(q2.x, q2.y) > 0.0)
-              ? max(q2, vec2(0.0))
-              : (q2.x > q2.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
-    vec2 nDir = normalize(sign(pPx) * grad + vec2(1e-5));
+    vec2 normPos = pPx / max(halfSz, vec2(1.0));
+    // 光滑的椭圆穹顶法线：旧版用 sdRoundBox 的内部分段梯度，会在胶囊中心
+    // 沿对角线产生法线跳变，画面上出现菱形/星形折叠。改成按归一化半径的
+    // 连续法线后，整个按钮就像一块真实凸面玻璃：中心轻微放大，边缘按
+    // Snell 定律连续弯折，不再有假棱/折角。
+    vec2 nDir = normalize(normPos + vec2(1e-5));
     float cl = clamp(t, 0.04, 1.0);
     float omc = 1.0 - cl;
     float slope = omc / sqrt(max(1.0 - omc * omc, 0.02));
     // GLSL smoothstep requires ordered edges; the reversed edge pair produced
     // undefined results on some GLES2 drivers and made refraction collapse.
     float edgeRamp = 1.0 - smoothstep(0.0, 1.0, t);
-    slope *= mix(1.0, 1.6, edgeRamp);
+    slope *= mix(1.0, 1.35, edgeRamp);
     float n = 1.52;
     float kBend = bevelPx * uRefract;
     float bendG = slope * (1.0 - 1.0 / n) * kBend;
     vec2 toUv = uBgScale / uViewSizePx;
     vec2 wob = vec2(0.0);
-    // A shallow domed surface subtly magnifies the entire panel, then its bevel
-    // adds stronger Snell refraction at the boundary. This deforms the content,
-    // rather than only drawing a bright outline over an unchanged screenshot.
-    vec2 normPos = pPx / max(halfSz, vec2(1.0));
-    float dome = 1.0 - smoothstep(0.0, 0.95, max(abs(normPos.x), abs(normPos.y)));
-    vec2 domeWarpPx = pPx * (0.055 * dome);
+    // 整块玻璃是微微隆起的穹顶：中心放大、四周连续压缩，背景在按钮内部
+    // 也会真实位移弯曲，而不是只在边线上画一圈亮边。
+    float dome = 1.0 - smoothstep(0.02, 0.98, length(normPos));
+    vec2 domeWarpPx = pPx * (0.105 * dome);
     vec2 uvG = baseUv - (nDir * bendG + domeWarpPx + wob) * toUv;
     vec3 col;
     vec3 rimRefl;

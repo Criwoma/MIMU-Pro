@@ -38,6 +38,8 @@ object GlassCfg {
     const val P_QS = "persist.mimupro.glass_qs"
     const val P_VOLUME = "persist.mimupro.glass_vol"
     const val P_BRIGHTNESS = "persist.mimupro.glass_bright"
+    /** 激进液态玻璃（仅控制中心按钮）：高通透、粗亮边、更强高光与边缘折光；通知栏始终为视频同款。 */
+    const val P_BTN_AGGRESSIVE = "persist.mimupro.glass_btn_aggressive"
 
     const val DEF_ON = 1
     const val DEF_BLUR = 3
@@ -64,7 +66,8 @@ object GlassCfg {
         val notifications: Boolean,
         val qs: Boolean,
         val volume: Boolean,
-        val brightness: Boolean
+        val brightness: Boolean,
+        val aggressiveButtons: Boolean = false
     )
 
     /** 反射拿隐藏 API；任何失败回落默认值，绝不抛给宿主进程。 */
@@ -79,20 +82,40 @@ object GlassCfg {
     private fun intProp(key: String, def: Int, lo: Int, hi: Int): Int =
         getProp(key, def.toString()).toIntOrNull()?.coerceIn(lo, hi) ?: def
 
-    fun readStyle(): Style = Style(
-        on = intProp(P_ON, DEF_ON, 0, 1) == 1,
-        blur = intProp(P_BLUR, DEF_BLUR, 0, 25),
-        refractPx = intProp(P_REFRACT, DEF_REFRACT, 0, 40),
-        refractPct = intProp(P_REFRACT_PCT, DEF_REFRACT_PCT, 0, 100),
-        downscalePct = intProp(P_DOWNSCALE, DEF_DOWNSCALE, 25, 100),
-        tintPct = intProp(P_TINT, DEF_TINT, 0, 100),
-        color = getProp(P_COLOR, DEF_COLOR),
-        captureDelayMs = intProp(P_CAPTURE_DELAY, DEF_CAPTURE_DELAY, 0, 200),
-        frameMs = intProp(P_FRAME_MS, DEF_FRAME_MS, 16, 200),
-        liquid = intProp(P_LIQUID, 0, 0, 1) == 1,
-        notifications = intProp(P_NOTIFICATIONS, 1, 0, 1) == 1,
-        qs = intProp(P_QS, 1, 0, 1) == 1,
-        volume = intProp(P_VOLUME, 1, 0, 1) == 1,
-        brightness = intProp(P_BRIGHTNESS, 1, 0, 1) == 1
-    )
+    // 每次 readStyle() 会反射读取 16 个系统属性，而 draw / hook 回调每帧都会调用。
+    // 这里做 300ms 短缓存：同一帧内的所有查询零开销，属性改动仍能在一个心跳内生效。
+    @Volatile
+    private var cachedStyle: Style? = null
+    @Volatile
+    private var cachedAtNanos: Long = 0L
+
+    fun invalidateCache() {
+        cachedAtNanos = 0L
+    }
+
+    fun readStyle(): Style {
+        val now = System.nanoTime()
+        val c = cachedStyle
+        if (c != null && now - cachedAtNanos in 0..300_000_000L) return c
+        val s = Style(
+            on = intProp(P_ON, DEF_ON, 0, 1) == 1,
+            blur = intProp(P_BLUR, DEF_BLUR, 0, 25),
+            refractPx = intProp(P_REFRACT, DEF_REFRACT, 0, 40),
+            refractPct = intProp(P_REFRACT_PCT, DEF_REFRACT_PCT, 0, 100),
+            downscalePct = intProp(P_DOWNSCALE, DEF_DOWNSCALE, 25, 100),
+            tintPct = intProp(P_TINT, DEF_TINT, 0, 100),
+            color = getProp(P_COLOR, DEF_COLOR),
+            captureDelayMs = intProp(P_CAPTURE_DELAY, DEF_CAPTURE_DELAY, 0, 200),
+            frameMs = intProp(P_FRAME_MS, DEF_FRAME_MS, 16, 200),
+            liquid = intProp(P_LIQUID, 0, 0, 1) == 1,
+            notifications = intProp(P_NOTIFICATIONS, 1, 0, 1) == 1,
+            qs = intProp(P_QS, 1, 0, 1) == 1,
+            volume = intProp(P_VOLUME, 1, 0, 1) == 1,
+            brightness = intProp(P_BRIGHTNESS, 1, 0, 1) == 1,
+            aggressiveButtons = intProp(P_BTN_AGGRESSIVE, 0, 0, 1) == 1
+        )
+        cachedStyle = s
+        cachedAtNanos = now
+        return s
+    }
 }

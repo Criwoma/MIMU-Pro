@@ -40,7 +40,6 @@ object Credits {
      */
     private val REPOS = mapOf(
         "miuix for Compose" to "https://github.com/miuix-kotlin-multiplatform/miuix",
-        "Haze" to "https://github.com/chrisbanes/haze",
         "Jetpack Compose" to "https://github.com/androidx/androidx",
         "AndroidX AppCompat" to "https://github.com/androidx/androidx",
         "AndroidX Activity" to "https://github.com/androidx/androidx",
@@ -48,9 +47,14 @@ object Credits {
         "Material Icons Extended" to "https://github.com/google/material-design-icons",
         "Kotlin Standard Library" to "https://github.com/JetBrains/kotlin",
         "kotlinx-coroutines" to "https://github.com/Kotlin/kotlinx.coroutines",
+        "Wear Compose" to "https://github.com/androidx/androidx",
+        "YukiHookAPI" to "https://github.com/HighCapable/YukiHookAPI",
+        "XposedBridge API" to "https://github.com/rovo89/XposedBridge",
+        "libxposed API" to "https://github.com/libxposed/api",
         "AOSP · Android 8.1 framework" to "https://github.com/aosp-mirror/platform_frameworks_base",
         "AOSP · frameworks/av/wifi-display" to "https://github.com/aosp-mirror/platform_frameworks_av",
-        "Flux Mirror" to "https://github.com/infiniteflux/Flux_Mirror"
+        "Flux Mirror" to "https://github.com/infiniteflux/Flux_Mirror",
+        "青音液态玻璃" to "https://github.com/Qyin24/qyin-liquid-glass"
     )
 
     /** 先查表；表里没有就看说明里有没有现成的 github.com/owner/repo。 */
@@ -79,9 +83,9 @@ object Credits {
                 "Apache-2.0"
             ),
             Credit(
-                "Haze",
-                "dev.chrisbanes.haze:haze 1.6.10\n玻璃材质的模糊层实现；系统不支持实时模糊时自动降级为半透明合成",
-                "Apache-2.0"
+                "青音液态玻璃",
+                "github.com/Qyin24/qyin-liquid-glass\nQyin Liquid Glass 3.0.1（Android core：GlassLens / GlassStyle / GlassShader / GlassMotion）\nSystemUI 控制中心与通知栏的液态玻璃折射网格、轮廓光影与动态背景接入；直接复用其源码",
+                "MIT"
             ),
             Credit(
                 "Jetpack Compose",
@@ -111,6 +115,26 @@ object Credits {
             Credit(
                 "kotlinx-coroutines",
                 "协程与 Flow：实时状态轮询、天气刷新、Root 命令异步化",
+                "Apache-2.0"
+            ),
+            Credit(
+                "Wear Compose",
+                "androidx.wear.compose:compose-material / compose-material3 1.7.1\n手表版界面组件（ScalingLazyColumn / Chip / ToggleChip / Card / Button / Slider）",
+                "Apache-2.0"
+            ),
+            Credit(
+                "YukiHookAPI",
+                "com.highcapable.yukihookapi:api 1.2.1\nXposed 模块入口生成与 Hook 封装（ksp-xposed 1.2.1 生成 assets/xposed_init）",
+                "Apache-2.0"
+            ),
+            Credit(
+                "XposedBridge API",
+                "de.robv.android.xposed:api 82（compileOnly）\n旧版 Xposed / LSPosed 兼容入口的编译期 API，运行时由框架提供",
+                "Apache-2.0"
+            ),
+            Credit(
+                "libxposed API",
+                "io.github.libxposed:api 101.0.1（compileOnly）\n现代 libxposed API 101 入口（MimuXposedModule / Engine101）的编译期 API",
                 "Apache-2.0"
             )
         )

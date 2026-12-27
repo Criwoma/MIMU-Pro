@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import android.content.Context
 import android.widget.Toast
@@ -179,7 +181,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 底板 ─────────────────────────────────────────────────
             item { HxSectionTitle("底板") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     bases.forEachIndexed { i, b ->
                         if (i > 0) HxDivider()
                         // ★ 2026-12-18 恢复官方控件：原来手写 Row + clickable，
@@ -211,7 +213,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 主色 ─────────────────────────────────────────────────
             item { HxSectionTitle("主色") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -239,7 +241,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 圆角 ─────────────────────────────────────────────────
             item { HxSectionTitle("圆角") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Slider(
                             value = radius.toFloat(),
@@ -262,7 +264,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             //   放太大按钮会互相挤在一起。
             item { HxSectionTitle("字号与尺寸") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(
                             text = "字号 $fontPct%",
@@ -306,7 +308,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             //   两个滑杆让人自己找平衡点，而不是我们替他定死一个值。
             item { HxSectionTitle("通透感") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(
                             text = "卡片不透明度 $cardAlpha%",
@@ -348,7 +350,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 按钮图片 ─────────────────────────────────────────────
             item { HxSectionTitle("按钮图片") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     MakerRow("返回键图片", "选一张 png/jpg 替换界面里的返回箭头") {
                         pickBack.launch("image/*")
                     }
@@ -368,7 +370,7 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
             // ── 操作 ─────────────────────────────────────────────────
             item { HxSectionTitle("保存与分享") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     MakerRow("保存并启用", "存成「我的主题」，立刻全局生效") {
                         val t = ThemeCenter.saveCustom(
                             ctx,

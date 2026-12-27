@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -84,7 +86,7 @@ fun FileBrowserScreen(
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             // ── 顶部：路径 + 两枚胶囊 ──
             item {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                LiquidCard(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -116,7 +118,7 @@ fun FileBrowserScreen(
 
             item { HxSectionTitle("当前目录") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     if (entries.isEmpty()) {
                         Text(
                             text = "这个目录是空的，或没有读取权限",

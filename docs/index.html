@@ -2,852 +2,1594 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MIMU Pro — 把锁死的手表系统重新打开</title>
+<meta name="description" content="MIMU Pro 3.1.2 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件：青音液态玻璃 3.0.1、灵动岛、系统界面增强、主题中心与三套可切换界面。">
+<meta name="theme-color" content="#05070d">
+<meta property="og:title" content="MIMU Pro — 把锁死的手表系统重新打开">
+<meta property="og:description" content="面向 MIMU UI 智能手表的本地增强套件。青音液态玻璃 3.0.1、灵动岛、系统界面增强与三套界面。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237cd7ff'/%3E%3Cstop offset='1' stop-color='%238d8bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%23090d18'/%3E%3Ccircle cx='32' cy='32' r='21' fill='url(%23g)' fill-opacity='.28' stroke='url(%23g)' stroke-width='2'/%3E%3Cpath d='M21 43V23l11 11 11-11v20' fill='none' stroke='%23f4f7ff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/qyin/glass.css">
 <script>
-/* ═══════════════════════════════════════════════════════════════════
-   内核检测 / 兼容模式（每个页面打开时执行一次）
-   ───────────────────────────────────────────────────────────────────
-   检测项：
-     1. UA 中的浏览器内核主版本（Chromium / Firefox / Safari / Edge / Opera）
-     2. 关键 Web API 是否存在（IntersectionObserver / requestAnimationFrame）
-     3. 基础 CSS 能力探测（grid / sticky）
-   任一不满足 → 判定为低版本环境，进入兼容模式：
-     · html 加上 compat 类，CSS 关闭全部动画与过渡；
-     · 新引入的装饰性效果（渐变光斑、滚动显现、数字滚动等）全部不启用；
-     · 页面仅保留静态内容与必要的版本信息拉取。
-   默认不开启；可用 ?compat=1 强制开启、?compat=0 强制关闭。
-   ═══════════════════════════════════════════════════════════════════ */
+/* 低版本内核 / ?compat=1 进入轻量模式：关闭重模糊、动画与跟随效果，保留完整内容 */
 (function () {
-  var d = document.documentElement;
-  var q = '';
-  try { q = String(location.search || ''); } catch (e) { q = ''; }
-  var force = /[?&]compat=1\b/.test(q) ? '1' : (/[?&]compat=0\b/.test(q) ? '0' : '');
-
-  function detect() {
-    var ua = navigator.userAgent || '';
-    var m;
-    if ((m = /Edg\/(\d+)/.exec(ua))) return { name: 'Edge', v: +m[1], min: 80 };
-    if ((m = /OPR\/(\d+)/.exec(ua))) return { name: 'Opera', v: +m[1], min: 67 };
-    if ((m = /(?:Chrome|CriOS)\/(\d+)/.exec(ua))) return { name: 'Chromium', v: +m[1], min: 80 };
-    if ((m = /Firefox\/(\d+)/.exec(ua))) return { name: 'Firefox', v: +m[1], min: 78 };
-    if ((m = /Version\/(\d+)[\d.]* .*Safari/.exec(ua))) return { name: 'Safari', v: +m[1], min: 13 };
-    if ((m = /MSIE (\d+)/.exec(ua))) return { name: 'IE', v: +m[1], min: 999 };
-    if (/Trident\//.test(ua)) return { name: 'IE', v: 11, min: 999 };
-    return null;
-  }
-
-  function cssOk() {
-    try {
-      return !!(window.CSS && CSS.supports && CSS.supports('display', 'grid') && CSS.supports('position', 'sticky'));
-    } catch (e) { return false; }
-  }
-
-  var info = detect();
-  var low = false, reason = '';
-  if (force === '1') { low = true; reason = '强制开启'; }
-  else if (force === '0') { low = false; }
-  else if (info && info.v < info.min) { low = true; reason = info.name + ' ' + info.v; }
-  else if (!info && !cssOk()) { low = true; reason = '内核未知且不支持基础特性'; }
-  else if (!window.IntersectionObserver || !window.requestAnimationFrame) { low = true; reason = '缺少必要 Web API'; }
-  else if (!cssOk()) { low = true; reason = '不支持基础 CSS 特性'; }
-
-  window.MIMU_COMPAT = { on: low, reason: reason, browser: info };
-  d.className += low ? ' js compat' : ' js anim';
+  var d = document.documentElement, ua = navigator.userAgent || '', q = '';
+  try { q = String(location.search || ''); } catch (e) {}
+  var force = /[?&]compat=1\b/.test(q), old = false, m;
+  if (/MSIE |Trident\//.test(ua)) old = true;
+  else if ((m = /Edg\/(\d+)/.exec(ua)) && +m[1] < 80) old = true;
+  else if ((m = /OPR\/(\d+)/.exec(ua)) && +m[1] < 67) old = true;
+  else if ((m = /(?:Chrome|CriOS)\/(\d+)/.exec(ua)) && +m[1] < 80) old = true;
+  else if ((m = /Firefox\/(\d+)/.exec(ua)) && +m[1] < 78) old = true;
+  else if (!('IntersectionObserver' in window) || !window.requestAnimationFrame) old = true;
+  var lite = force || old;
+  d.className = lite ? 'lite' : 'js anim';
+  window.MIMU_LITE = lite;
 })();
 </script>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MIMU Pro — 面向 MIMU UI 智能手表的本地增强套件</title>
-<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件：统一的性能、充电、护眼、通知、主题与市场能力，三套可切换界面，GPLv3 + AI 使用限制。">
-<meta name="theme-color" content="#f5f6f8">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232b5ce6'/><path d='M9 22V10.5l7 7 7-7V22' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
-/* ═════════════════════════════════════════════════════════════════
-   设计系统
-   ─────────────────────────────────────────────────────────────────
-   浅色画布 + 白色卡片 + 细线边框 + 单一品牌蓝。
-   所有动效都挂在 html.anim 之下：低版本内核进入兼容模式（html.compat）时
-   动画、过渡与新引入的装饰效果会被整体关闭，仅保留静态排版。
-   ═════════════════════════════════════════════════════════════════ */
+/* ═══════════════ 设计变量 ═══════════════ */
 :root{
-  --bg:#f5f6f8; --card:#fff; --card-2:#fafbfc;
-  --line:#e6e8ec; --line-2:#eef0f4;
-  --t1:#1b1f26; --t2:#56606e; --t3:#8791a1; --t-inv:#fff;
-  --p:#2b5ce6; --p-hover:#1f4ed0; --p-soft:#eef3ff;
-  --ok:#16a34a; --warn:#d97706;
-  --r-sm:6px; --r:10px; --r-lg:14px;
-  --shadow-1:0 1px 2px rgba(16,24,40,.05);
-  --shadow-2:0 1px 2px rgba(16,24,40,.05),0 14px 34px -18px rgba(16,24,40,.34);
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --bg:#05070d; --bg-2:#090d17;
+  --ink:#f5f7ff; --ink-2:#c3cce0; --muted:#8b98b3; --dim:#64708a;
+  --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.17);
+  --cyan:#7cd7ff; --indigo:#8f90ff; --violet:#d49bff; --mint:#74f1c8; --amber:#ffc57c;
+  --grad:linear-gradient(115deg,#9be4ff 0%,#a9b4ff 46%,#e3adff 100%);
+  --glass:rgba(17,23,39,.52);
+  --glass-strong:rgba(15,21,37,.74);
+  --sans:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  --ease:cubic-bezier(.2,.8,.25,1);
-}
-@media (prefers-color-scheme:dark){
-  :root{
-    --bg:#15171b; --card:#1c1f25; --card-2:#20242b;
-    --line:#2a2f38; --line-2:#242931;
-    --t1:#e8ebf0; --t2:#a9b1bf; --t3:#78828f;
-    --p:#6b93ff; --p-hover:#84a6ff; --p-soft:#1d2537;
-    --shadow-1:0 1px 2px rgba(0,0,0,.4);
-    --shadow-2:0 1px 2px rgba(0,0,0,.4),0 16px 36px -20px rgba(0,0,0,.85);
-  }
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --r:20px; --r-lg:28px;
+  --shadow:0 30px 80px -36px rgba(0,0,0,.9);
+  --inset:inset 0 1px 0 rgba(255,255,255,.13);
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:76px}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:108px}
 html.anim{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--sans);font-size:16px;line-height:1.75;
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.75;
   -webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
-img{max-width:100%;display:block}
-code,kbd{font-family:var(--mono);font-size:.86em}
-.wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}
-::selection{background:color-mix(in srgb,var(--p) 22%,transparent)}
+img,svg{display:block}
+button{font:inherit;color:inherit}
+::selection{background:rgba(124,215,255,.28)}
+::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:9px}
+.wrap{width:min(1180px,calc(100% - 40px));margin-inline:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
-/* ── 阅读进度条 ─────────────────────────────────────────────── */
-.progress{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--p),#7aa2ff);
-  z-index:60;border-radius:0 2px 2px 0}
+/* ═══════════════ 环境光背景 ═══════════════ */
+.sky{position:fixed;inset:0;z-index:-2;overflow:hidden;background:
+  radial-gradient(1200px 760px at 78% -8%,rgba(89,123,255,.20),transparent 62%),
+  radial-gradient(900px 700px at 12% 34%,rgba(81,213,255,.12),transparent 64%),
+  linear-gradient(180deg,#060912 0%,#05070d 46%,#070a12 100%)}
+.sky i{position:absolute;border-radius:50%;filter:blur(110px);opacity:.55;will-change:transform}
+.sky i:nth-child(1){width:520px;height:520px;right:-140px;top:-180px;background:radial-gradient(circle,rgba(112,131,255,.72),transparent 68%)}
+.sky i:nth-child(2){width:460px;height:460px;left:-180px;top:30%;background:radial-gradient(circle,rgba(74,208,255,.5),transparent 68%)}
+.sky i:nth-child(3){width:420px;height:420px;right:12%;top:62%;background:radial-gradient(circle,rgba(214,129,255,.36),transparent 68%)}
+.sky::after{content:"";position:absolute;inset:0;opacity:.55;background-image:
+  linear-gradient(rgba(255,255,255,.026) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.026) 1px,transparent 1px);background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(circle at 50% 28%,#000 0%,transparent 72%);
+  mask-image:radial-gradient(circle at 50% 28%,#000 0%,transparent 72%)}
+html.anim .sky i:nth-child(1){animation:drift 18s ease-in-out infinite alternate}
+html.anim .sky i:nth-child(2){animation:drift 23s ease-in-out infinite alternate-reverse}
+html.anim .sky i:nth-child(3){animation:drift 27s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(-50px,42px,0) scale(1.1)}}
 
-/* ── 顶栏 ─────────────────────────────────────────────────── */
-.top{position:sticky;top:0;z-index:50;height:56px;border-bottom:1px solid var(--line);
-  background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(12px)}
-.top .wrap{height:100%;display:flex;align-items:center;gap:20px}
-.logo{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;letter-spacing:.2px}
-.logo svg{width:24px;height:24px;flex:none}
-.tag{font-family:var(--mono);font-size:11.5px;padding:2px 8px;border-radius:999px;
-  background:var(--p-soft);color:var(--p);border:1px solid color-mix(in srgb,var(--p) 22%,transparent)}
-.nav{margin-left:auto;display:flex;gap:22px;font-size:14px;color:var(--t2)}
-.nav a{position:relative;padding:2px 0}
-.nav a::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;border-radius:2px;
-  background:var(--p);transform:scaleX(0);transform-origin:left}
-html.anim .nav a{transition:color .18s var(--ease)}
-html.anim .nav a::after{transition:transform .26s var(--ease)}
-.nav a:hover{color:var(--t1)} .nav a:hover::after,.nav a.on::after{transform:scaleX(1)}
-.nav a.on{color:var(--p)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 14px;
-  border-radius:var(--r-sm);font-size:14px;border:1px solid transparent;cursor:pointer;font-family:var(--sans);font-weight:500}
-html.anim .btn{transition:background .18s var(--ease),border-color .18s var(--ease),transform .14s var(--ease),box-shadow .2s var(--ease)}
-.btn:active{transform:translateY(1px)}
-.btn-p{background:var(--p);color:var(--t-inv);box-shadow:0 1px 2px rgba(43,92,230,.28)}
-.btn-p:hover{background:var(--p-hover);box-shadow:0 6px 18px -8px rgba(43,92,230,.65)}
-.btn-g{background:var(--card);color:var(--t1);border-color:var(--line)}
-.btn-g:hover{border-color:color-mix(in srgb,var(--p) 45%,var(--line));color:var(--p)}
-.top .btn{margin-left:4px}
+/* ═══════════════ 玻璃基础 ═══════════════ */
+.glass{
+  position:relative;
+  background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.028) 48%,rgba(255,255,255,.052));
+  border:1px solid var(--line);
+  box-shadow:var(--inset),var(--shadow);
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
+  backdrop-filter:blur(24px) saturate(150%);
+}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.075),transparent 24%)}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-size:12.5px;
+  color:var(--ink-2);border:1px solid var(--line);background:rgba(255,255,255,.045)}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px rgba(116,241,200,.8)}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ico{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* ── 头屏 ─────────────────────────────────────────────────── */
-.hero{padding:64px 0 56px;position:relative;overflow:hidden}
-.mesh{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.mesh i{position:absolute;border-radius:50%;filter:blur(64px);opacity:.55}
-.mesh i:nth-child(1){width:460px;height:460px;right:-120px;top:-160px;
-  background:radial-gradient(circle,color-mix(in srgb,var(--p) 30%,transparent),transparent 68%)}
-.mesh i:nth-child(2){width:380px;height:380px;left:-140px;bottom:-180px;
-  background:radial-gradient(circle,color-mix(in srgb,#7c5cff 22%,transparent),transparent 68%)}
-.mesh i:nth-child(3){width:300px;height:300px;left:42%;top:38%;opacity:.32;
-  background:radial-gradient(circle,color-mix(in srgb,#22b8cf 20%,transparent),transparent 68%)}
-html.anim .mesh i:nth-child(1){animation:drift1 16s ease-in-out infinite alternate}
-html.anim .mesh i:nth-child(2){animation:drift2 20s ease-in-out infinite alternate}
-html.anim .mesh i:nth-child(3){animation:drift3 24s ease-in-out infinite alternate}
-@keyframes drift1{to{transform:translate(-40px,36px) scale(1.08)}}
-@keyframes drift2{to{transform:translate(46px,-30px) scale(1.1)}}
-@keyframes drift3{to{transform:translate(-26px,-24px) scale(1.14)}}
-.hero .wrap{display:grid;gap:44px;grid-template-columns:1fr;position:relative}
-@media (min-width:900px){.hero .wrap{grid-template-columns:1.12fr .88fr;align-items:start}}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--t2);
-  background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 6px;box-shadow:var(--shadow-1)}
-.eyebrow i{width:16px;height:16px;border-radius:50%;background:var(--p-soft);display:grid;place-items:center;
-  font-style:normal;font-size:10px;color:var(--p)}
-h1{margin:20px 0 0;font-weight:700;font-size:clamp(30px,4.4vw,46px);line-height:1.3;letter-spacing:-.4px}
-h1 em{font-style:normal;color:var(--p)}
-html.anim h1 em{background:linear-gradient(100deg,var(--p) 0%,#6f9bff 45%,var(--p) 90%);
-  background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:shine 7s linear infinite}
-@keyframes shine{to{background-position:-220% center}}
-.lead{margin:16px 0 0;color:var(--t2);font-size:16px;line-height:1.95;max-width:35em}
-.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:26px}
-.cta .btn{height:38px;padding:0 18px}
-.cta .meta{font-size:12.5px;color:var(--t3);font-family:var(--mono)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:34px;background:var(--line);
-  border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.stats div{background:var(--card);padding:12px 14px}
-.stats b{display:block;font-family:var(--mono);font-size:18px;font-weight:600}
-.stats span{font-size:12px;color:var(--t3)}
+/* ═══════════════ 顶栏 ═══════════════ */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:60;padding:16px 0;transition:padding .3s var(--ease)}
+.topbar.scrolled{padding:10px 0}
+.navbar{display:flex;align-items:center;gap:18px;height:56px;padding:0 12px 0 18px;border-radius:999px;
+  background:rgba(10,14,25,.58);border:1px solid var(--line);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:0 18px 50px -28px rgba(0,0,0,.9),var(--inset);transition:background .3s,border-color .3s}
+.topbar.scrolled .navbar{background:rgba(8,12,22,.82);border-color:var(--line-strong)}
+.brand{display:flex;align-items:center;gap:10px;flex:none;font-weight:700;letter-spacing:.2px}
+.brand svg{width:30px;height:30px}
+.brand small{font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);border:1px solid var(--line);
+  border-radius:999px;padding:1px 7px;margin-left:2px}
+.navlinks{display:flex;align-items:center;gap:2px;margin-left:auto;font-size:13.5px;color:var(--muted)}
+.navlinks a{padding:7px 12px;border-radius:999px;transition:color .2s,background .2s}
+.navlinks a:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.navlinks a.active{color:var(--ink);background:rgba(255,255,255,.085)}
+.nav-cta{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:999px;
+  background:var(--ink);color:#080b13;font-size:13.5px;font-weight:700;flex:none;transition:transform .2s,box-shadow .2s}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 12px 30px -12px rgba(255,255,255,.5)}
+.nav-cta svg{width:15px;height:15px;stroke-width:2.1}
 
-/* 右侧：表盘 + 设备档案 */
-.side{display:grid;gap:14px}
-.watch{position:relative;height:186px;border:1px solid var(--line);border-radius:var(--r-lg);
-  background:var(--card);overflow:hidden;display:grid;place-items:center;box-shadow:var(--shadow-1)}
-.watch::before{content:"";position:absolute;inset:0;
-  background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--p) 10%,transparent),transparent 62%)}
-.watch .face{width:104px;height:104px;border-radius:50%;position:relative;
-  background:conic-gradient(from 0deg,var(--p) 0 42%,var(--line) 42% 100%)}
-html.anim .watch .face{animation:spin 14s linear infinite}
-.watch .face::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--card)}
-.watch .hand{position:absolute;left:50%;top:calc(50% - 30px);width:2px;height:30px;background:var(--p);
-  transform-origin:bottom center;border-radius:2px}
-html.anim .watch .hand{animation:spin 6s linear infinite}
-.watch .cap{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:var(--p);
-  transform:translate(-50%,-50%)}
-.watch .lbl{position:absolute;left:14px;bottom:12px;font-family:var(--mono);font-size:11px;color:var(--t3)}
-@keyframes spin{to{transform:rotate(360deg)}}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-1);overflow:hidden}
-.panel-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line-2);
-  font-size:13px;color:var(--t2)}
-.panel-h .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
-html.anim .panel-h .dot{animation:pulse 2.4s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 0%,transparent)}}
-.panel table{width:100%;border-collapse:collapse;font-size:14px}
-.panel td{padding:11px 14px;border-bottom:1px solid var(--line-2)}
-.panel tr:last-child td{border-bottom:0}
-.panel td:first-child{color:var(--t2);width:40%;font-size:13.5px}
-.panel td:last-child{text-align:right;font-family:var(--mono);font-size:12.5px}
+/* ═══════════════ 头屏 ═══════════════ */
+.hero{padding:154px 0 76px;position:relative}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:56px;align-items:center}
+.hero h1{margin:22px 0 0;font-size:clamp(42px,5.5vw,76px);line-height:1.14;font-weight:800;letter-spacing:-.03em}
+.hero h1 span{display:block}
+.hero h1 .grad-text{padding-bottom:.08em}
+.hero .lede{margin:24px 0 0;color:var(--ink-2);font-size:clamp(15.5px,1.35vw,17.5px);line-height:1.95;max-width:36em}
+.hero .lede b{color:var(--ink);font-weight:600}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 22px;border-radius:999px;
+  font-size:14.5px;font-weight:600;transition:transform .22s var(--ease),box-shadow .22s,background .22s,border-color .22s}
+.btn:hover{transform:translateY(-2px)}
+.btn svg{width:18px;height:18px}
+.btn-main{background:var(--ink);color:#070a11;box-shadow:0 16px 40px -18px rgba(170,210,255,.65)}
+.btn-main:hover{box-shadow:0 20px 46px -16px rgba(170,210,255,.8)}
+.btn-ghost{color:var(--ink);border:1px solid var(--line-strong);background:rgba(255,255,255,.045);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.btn-ghost:hover{background:rgba(255,255,255,.085)}
+.release-note{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.hero-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:38px;max-width:590px;
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--line)}
+.hero-facts div{padding:14px 14px 13px;background:rgba(8,12,21,.74);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.hero-facts b{display:block;font-family:var(--mono);font-size:17px;font-weight:600;letter-spacing:-.02em}
+.hero-facts span{font-size:11.5px;color:var(--muted)}
 
-/* ── 章节通用 ─────────────────────────────────────────────── */
-section{padding:60px 0}
-section.alt{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.sec-h{display:flex;align-items:flex-end;gap:14px;margin-bottom:28px}
-.sec-h .k{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;color:var(--p);
-  background:var(--p-soft);padding:3px 8px;border-radius:var(--r-sm)}
-.sec-h h2{margin:0;font-weight:700;font-size:clamp(21px,2.6vw,27px);line-height:1.45;letter-spacing:-.2px}
-.sec-h .d{margin-left:auto;color:var(--t3);font-size:13.5px;text-align:right;max-width:26em}
-.hr{height:1px;background:var(--line);border:0;margin:0}
+/* ═══════════════ 手表预览 ═══════════════ */
+.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:560px;
+  perspective:1100px}
+.stage-glow{position:absolute;width:440px;height:440px;border-radius:50%;filter:blur(80px);opacity:.66;
+  background:conic-gradient(from 210deg,rgba(103,221,255,.7),rgba(129,130,255,.75),rgba(220,148,255,.58),rgba(103,221,255,.7));
+  animation:spinGlow 18s linear infinite}
+@keyframes spinGlow{to{transform:rotate(360deg)}}
+.watch-zone{position:relative;transform-style:preserve-3d;transition:transform .25s var(--ease);will-change:transform}
+.strap{position:absolute;left:50%;width:116px;height:130px;transform:translateX(-50%);z-index:0;
+  background:linear-gradient(180deg,rgba(38,46,64,.86),rgba(15,19,30,.94));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.strap.top{top:-112px;border-radius:36px 36px 12px 12px}
+.strap.bottom{bottom:-112px;border-radius:12px 12px 36px 36px}
+.strap::after{content:"";position:absolute;inset:18px 20px;border-radius:22px;border:1px solid rgba(255,255,255,.065)}
+.watch{position:relative;z-index:2;width:286px;height:360px;padding:11px;border-radius:56px;
+  background:linear-gradient(145deg,#3a4254,#121724 38%,#1a2030 68%,#070a11);
+  box-shadow:0 42px 90px -34px rgba(0,0,0,.95),inset 0 1px 1px rgba(255,255,255,.36),inset 0 -2px 4px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.12)}
+.crown{position:absolute;right:-8px;top:96px;width:9px;height:48px;border-radius:6px;
+  background:linear-gradient(180deg,#586279,#222a3b 48%,#0a0d15);
+  box-shadow:inset -1px 0 2px rgba(255,255,255,.28),0 4px 10px rgba(0,0,0,.5)}
+.crown::before{content:"";position:absolute;left:1px;right:1px;top:44%;height:1px;background:rgba(0,0,0,.45);box-shadow:0 5px 0 rgba(0,0,0,.45),0 -5px 0 rgba(0,0,0,.45)}
+.screen{position:relative;width:100%;height:100%;border-radius:45px;overflow:hidden;background:#070b14;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 0 28px rgba(0,0,0,.65);font-size:11px}
+.screen::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(118deg,rgba(255,255,255,.10) 0%,transparent 22%,transparent 78%,rgba(255,255,255,.035) 100%)}
+.view{position:absolute;inset:0;padding:25px 14px 14px;opacity:0;visibility:hidden;transform:scale(.985);
+  transition:opacity .38s var(--ease),transform .38s var(--ease),visibility .38s;overflow:hidden}
+.view.on{opacity:1;visibility:visible;transform:none}
+.view-bg{position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(160px 150px at 16% 16%,rgba(74,190,255,.76),transparent 66%),
+  radial-gradient(170px 170px at 86% 30%,rgba(114,120,255,.74),transparent 66%),
+  radial-gradient(190px 180px at 50% 102%,rgba(232,146,255,.5),transparent 63%),#0a1020}
+.status-row{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:9.5px;color:#fff;
+  padding:0 5px;position:relative;z-index:2;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.status-row .sig{display:flex;align-items:center;gap:4px}
+.status-row svg{width:11px;height:11px;stroke-width:2}
+/* 控制中心预览 */
+.cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:2}
+.cc-tile{position:relative;height:64px;border-radius:18px;padding:9px 10px;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:space-between;
+  border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(140deg,rgba(255,255,255,.22),rgba(255,255,255,.07));
+  -webkit-backdrop-filter:blur(12px) saturate(170%);backdrop-filter:blur(12px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 10px 22px -14px rgba(0,0,0,.65)}
+.cc-tile::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.85}
+.cc-tile.blue::before{background:linear-gradient(135deg,rgba(74,170,255,.80),rgba(57,99,242,.38))}
+.cc-tile.green::before{background:linear-gradient(135deg,rgba(69,226,182,.78),rgba(27,143,129,.40))}
+.cc-tile.amber::before{background:linear-gradient(135deg,rgba(255,190,96,.80),rgba(206,103,40,.38))}
+.cc-tile.violet::before{background:linear-gradient(135deg,rgba(188,135,255,.78),rgba(95,73,208,.40))}
+.cc-tile.slate::before{background:linear-gradient(135deg,rgba(147,164,193,.55),rgba(45,55,79,.46))}
+.cc-tile.rose::before{background:linear-gradient(135deg,rgba(255,139,168,.76),rgba(185,64,105,.38))}
+.cc-tile .ti{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.28)}
+.cc-tile .ti svg{width:12px;height:12px;stroke-width:2}
+.cc-tile strong{font-size:10px;font-weight:600;line-height:1.25;display:block}
+.cc-tile small{font-size:8px;opacity:.78;display:block;margin-top:1px}
+.cc-slider{grid-column:span 2;height:54px;border-radius:18px;padding:9px 12px;display:flex;align-items:center;gap:10px;
+  border:1px solid rgba(255,255,255,.18);background:linear-gradient(140deg,rgba(255,255,255,.19),rgba(255,255,255,.055));
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
+.cc-slider svg{width:16px;height:16px;opacity:.95}
+.cc-slider .bar{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.20);position:relative;overflow:visible}
+.cc-slider .bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:linear-gradient(90deg,#fff,rgba(255,255,255,.78))}
+.cc-slider .bar::after{content:"";position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 7px rgba(0,0,0,.4)}
+.cc-slider.bright .bar::after{left:72%} .cc-slider.bright .bar i{width:72%}
+.cc-slider.vol .bar::after{left:46%} .cc-slider.vol .bar i{width:46%}
+.cc-dots{display:flex;gap:5px;justify-content:center;margin-top:12px;position:relative;z-index:2}
+.cc-dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.42)}
+.cc-dots i.on{width:14px;border-radius:4px;background:#fff}
+/* MIMUX 预览 */
+.view.mimux{background:linear-gradient(180deg,#0a0e18,#070a12);padding:26px 12px 12px}
+.app-head{display:flex;align-items:center;gap:8px;padding:0 4px 10px}
+.app-logo{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(124,215,255,.32),rgba(143,144,255,.32));border:1px solid rgba(255,255,255,.16)}
+.app-logo svg{width:14px;height:14px}
+.app-head h4{margin:0;font-size:11.5px;line-height:1.2}
+.app-head small{display:block;font-family:var(--mono);font-size:7.5px;color:var(--dim)}
+.mx-card{border-radius:18px;padding:11px 12px;border:1px solid rgba(255,255,255,.11);
+  background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.028));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);margin-bottom:8px}
+.mx-label{font-size:8.5px;color:var(--muted);display:flex;justify-content:space-between}
+.mx-label b{color:var(--cyan);font-weight:600}
+.mx-card h5{margin:4px 0 8px;font-size:13px;line-height:1.2}
+.meter{display:flex;gap:4px;height:18px;align-items:flex-end}
+.meter i{flex:1;border-radius:3px;background:linear-gradient(180deg,var(--cyan),rgba(143,144,255,.6));opacity:.9}
+.meter i:nth-child(1){height:34%}.meter i:nth-child(2){height:52%}.meter i:nth-child(3){height:44%}.meter i:nth-child(4){height:70%}.meter i:nth-child(5){height:64%}.meter i:nth-child(6){height:88%}.meter i:nth-child(7){height:100%}
+.mx-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px}
+.mx-quick div{border-radius:14px;padding:8px 3px 6px;text-align:center;border:1px solid rgba(255,255,255,.10);
+  background:rgba(255,255,255,.05);font-size:7.5px;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;gap:4px}
+.mx-quick svg{width:14px;height:14px;color:var(--cyan)}
+.dock{position:absolute;left:20px;right:20px;bottom:13px;height:42px;border-radius:22px;display:flex;align-items:center;justify-content:space-around;padding:0 8px;
+  border:1px solid rgba(255,255,255,.19);background:linear-gradient(145deg,rgba(255,255,255,.20),rgba(255,255,255,.06));
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 24px -12px rgba(0,0,0,.7)}
+.dock span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.13)}
+.dock span:first-child{background:linear-gradient(135deg,rgba(124,215,255,.45),rgba(143,144,255,.35))}
+.dock svg{width:13px;height:13px}
+/* 通知预览 */
+.view.notify .notify-label{font-family:var(--mono);font-size:7.5px;letter-spacing:.14em;color:rgba(255,255,255,.56);margin-top:4px}
+.notif-card{position:relative;margin-top:9px;border-radius:22px;padding:12px 12px 11px;border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(145deg,rgba(255,255,255,.21),rgba(255,255,255,.065));
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 14px 30px -18px rgba(0,0,0,.7)}
+.notif-card .nc-top{display:flex;align-items:center;gap:7px;font-size:8px;color:rgba(255,255,255,.70)}
+.notif-card .nc-icon{width:22px;height:22px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,#8be2ff,#8f90ff);color:#0a1020}
+.notif-card .nc-icon svg{width:12px;height:12px;stroke-width:2.2}
+.notif-card h5{margin:6px 0 2px;font-size:11.5px;line-height:1.35}
+.notif-card p{margin:0;font-size:8.5px;line-height:1.55;color:rgba(255,255,255,.72)}
+.notif-card.compact{display:flex;align-items:center;gap:9px;padding:10px 12px;margin-top:8px}
+.notif-card.compact .nc-icon{background:rgba(255,255,255,.20);color:#fff}
+.notif-card.compact h5{margin:0;font-size:9.5px}
+.notif-card.compact p{font-size:7.5px}
+.clear-pill{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);padding:6px 20px;border-radius:999px;font-size:8.5px;color:rgba(255,255,255,.86);
+  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+/* 预览切换 */
+.preview-tabs{margin-top:26px;display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(8,12,22,.72);
+  border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:var(--inset)}
+.preview-tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;padding:7px 14px;border-radius:999px;cursor:pointer;transition:background .25s,color .25s}
+.preview-tabs button[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.preview-caption{margin-top:10px;font-size:11.5px;color:#b9c3d9;text-align:center;min-height:18px;text-shadow:0 1px 8px rgba(0,0,0,.55)}
 
-/* ── 滚动显现（仅 html.anim 生效；无脚本 / 兼容模式下元素始终可见） ── */
-html.anim .reveal{opacity:0;transform:translateY(16px);
-  transition:opacity .6s var(--ease),transform .6s var(--ease);transition-delay:calc(var(--i,0) * 60ms)}
+/* ═══════════════ 跑马灯 ═══════════════ */
+.ticker{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(6,9,17,.5);overflow:hidden;padding:15px 0}
+.ticker-track{display:flex;gap:34px;width:max-content;white-space:nowrap;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--dim)}
+html.anim .ticker-track{animation:marquee 34s linear infinite}
+.ticker-track span{display:inline-flex;align-items:center;gap:34px}
+.ticker-track span::after{content:"✦";color:rgba(124,215,255,.65);font-size:10px}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ═══════════════ 通用章节 ═══════════════ */
+.section{padding:104px 0;position:relative}
+.sec-head{max-width:760px;margin-bottom:44px}
+.sec-head .kicker{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--cyan);margin-bottom:16px}
+.sec-head .kicker::before{content:"";width:26px;height:1px;background:currentColor;opacity:.55}
+.sec-head h2{margin:0;font-size:clamp(28px,3.6vw,46px);line-height:1.25;font-weight:800;letter-spacing:-.025em}
+.sec-head p{margin:16px 0 0;color:var(--muted);font-size:15.5px;line-height:1.9;max-width:42em}
+html.anim .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
 html.anim .reveal.in{opacity:1;transform:none}
 
-/* ── 设计目标 ─────────────────────────────────────────────── */
-.why{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:860px){.why{grid-template-columns:repeat(3,1fr)}}
-.why .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow-1)}
-html.anim .why .card{transition:transform .24s var(--ease),box-shadow .24s var(--ease),border-color .2s var(--ease)}
-html.anim .why .card:hover{transform:translateY(-4px);box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--p) 26%,var(--line))}
-.why h3{margin:0 0 8px;font-size:16px;font-weight:600}
-.why p{margin:0;color:var(--t2);font-size:13.5px;line-height:1.85}
-.kva{margin-top:18px;display:grid;gap:10px}
-.kva div{display:flex;gap:12px;font-size:13.5px;color:var(--t2);padding:12px 14px;border:1px solid var(--line);
-  border-radius:var(--r);background:var(--card)}
-.kva b{color:var(--p);font-family:var(--mono);font-size:12px;padding-top:2px;flex:none}
+/* ═══════════════ 液态玻璃专题 ═══════════════ */
+.glass-sec{padding-top:96px}
+.glass-layout{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:34px;align-items:stretch}
+.glass-copy{border-radius:var(--r-lg);padding:36px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.glass-copy .badge{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:5px 12px;border-radius:999px;font-family:var(--mono);font-size:11px;color:#0a1020;background:var(--grad);font-weight:600}
+.glass-copy h3{margin:20px 0 0;font-size:clamp(25px,2.5vw,34px);line-height:1.35;letter-spacing:-.02em}
+.glass-copy > div > p{margin:14px 0 0;color:var(--ink-2);font-size:14.5px;line-height:1.9}
+.glass-points{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
+.glass-points li{display:flex;gap:11px;font-size:13.5px;color:var(--ink-2);line-height:1.65}
+.glass-points svg{width:18px;height:18px;margin-top:2px;color:var(--cyan);flex:none}
+.credit-line{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+.credit-line a{color:var(--ink-2);text-decoration:underline;text-decoration-color:rgba(255,255,255,.25);text-underline-offset:3px}
+.credit-line a:hover{color:var(--cyan)}
+.glass-lab{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:470px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;
+  background:
+    radial-gradient(240px 200px at 22% 22%,rgba(68,211,255,.55),transparent 64%),
+    radial-gradient(260px 240px at 80% 30%,rgba(131,106,255,.62),transparent 66%),
+    radial-gradient(280px 260px at 55% 95%,rgba(255,158,219,.44),transparent 64%),
+    linear-gradient(160deg,#111a2d,#080c17);border:1px solid var(--line);box-shadow:var(--shadow)}
+.glass-lab::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;
+  background:repeating-linear-gradient(112deg,rgba(255,255,255,.10) 0 1px,transparent 1px 34px)}
+.lab-tag{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.62);letter-spacing:.06em}
+.lab-stack{position:relative;z-index:2;display:grid;gap:12px;margin:auto 0;width:100%}
+.lab-row{display:flex;gap:10px}
+.lab-chip{flex:1;min-height:78px;border-radius:22px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+  border:1px solid rgba(255,255,255,.26);background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.06));
+  -webkit-backdrop-filter:blur(9px) saturate(190%);backdrop-filter:blur(9px) saturate(190%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 20px 36px -22px rgba(0,0,0,.72)}
+.lab-chip span{font-size:11px;color:rgba(255,255,255,.8);font-family:var(--mono)}
+.lab-chip strong{font-size:13px;font-weight:600}
+.lab-chip svg{width:22px;height:22px}
+.lab-slab{border-radius:26px;padding:18px 20px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+  border:1px solid rgba(255,255,255,.30);background:linear-gradient(150deg,rgba(255,255,255,.30),rgba(255,255,255,.07) 52%,rgba(255,255,255,.14));
+  -webkit-backdrop-filter:blur(8px) saturate(180%);backdrop-filter:blur(8px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.46),inset 0 -18px 26px -22px rgba(255,255,255,.35),0 24px 44px -22px rgba(0,0,0,.8)}
+.lab-slab .top{display:flex;justify-content:space-between;align-items:flex-start}
+.lab-slab .top span{font-size:11px;font-family:var(--mono);color:rgba(255,255,255,.75)}
+.lab-slab svg{width:28px;height:28px}
+.lab-slab strong{font-size:19px;font-weight:700;line-height:1.2;margin-top:12px;display:block}
+.lab-slab small{font-size:11px;color:rgba(255,255,255,.72)}
+.lab-sliders{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lab-slider{height:58px;border-radius:20px;padding:0 15px;display:flex;align-items:center;gap:10px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.24);background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.055));
+  -webkit-backdrop-filter:blur(9px) saturate(180%);backdrop-filter:blur(9px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34)}
+.lab-slider svg{width:17px;height:17px;flex:none}
+.lab-slider i{flex:1;height:7px;border-radius:7px;background:rgba(255,255,255,.22);position:relative}
+.lab-slider b{position:absolute;inset:0 auto 0 0;border-radius:7px;background:#fff}
+.lab-slider.b1 b{width:68%} .lab-slider.b2 b{width:42%}
+.lab-slider b::after{content:"";position:absolute;right:-6px;top:50%;width:13px;height:13px;border-radius:50%;background:#fff;transform:translateY(-50%);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.lab-caption{position:relative;z-index:2;display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:rgba(255,255,255,.68)}
+.lab-caption b{color:#fff;font-weight:500}
 
-/* ── 功能清单 ─────────────────────────────────────────────── */
-.grid{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
-@media (min-width:960px){.grid{grid-template-columns:repeat(3,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow-1);position:relative;overflow:hidden}
-html.anim .card{transition:transform .24s var(--ease),box-shadow .24s var(--ease),border-color .2s var(--ease)}
-html.anim .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--p) 30%,var(--line))}
-html.anim .card::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
-  background:radial-gradient(360px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--p) 10%,transparent),transparent 60%);
-  transition:opacity .3s var(--ease)}
-html.anim .card:hover::after{opacity:1}
-.card .ico{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--p-soft);
-  color:var(--p);font-size:16px;margin-bottom:12px}
-html.anim .card .ico{transition:transform .32s var(--ease)}
-html.anim .card:hover .ico{transform:rotate(-6deg) scale(1.08)}
-.card h3{margin:0 0 6px;font-size:15.5px;font-weight:600}
-.card p{margin:0;color:var(--t2);font-size:13.5px;line-height:1.78}
-.flag{display:inline-block;margin-top:10px;font-size:11.5px;color:var(--warn);
-  border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);
-  background:color-mix(in srgb,var(--warn) 8%,transparent);border-radius:4px;padding:1px 6px}
-@media (min-width:960px){.grid .wide{grid-column:span 2}}
+/* ═══════════════ 功能网格 ═══════════════ */
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.b-card{position:relative;border-radius:var(--r);padding:26px;overflow:hidden;min-height:216px;display:flex;flex-direction:column;
+  transition:transform .3s var(--ease),border-color .3s,background .3s}
+.b-card:hover{transform:translateY(-4px);border-color:var(--line-strong)}
+.b-card::before{content:"";position:absolute;width:240px;height:240px;right:-100px;top:-110px;border-radius:50%;filter:blur(50px);opacity:.32;pointer-events:none;transition:opacity .3s}
+.b-card:hover::before{opacity:.55}
+.b-card.c1{grid-column:span 5}.b-card.c2{grid-column:span 7}
+.b-card.c4{grid-column:span 4}.b-card.c6{grid-column:span 4}.b-card.c7{grid-column:span 4}
+.b-card.c8{grid-column:span 7}.b-card.c9{grid-column:span 5}
+.b-card.c1::before,.b-card.c4::before{background:#58c6ff}
+.b-card.c2::before,.b-card.c8::before{background:#8e88ff}
+.b-card.c6::before,.b-card.c9::before{background:#6ce6bf}
+.b-card.c7::before{background:#ff9dcf}
+.b-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;margin-bottom:18px;
+  background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.15);color:var(--cyan)}
+.b-card.c2 .b-icon,.b-card.c8 .b-icon{color:#b9b8ff}
+.b-card.c6 .b-icon,.b-card.c9 .b-icon{color:var(--mint)}
+.b-card.c7 .b-icon{color:#ffb2dc}
+.b-card h3{margin:0 0 8px;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.b-card p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.85}
+.b-card .mini-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:16px}
+.mini-tags span{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
 
-/* ── 三套界面 ─────────────────────────────────────────────── */
-.faces{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:760px){.faces{grid-template-columns:repeat(3,1fr)}}
-.face{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
-html.anim .face{transition:transform .26s var(--ease),box-shadow .26s var(--ease),border-color .2s var(--ease)}
-html.anim .face:hover{transform:translateY(-4px);box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--p) 30%,var(--line))}
-.screen{height:156px;border-radius:var(--r);border:1px solid var(--line-2);background:var(--card-2);
-  padding:12px;display:grid;gap:7px;align-content:start;position:relative;overflow:hidden}
-.screen i{display:block;height:6px;border-radius:3px;background:var(--t3);opacity:.22}
-.screen i.t{height:9px;width:52%;opacity:.42;background:var(--t1)}
-.screen i.w70{width:70%} .screen i.w45{width:45%}
-.screen .chip{height:20px;border-radius:5px;background:var(--p);opacity:.14;margin-top:4px}
-.screen.v2 i{height:22px;border-radius:6px;opacity:.16;background:var(--t1)}
-.screen.v3{place-items:center;align-content:center}
-.screen.v3 .ring{width:72px;height:72px;border-radius:50%;border:5px solid var(--p);
-  border-right-color:transparent;border-bottom-color:transparent;opacity:.5;transform:rotate(30deg);margin-bottom:4px}
-html.anim .screen.v3 .ring{animation:spin 9s linear infinite}
-.face h4{margin:12px 0 4px;font-size:15px;font-weight:600}
-.face p{margin:0;color:var(--t2);font-size:13px;line-height:1.78}
-.face .who{display:inline-block;margin-top:8px;font-size:11.5px;color:var(--t3);font-family:var(--mono)}
+/* ═══════════════ 三套界面 ═══════════════ */
+.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.face-card{border-radius:var(--r-lg);overflow:hidden;padding:22px;display:flex;flex-direction:column;transition:transform .3s var(--ease),border-color .3s}
+.face-card:hover{transform:translateY(-5px);border-color:var(--line-strong)}
+.face-shot{height:255px;border-radius:20px;border:1px solid rgba(255,255,255,.09);overflow:hidden;background:#070b14;position:relative;display:flex;justify-content:center;align-items:flex-start;padding:16px}
+.face-shot::after{content:"";position:absolute;inset:auto 0 0;height:50px;background:linear-gradient(180deg,transparent,rgba(7,11,20,.85));pointer-events:none}
+.f-screen{width:172px;border-radius:26px;padding:18px 13px 14px;min-height:245px;background:#080c15;border:1px solid rgba(255,255,255,.11);
+  box-shadow:0 24px 50px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.10);font-size:9px;position:relative;overflow:hidden}
+.f-screen .fh{display:flex;justify-content:space-between;font-family:var(--mono);font-size:7px;color:var(--dim);margin-bottom:15px}
+.f-screen .ft{font-size:12px;font-weight:700;margin-bottom:10px}
+.f-line{height:7px;border-radius:7px;background:rgba(255,255,255,.10);margin-bottom:7px}
+.f-line.w60{width:60%}.f-line.w45{width:45%}.f-line.w75{width:75%}
+.f-row{display:flex;align-items:center;justify-content:space-between;border-radius:14px;padding:9px 10px;margin-bottom:7px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.075)}
+.f-row i{width:17px;height:17px;border-radius:6px;background:linear-gradient(135deg,rgba(124,215,255,.5),rgba(143,144,255,.35));display:block;flex:none}
+.f-row span{font-size:8px;color:var(--ink-2)}
+.f-toggle{width:24px;height:13px;border-radius:13px;background:rgba(124,215,255,.72);position:relative;flex:none}
+.f-toggle::after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#07101d}
+.f-screen.light{background:linear-gradient(180deg,#f5f7fc,#e8edf7);border-color:rgba(255,255,255,.5);color:#131a28}
+.f-screen.light .fh,.f-screen.light .f-row span{color:#5a657a}
+.f-screen.light .f-row{background:rgba(255,255,255,.84);border-color:rgba(20,35,60,.08);box-shadow:0 6px 16px -12px rgba(20,40,80,.35)}
+.f-screen.light .f-line{background:rgba(20,35,60,.10)}
+.f-screen.watchface{background:linear-gradient(180deg,#0b101d,#060810);padding-top:24px}
+.f-ring{width:92px;height:92px;border-radius:50%;margin:4px auto 14px;background:conic-gradient(var(--cyan) 0 66%,rgba(255,255,255,.10) 66% 100%);
+  display:grid;place-items:center;position:relative}
+.f-ring::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#080c15}
+.f-ring b{position:relative;z-index:1;font-family:var(--mono);font-size:15px}
+.f-ring small{position:relative;z-index:1;display:block;text-align:center;font-size:6.5px;color:var(--dim);font-weight:400;margin-top:1px}
+.f-pill{display:inline-flex;align-items:center;gap:5px;margin-bottom:9px;padding:4px 9px;border-radius:999px;background:rgba(124,215,255,.16);border:1px solid rgba(124,215,255,.3);color:var(--cyan);font-size:8px}
+.face-body{padding:20px 4px 2px}
+.face-body h3{margin:0 0 7px;font-size:18px;font-weight:700}
+.face-body p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.85}
+.face-meta{margin-top:14px;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.04em}
 
-/* ── 实现方式 ─────────────────────────────────────────────── */
-.tech{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:860px){.tech{grid-template-columns:1fr 1fr}}
-.tech-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px}
-.tech-box h3{margin:0 0 10px;font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px}
-.tech-box ul{margin:0;padding:0;list-style:none}
-.tech-box li{padding:9px 0;border-bottom:1px dashed var(--line-2);font-size:13.5px;color:var(--t2)}
-.tech-box li:last-child{border-bottom:0}
-.tech-box li b{color:var(--t1);font-weight:600}
+/* ═══════════════ 原则 / 数据带 ═══════════════ */
+.values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.v-card{border-radius:var(--r);padding:28px}
+.v-card .num{font-family:var(--mono);font-size:11.5px;color:var(--dim);letter-spacing:.08em}
+.v-card h3{margin:16px 0 9px;font-size:18px;font-weight:700}
+.v-card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.9}
 
-/* ── 安装 ─────────────────────────────────────────────────── */
-.install{display:grid;gap:18px;grid-template-columns:1fr}
-@media (min-width:900px){.install{grid-template-columns:1.05fr .95fr;align-items:start}}
-.steps{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
-.step{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line-2)}
-.step:last-child{border-bottom:0}
-.step .n{width:24px;height:24px;border-radius:50%;background:var(--p-soft);color:var(--p);
-  display:grid;place-items:center;font-family:var(--mono);font-size:12px;margin-top:2px}
-.step h4{margin:0 0 4px;font-size:14.5px;font-weight:600}
-.step p{margin:0;color:var(--t2);font-size:13px;line-height:1.78}
-.codewrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
-.codewrap .ch{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line-2);
-  font-size:12.5px;color:var(--t2);font-family:var(--mono)}
-pre{margin:0;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.9;
-  color:var(--t2);background:var(--card-2)}
-pre b{color:var(--t1);font-weight:600} pre .c{color:var(--t3)} pre .s{color:var(--ok)}
+/* ═══════════════ 安装 ═══════════════ */
+.install-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:24px;align-items:start}
+.steps{display:grid;gap:12px}
+.step{display:flex;gap:16px;padding:18px 20px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.032)}
+.step .n{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--ink);
+  background:rgba(255,255,255,.08);border:1px solid var(--line-strong)}
+.step h3{margin:1px 0 5px;font-size:15.5px;font-weight:600}
+.step p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+.step code{font-size:11.5px;color:var(--cyan);font-family:var(--mono);background:rgba(124,215,255,.08);border-radius:5px;padding:1px 5px}
+.code-card{border-radius:var(--r);overflow:hidden}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--muted)}
+.code-dots{display:flex;gap:6px}.code-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.14)}
+.code-card pre{margin:0;padding:20px 18px;overflow-x:auto;font-family:var(--mono);font-size:11.5px;line-height:1.95;color:#c9d4ea}
+.code-card .cm{color:#5f6d88}.code-card .cy{color:#8fdcff}.code-card .gr{color:#8de2bd}
+.download-panel{grid-column:1/-1;margin-top:8px;padding:22px 26px;border-radius:var(--r);display:flex;flex-wrap:wrap;align-items:center;gap:18px;justify-content:space-between}
+.download-panel h3{margin:0 0 4px;font-size:17px}
+.download-panel p{margin:0;color:var(--muted);font-size:13px}
+.download-actions{display:flex;flex-wrap:wrap;gap:10px}
 
-/* ── 常见问题 ─────────────────────────────────────────────── */
-.faq{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
-details{border-bottom:1px solid var(--line-2)}
-details:last-child{border-bottom:0}
-summary{list-style:none;cursor:pointer;padding:15px 18px;font-size:14.5px;display:flex;align-items:center;gap:10px;font-weight:500}
-html.anim summary{transition:color .18s var(--ease)}
-summary::-webkit-details-marker{display:none}
-summary .q{width:22px;height:22px;border-radius:6px;background:var(--p-soft);color:var(--p);
-  display:grid;place-items:center;font-size:11px;font-family:var(--mono);flex:none}
-summary .arw{margin-left:auto;color:var(--t3);font-size:12px}
-html.anim summary .arw{transition:transform .26s var(--ease)}
-details[open] summary .arw{transform:rotate(90deg)}
-details[open] summary{color:var(--p)}
-details p{margin:0;padding:0 18px 16px 50px;color:var(--t2);font-size:13.5px;line-height:1.85}
+/* ═══════════════ 更新记录 ═══════════════ */
+.logs{display:grid;gap:12px}
+.log-row{display:grid;grid-template-columns:160px 1fr;gap:24px;padding:22px 24px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.028)}
+.log-meta .ver{display:inline-flex;padding:3px 10px;border-radius:999px;font-family:var(--mono);font-size:11.5px;color:var(--cyan);background:rgba(124,215,255,.09);border:1px solid rgba(124,215,255,.2)}
+.log-meta time{display:block;margin-top:9px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.log-body h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.log-body p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.85;white-space:pre-line}
+.log-row.hidden{display:none}
+.logs-more{display:flex;justify-content:center;margin-top:22px}
 
-/* ── 版本记录 ─────────────────────────────────────────────── */
-.logs{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
-.log{padding:16px 18px;border-bottom:1px solid var(--line-2)}
-.log:last-child{border-bottom:0}
-.log .head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.log .ver{font-family:var(--mono);font-size:12px;color:var(--p);background:var(--p-soft);border-radius:4px;padding:2px 7px}
-.log time{font-family:var(--mono);font-size:11.5px;color:var(--t3);margin-left:auto}
-.log .body{color:var(--t2);font-size:13.5px;line-height:1.85;white-space:pre-wrap}
-html.anim .log.in{animation:fadeIn .5s var(--ease) both}
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ═══════════════ FAQ ═══════════════ */
+.faq{display:grid;gap:10px;max-width:920px}
+.faq details{border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);overflow:hidden}
+.faq details[open]{background:rgba(255,255,255,.05);border-color:var(--line-strong)}
+.faq summary{list-style:none;display:flex;align-items:center;gap:12px;padding:18px 20px;cursor:pointer;font-size:15px;font-weight:600}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .q{font-family:var(--mono);font-size:11px;color:var(--cyan);margin-right:2px}
+.faq summary .arw{margin-left:auto;color:var(--dim);transition:transform .3s var(--ease);flex:none}
+.faq summary .arw svg{width:18px;height:18px}
+.faq details[open] summary .arw{transform:rotate(45deg);color:var(--ink)}
+.faq-body{padding:0 20px 20px 52px;color:var(--muted);font-size:13.5px;line-height:1.9}
+.faq-body a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
+.faq-body code{font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:5px}
 
-/* ── 页脚 ─────────────────────────────────────────────────── */
-.tail{padding:44px 0 36px;border-top:1px solid var(--line);background:var(--card)}
-.notice{border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:var(--r);
-  background:var(--card-2);padding:14px 16px;color:var(--t2);font-size:13px;line-height:1.85}
-.notice b{color:var(--t1);font-weight:600}
-.foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:18px;font-size:12.5px;color:var(--t3)}
-.foot a{color:var(--t2);border-bottom:1px solid var(--line)}
-.foot a:hover{color:var(--p);border-color:var(--p)}
-.foot .sp{margin-left:auto}
-.compat-note{font-family:var(--mono);font-size:11.5px;color:var(--warn)}
+/* ═══════════════ 页脚 ═══════════════ */
+footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:20px;background:rgba(4,6,11,.55)}
+.foot-main{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:34px}
+.foot-brand p{margin:14px 0 0;color:var(--muted);font-size:13px;line-height:1.85;max-width:28em}
+.foot-col h4{margin:0 0 12px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);font-weight:500}
+.foot-col a{display:block;font-size:13.5px;color:var(--ink-2);margin:8px 0}
+.foot-col a:hover{color:var(--cyan)}
+.foot-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+.foot-bottom .sp{margin-left:auto}
+.foot-note{margin-top:18px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.024);font-size:12px;color:var(--dim);line-height:1.85}
+.foot-note b{color:var(--ink-2);font-weight:500}
+.credits{margin-top:26px;padding:18px 18px 16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.024)}
+.credits h4{margin:0 0 6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);font-weight:500}
+.credits .credit-note{margin:0 0 14px;font-size:12.5px;color:var(--dim);line-height:1.75}
+.credit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.credit-grid a{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02);color:var(--ink-2);font-size:12.5px;line-height:1.35;text-decoration:none}
+.credit-grid a:hover{border-color:rgba(143,227,255,.35);color:var(--cyan)}
+.credit-grid a b{font-weight:500;color:var(--ink)}
+.credit-grid a span{font-family:var(--mono);font-size:10px;color:var(--dim)}
+@media(min-width:900px){.credit-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-@media (max-width:640px){
-  body{font-size:15.5px}.nav{display:none}.hero{padding:36px 0 32px}
-  .sec-h{flex-wrap:wrap}.sec-h .d{margin-left:0;text-align:left}
-  section{padding:40px 0}.stats{grid-template-columns:1fr 1fr}
+/* ═══════════════ 真机实拍图（不再用手绘界面假图） ═══════════════ */
+.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0;visibility:hidden;
+  transform:scale(1.015);transition:opacity .38s var(--ease),transform .38s var(--ease),visibility .38s;pointer-events:none}
+.shot.on{opacity:1;visibility:visible;transform:none}
+.shot-frame{position:relative;width:168px;height:205px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+  background:#070b14;box-shadow:0 24px 50px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.12);flex:none}
+.shot-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.shot-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(118deg,rgba(255,255,255,.09),transparent 24%,transparent 80%,rgba(255,255,255,.03))}
+.face-shot.real{height:255px;padding:16px;align-items:center;background:
+  radial-gradient(160px 130px at 20% 10%,rgba(84,178,255,.20),transparent 70%),
+  radial-gradient(180px 150px at 85% 90%,rgba(154,128,255,.20),transparent 70%),#070b14}
+.shot-label{position:absolute;left:14px;bottom:12px;z-index:3;font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.82);
+  padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(8,12,22,.55);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.face-card.real .face-body{padding-top:16px}
+
+/* ═══════════════ 青音网页运行时演示台 ═══════════════ */
+.qg-lab{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:470px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;
+  border:1px solid var(--line);box-shadow:var(--shadow);background:#080c17;isolation:isolate}
+#labScene{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
+.qg-lab > *:not(canvas){position:relative;z-index:2}
+.lab-tag{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.72);letter-spacing:.06em}
+.lab-stack{position:relative;z-index:2;display:grid;gap:12px;margin:auto 0;width:100%}
+.lab-card{border-radius:24px;padding:18px 20px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#fff}
+.lab-card .top{display:flex;justify-content:space-between;align-items:flex-start}
+.lab-card .top span{font-size:11px;font-family:var(--mono);color:rgba(255,255,255,.8)}
+.lab-card svg{width:28px;height:28px}
+.lab-card strong{font-size:20px;font-weight:700;line-height:1.2;margin-top:12px;display:block}
+.lab-card small{font-size:11.5px;color:rgba(255,255,255,.78)}
+.lab-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.lab-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.1);color:#fff;font-size:13.5px;font-weight:600;cursor:pointer}
+.lab-btn svg{width:16px;height:16px}
+.lab-slider{flex:1;min-width:150px;height:46px;border-radius:999px;padding:0 14px;display:flex;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.lab-slider input{width:100%;accent-color:#fff}
+.lab-switch{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.82)}
+.lab-switch input{width:42px;height:24px;accent-color:#fff}
+.lab-caption{position:relative;z-index:2;display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:rgba(255,255,255,.74)}
+.lab-caption b{color:#fff;font-weight:500}
+html.lite .qg-lab{background:linear-gradient(150deg,#111a2d,#080c17)}
+html.lite #labScene{display:none}
+html.lite .lab-card,html.lite .lab-btn,html.lite .lab-slider{background:rgba(16,22,37,.94)!important}
+
+/* ═══════════════ 响应式 ═══════════════ */
+@media (max-width:1020px){
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  .hero{padding-top:126px}
+  .stage{min-height:540px}
+  .glass-layout{grid-template-columns:1fr}
+  .glass-lab{min-height:430px}
+  .b-card.c1,.b-card.c2,.b-card.c4,.b-card.c6,.b-card.c7,.b-card.c8,.b-card.c9{grid-column:span 6}
+  .install-grid{grid-template-columns:1fr}
+  .navlinks a:nth-child(5),.navlinks a:nth-child(6){display:none}
+}
+@media (max-width:760px){
+  .wrap{width:min(100% - 28px,1180px)}
+  .navbar{gap:10px;padding:0 8px 0 14px}
+  .brand small{display:none}
+  .navlinks{display:none}
+  .nav-cta{margin-left:auto;height:36px;padding:0 14px}
+  .hero{padding:112px 0 54px}
+  .hero-facts{grid-template-columns:repeat(2,1fr)}
+  .section{padding:74px 0}
+  .glass-copy{padding:26px}
+  .glass-lab{min-height:390px;padding:18px}
+  .lab-slab strong{font-size:16px}
+  .bento{grid-template-columns:1fr}
+  .b-card.c1,.b-card.c2,.b-card.c4,.b-card.c6,.b-card.c7,.b-card.c8,.b-card.c9{grid-column:1/-1}
+  .b-card{min-height:0}
+  .faces,.values{grid-template-columns:1fr}
+  .log-row{grid-template-columns:1fr;gap:8px}
+  .foot-main{grid-template-columns:1fr;gap:24px}
+  .install-grid{gap:16px}
+  .stage{min-height:510px}
+  .preview-caption{font-size:11px}
+}
+@media (max-width:380px){
+  .watch{width:264px;height:334px}
+  .screen{border-radius:40px}
+  .stage{min-height:480px}
 }
 
-/* ═════════════════════════════════════════════════════════════════
-   兼容模式：关闭全部动画、过渡与新引入的装饰性效果
-   ═════════════════════════════════════════════════════════════════ */
-html.compat *,html.compat *::before,html.compat *::after{
-  animation:none!important;transition:none!important;scroll-behavior:auto!important}
-html.compat{scroll-behavior:auto}
-html.compat .mesh{display:none}
-html.compat .card::after{display:none}
+/* ═══════════════ 轻量 / 兼容模式 ═══════════════ */
+html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html.lite .sky i{filter:none;opacity:.16}
+html.lite .sky::after{display:none}
+html.lite .glass,html.lite .navbar,html.lite .b-card,html.lite .face-card,html.lite .v-card,html.lite .log-row,
+html.lite .faq details,html.lite .step,html.lite .glass-copy,html.lite .download-panel,html.lite .lab-chip,
+html.lite .lab-slab,html.lite .lab-slider,html.lite .cc-tile,html.lite .cc-slider,html.lite .dock,html.lite .notif-card{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,22,37,.94)!important}
+html.lite .stage-glow{display:none}
+html.lite .watch-zone{transform:none!important}
+html.lite .reveal{opacity:1!important;transform:none!important}
+html.lite .clear-pill,html.lite .preview-tabs,html.lite .btn-ghost{background:rgba(16,22,37,.94)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 @media (prefers-reduced-motion:reduce){
-  html.anim .reveal{opacity:1!important;transform:none!important}
-  *,*::before,*::after{animation:none!important}
-  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .reveal{opacity:1!important;transform:none!important}
+  .sky i{filter:blur(80px)}
+}
+html.maint-lock,body.maint-lock{overflow:hidden!important}
+
+/* ═══════════════ 维护页 ═══════════════ */
+.maint-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:22px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(900px 620px at 72% 12%,rgba(73,120,255,.22),transparent 62%),radial-gradient(700px 520px at 16% 86%,rgba(124,215,255,.14),transparent 66%),#05070d}
+.maint-gate[hidden]{display:none!important}
+.maint-gate::before{content:"";position:absolute;width:420px;height:420px;right:-120px;top:-140px;border-radius:50%;background:radial-gradient(circle,rgba(112,131,255,.34),transparent 68%);filter:blur(30px);pointer-events:none}
+.maint-gate::after{content:"";position:absolute;width:360px;height:360px;left:-140px;bottom:-120px;border-radius:50%;background:radial-gradient(circle,rgba(124,215,255,.22),transparent 68%);filter:blur(34px);pointer-events:none}
+.maint-card{position:relative;width:min(520px,100%);padding:38px 30px 34px;border-radius:28px;text-align:center;overflow:hidden;
+  background:linear-gradient(150deg,rgba(255,255,255,.105),rgba(255,255,255,.032) 46%,rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.17);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 34px 90px -34px rgba(0,0,0,.92),0 0 80px -40px rgba(124,215,255,.35);
+  -webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
+.maint-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.09),transparent 28%)}
+.maint-kicker{position:relative;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.maint-orb{position:relative;width:68px;height:68px;margin:20px auto 18px;border-radius:50%;display:grid;place-items:center;color:#eef7ff;
+  background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.45),rgba(124,215,255,.18) 42%,rgba(143,144,255,.12) 74%,rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 34px -16px rgba(0,0,0,.7)}
+.maint-title{position:relative;display:inline-block;margin:0;padding:2px 6px;border-radius:10px;font-size:clamp(27px,7vw,38px);line-height:1.25;letter-spacing:-.02em;font-weight:700;color:#f5f7ff;
+  cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.maint-title.pressing{background:rgba(255,255,255,.06)}
+.maint-sub{position:relative;max-width:360px;margin:12px auto 0;color:var(--ink-2);font-size:13.5px;line-height:1.85}
+.maint-foot{position:relative;margin-top:22px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--dim)}
+.maint-modal{position:fixed;inset:0;z-index:100010;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,4,9,.66);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.maint-modal[hidden]{display:none!important}
+.maint-dialog{width:min(390px,100%);padding:24px 20px 18px;border-radius:24px;text-align:center;background:linear-gradient(155deg,rgba(28,37,57,.92),rgba(12,17,28,.9));border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 80px -28px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.15)}
+.maint-dialog h3{margin:0;font-size:17px;font-weight:600}
+.maint-dialog p{margin:10px 0 0;font-size:13.5px;color:var(--ink-2);line-height:1.7}
+.maint-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+.maint-dialog-head h3{flex:1;text-align:center}
+.maint-link{flex:none;padding:4px 6px;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
+.maint-dots{display:flex;align-items:center;justify-content:center;gap:11px;margin:15px 0 13px}
+.maint-dots i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);transition:background .15s,box-shadow .15s}
+.maint-dots i.on{background:linear-gradient(135deg,#9be4ff,#a9b4ff);border-color:rgba(255,255,255,.55);box-shadow:0 0 12px rgba(124,215,255,.55)}
+.maint-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:2px}
+.maint-key{height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.055);color:var(--ink);font:600 16px/1 var(--mono);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.maint-key:active{background:rgba(255,255,255,.14)}
+.maint-key.primary{border-color:rgba(124,215,255,.45);background:linear-gradient(120deg,rgba(124,215,255,.24),rgba(143,144,255,.22));font:500 13.5px/1 var(--sans)}
+.maint-err{min-height:18px;margin:8px 0 0;font-size:11.5px;color:#ffb3c1}
+.maint-actions{display:flex;gap:10px;margin-top:16px}
+.maint-btn{flex:1;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.055);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
+.maint-btn.primary{border-color:rgba(124,215,255,.45);background:linear-gradient(120deg,rgba(124,215,255,.28),rgba(143,144,255,.24));color:#fff}
+.maint-dialog.shake{animation:maintShake .32s ease}
+@keyframes maintShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+@media(max-height:520px){
+  .maint-dialog{padding:16px 14px 13px;border-radius:20px}
+  .maint-dialog p{margin-top:6px;font-size:12.5px}
+  .maint-dots{margin:11px 0 10px}
+  .maint-pad{gap:6px}
+  .maint-key{height:35px}
+  .maint-err{margin-top:6px}
 }
 </style>
 </head>
 <body>
-<div class="progress" id="prog"></div>
 
-<header class="top">
+<!-- ══════════ 网站维护遮罩（每次打开都会显示） ══════════ -->
+<div class="maint-gate" id="maintGate" role="dialog" aria-modal="true" aria-labelledby="maintTitle">
+  <div class="maint-card">
+    <div class="maint-kicker">MIMU PRO · MAINTENANCE</div>
+    <div class="maint-orb" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="3.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <h1 class="maint-title" id="maintTitle">网站正在维护中</h1>
+    <p class="maint-sub">官网正在调整与整理内容，暂时无法访问，请稍后再来。</p>
+    <div class="maint-foot">MIMU PRO · SYSTEM ENHANCEMENT</div>
+  </div>
+
+  <div class="maint-modal" id="maintCodeModal" role="dialog" aria-modal="true" aria-labelledby="maintCodeTitle" hidden>
+    <div class="maint-dialog" id="maintCodeDialog">
+      <div class="maint-dialog-head">
+        <button type="button" class="maint-link" id="maintCodeCancel">取消</button>
+        <h3 id="maintCodeTitle">访问验证</h3>
+        <span style="width:34px" aria-hidden="true"></span>
+      </div>
+      <p>输入维护口令</p>
+      <div class="maint-dots" id="maintDots" aria-label="口令输入进度"><i></i><i></i><i></i><i></i></div>
+      <div class="maint-pad" id="maintPad">
+        <button type="button" class="maint-key" data-digit="1">1</button>
+        <button type="button" class="maint-key" data-digit="2">2</button>
+        <button type="button" class="maint-key" data-digit="3">3</button>
+        <button type="button" class="maint-key" data-digit="4">4</button>
+        <button type="button" class="maint-key" data-digit="5">5</button>
+        <button type="button" class="maint-key" data-digit="6">6</button>
+        <button type="button" class="maint-key" data-digit="7">7</button>
+        <button type="button" class="maint-key" data-digit="8">8</button>
+        <button type="button" class="maint-key" data-digit="9">9</button>
+        <button type="button" class="maint-key" data-act="back" aria-label="删除">⌫</button>
+        <button type="button" class="maint-key" data-digit="0">0</button>
+        <button type="button" class="maint-key primary" data-act="ok">确认</button>
+      </div>
+      <div class="maint-err" id="maintCodeErr"></div>
+    </div>
+  </div>
+
+  <div class="maint-modal" id="maintConfirmModal" role="alertdialog" aria-modal="true" aria-labelledby="maintConfirmTitle" hidden>
+    <div class="maint-dialog">
+      <h3 id="maintConfirmTitle">提示</h3>
+      <p>网站还未开发完整，是否进入？</p>
+      <div class="maint-err" id="maintConfirmErr"></div>
+      <div class="maint-actions">
+        <button type="button" class="maint-btn" id="maintConfirmCancel">取消</button>
+        <button type="button" class="maint-btn primary" id="maintConfirmOk">确认</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="assets/pq/gate-guard.js"></script>
+<script>
+(function () {
+  var d = document;
+  var gate = d.getElementById('maintGate');
+  if (!gate) return;
+  var title = d.getElementById('maintTitle');
+  var codeModal = d.getElementById('maintCodeModal');
+  var confirmModal = d.getElementById('maintConfirmModal');
+  var codeDialog = d.getElementById('maintCodeDialog');
+  var codeErr = d.getElementById('maintCodeErr');
+  var confirmErr = d.getElementById('maintConfirmErr');
+  var pad = d.getElementById('maintPad');
+  var dots = Array.prototype.slice.call(d.getElementById('maintDots').children);
+  var PIN_LEN = 4;
+  var pressTimer = null, pressing = false, startX = 0, startY = 0;
+  var sealedInput = null, pinLen = 0, unlockEnvelope = null;
+
+  try { if (window.MimuPQ) unlockEnvelope = window.MimuPQ.createUnlock(); } catch (e) {}
+
+  function lock(on) {
+    d.documentElement.classList.toggle('maint-lock', on);
+    d.body.classList.toggle('maint-lock', on);
+  }
+  lock(true);
+
+  function paintDots() {
+    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < pinLen);
+  }
+  function currentPin() {
+    if (!sealedInput || !window.MimuPQ) return '';
+    try { return window.MimuPQ.openInput(sealedInput); } catch (e) { return ''; }
+  }
+  function commitPin(value) {
+    var v = String(value || '');
+    pinLen = v.length;
+    if (window.MimuPQ) {
+      try { sealedInput = window.MimuPQ.sealInput(v); } catch (e) { sealedInput = null; }
+    } else {
+      sealedInput = null;
+    }
+    v = '';
+    paintDots();
+  }
+  function resetPin() {
+    sealedInput = null;
+    pinLen = 0;
+    paintDots();
+  }
+  function shake() {
+    codeDialog.classList.remove('shake');
+    void codeDialog.offsetWidth;
+    codeDialog.classList.add('shake');
+  }
+  function fail(msg) {
+    codeErr.textContent = msg || '口令不正确，请重试';
+    resetPin();
+    shake();
+  }
+  function pushDigit(digit) {
+    if (codeModal.hidden || pinLen >= PIN_LEN) return;
+    var cur = currentPin();
+    commitPin(cur + digit);
+    cur = '';
+    codeErr.textContent = '';
+  }
+  function backspace() {
+    if (codeModal.hidden || pinLen <= 0) return;
+    var cur = currentPin();
+    commitPin(cur.slice(0, -1));
+    cur = '';
+    codeErr.textContent = '';
+  }
+  function openCode() {
+    codeErr.textContent = '';
+    confirmErr.textContent = '';
+    resetPin();
+    codeModal.hidden = false;
+  }
+  function closeCode() {
+    codeModal.hidden = true;
+    resetPin();
+    codeErr.textContent = '';
+  }
+  function submitCode() {
+    codeErr.textContent = '';
+    if (!window.MimuPQ) {
+      codeErr.textContent = '安全模块未加载，请刷新页面重试';
+      return;
+    }
+    if (pinLen < PIN_LEN) {
+      codeErr.textContent = '请输入 ' + PIN_LEN + ' 位口令';
+      return;
+    }
+    var pin = currentPin();
+    resetPin();
+    var ok = false;
+    if (pin) {
+      try { ok = window.MimuPQ.verifyPIN(pin); } catch (e) { ok = false; }
+    }
+    pin = '';
+    if (ok) {
+      closeCode();
+      confirmErr.textContent = '';
+      confirmModal.hidden = false;
+      try { d.getElementById('maintConfirmOk').focus(); } catch (e) {}
+    } else {
+      fail();
+    }
+  }
+  function cancelPress() {
+    pressing = false;
+    title.classList.remove('pressing');
+    if (pressTimer) { window.clearTimeout(pressTimer); pressTimer = null; }
+  }
+  function startPress(e) {
+    if (e && e.type === 'pointerdown' && e.button !== undefined && e.button !== 0) return;
+    if (!codeModal.hidden || !confirmModal.hidden) return;
+    cancelPress();
+    pressing = true;
+    var p = (e && e.touches && e.touches[0]) || e || {};
+    startX = p.clientX || 0;
+    startY = p.clientY || 0;
+    title.classList.add('pressing');
+    pressTimer = window.setTimeout(function () {
+      pressTimer = null;
+      pressing = false;
+      title.classList.remove('pressing');
+      openCode();
+    }, 700);
+  }
+  function movePress(e) {
+    if (!pressing) return;
+    var p = (e && e.touches && e.touches[0]) || e || {};
+    if (Math.abs((p.clientX || 0) - startX) > 14 || Math.abs((p.clientY || 0) - startY) > 14) cancelPress();
+  }
+
+  if (window.PointerEvent) {
+    title.addEventListener('pointerdown', startPress);
+    title.addEventListener('pointermove', movePress);
+    title.addEventListener('pointerup', cancelPress);
+    title.addEventListener('pointercancel', cancelPress);
+    title.addEventListener('pointerleave', cancelPress);
+  } else {
+    title.addEventListener('mousedown', startPress);
+    title.addEventListener('mousemove', movePress);
+    title.addEventListener('mouseup', cancelPress);
+    title.addEventListener('mouseleave', cancelPress);
+    title.addEventListener('touchstart', startPress, { passive: true });
+    title.addEventListener('touchmove', movePress, { passive: true });
+    title.addEventListener('touchend', cancelPress);
+    title.addEventListener('touchcancel', cancelPress);
+  }
+  title.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  pad.addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== pad && el.tagName !== 'BUTTON') el = el.parentNode;
+    if (!el || el === pad) return;
+    if (el.getAttribute('data-digit') !== null) pushDigit(el.getAttribute('data-digit'));
+    else if (el.getAttribute('data-act') === 'back') backspace();
+    else if (el.getAttribute('data-act') === 'ok') submitCode();
+  });
+  d.getElementById('maintCodeCancel').addEventListener('click', closeCode);
+  d.getElementById('maintConfirmCancel').addEventListener('click', function () {
+    confirmModal.hidden = true;
+    confirmErr.textContent = '';
+  });
+  d.getElementById('maintConfirmOk').addEventListener('click', function () {
+    confirmErr.textContent = '';
+    if (!window.MimuPQ || !unlockEnvelope) {
+      confirmErr.textContent = '解锁模块未就绪，请刷新页面重试';
+      return;
+    }
+    var ok = false;
+    try { ok = window.MimuPQ.unlock(unlockEnvelope); } catch (e) { ok = false; }
+    if (!ok) {
+      confirmErr.textContent = '校验失败，请重试';
+      return;
+    }
+    unlockEnvelope = null;
+    confirmModal.hidden = true;
+    codeModal.hidden = true;
+    gate.hidden = true;
+    lock(false);
+  });
+  [codeModal, confirmModal].forEach(function (m) {
+    m.addEventListener('click', function (e) {
+      if (e.target !== m) return;
+      if (m === codeModal) closeCode();
+      else { confirmModal.hidden = true; confirmErr.textContent = ''; }
+    });
+  });
+  d.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!codeModal.hidden) closeCode();
+      if (!confirmModal.hidden) { confirmModal.hidden = true; confirmErr.textContent = ''; }
+      return;
+    }
+    if (!codeModal.hidden) {
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pushDigit(e.key); }
+      else if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
+      else if (e.key === 'Enter') { e.preventDefault(); submitCode(); }
+    }
+  });
+})();
+</script>
+
+<!-- 内联图标 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.2-6-2.7m12 5.2v-3.3c0-.9.1-1.3-.4-1.8 2.6-.3 5.4-1.3 5.4-5.8a4.5 4.5 0 0 0-1.2-3.1 4.1 4.1 0 0 0-.1-3.1s-1-.3-3.3 1.2a11.4 11.4 0 0 0-6 0C7 1.1 6 1.4 6 1.4a4.1 4.1 0 0 0-.1 3.1A4.5 4.5 0 0 0 4.7 7.7c0 4.5 2.8 5.5 5.4 5.8-.5.5-.5 1-.4 1.8v3.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
+  <symbol id="i-island" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M7 12h4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4.5A4.5 4.5 0 0 0 21 7.5C21 5 16.9 3 12 3z"/><circle cx="7.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="6.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 9l3 3-3 3M12.5 15H17"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.8-3.2 7.9-8 9-4.8-1.1-8-4.2-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-glass" viewBox="0 0 24 24"><path d="M12 3C8.2 7.1 7 10 7 13.2A5 5 0 0 0 17 13.2C17 10 15.8 7.1 12 3z"/><path d="M10 14.5a2.2 2.2 0 0 0 2 2"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 8.5a14 14 0 0 1 18 0M6.5 12a9 9 0 0 1 11 0M10 15.5a4 4 0 0 1 4 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7V5z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</svg>
+
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="topbar" id="topbar">
   <div class="wrap">
-    <a class="logo" href="#top">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--p)"/><path d="M9 22V10.5l7 7 7-7V22" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>MIMU Pro</span>
-    </a>
-    <span class="tag" id="verTag">3.0.9</span>
-    <nav class="nav" id="nav">
-      <a href="#why">目标</a>
-      <a href="#ability">功能</a>
-      <a href="#faces">界面</a>
-      <a href="#tech">实现</a>
-      <a href="#install">安装</a>
-      <a href="#faq">问答</a>
-      <a href="#logs">记录</a>
+    <nav class="navbar" aria-label="主导航">
+      <a class="brand" href="#top" aria-label="MIMU Pro 首页">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8fe3ff"/><stop offset="1" stop-color="#a29bff"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.2)"/><circle cx="16" cy="16" r="10.5" fill="url(#lg)" fill-opacity=".24" stroke="url(#lg)" stroke-width="1.2"/><path d="M10.5 21.5v-10l5.5 5.5 5.5-5.5v10" fill="none" stroke="#f5f7ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>MIMU Pro</span><small id="navVer">3.1.2</small>
+      </a>
+      <div class="navlinks" id="navlinks">
+        <a href="#glass">液态玻璃</a>
+        <a href="#features">能力</a>
+        <a href="#faces">界面</a>
+        <a href="#craft">原则</a>
+        <a href="#install">安装</a>
+        <a href="#faq">问答</a>
+      </div>
+      <a class="nav-cta" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
+        <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg>下载
+      </a>
     </nav>
-    <a class="btn btn-p" id="dlTop" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">下载</a>
   </div>
 </header>
 
 <main id="top">
 
-  <!-- ══ 头屏 ══ -->
-  <div class="hero">
-    <div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="wrap">
-      <div>
-        <span class="eyebrow"><i>◆</i>Android 8.1 · 智能手表 · GPLv3 + AI 限制</span>
-        <h1>让智能手表的系统能力，<br><em>真正可用</em>。</h1>
-        <p class="lead">
-          MIMU Pro 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件。
-          它在系统进程内做轻量注入，把性能调度、充电、护眼、通知、主题与市场统一到一块 368×448 的屏幕上，
-          并提供三套可随时切换的界面。
-        </p>
-        <div class="cta">
-          <a class="btn btn-p" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest">下载最新版本</a>
-          <a class="btn btn-g" href="https://github.com/Criwoma/MIMU-Pro">查看源代码</a>
-          <span class="meta" id="verMeta">正在获取版本信息…</span>
+  <!-- ══════════ 头屏 ══════════ -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="pill"><span class="dot"></span>MIMU UI · Android 8.1 · 3.1.2</span>
+        <h1><span>把锁死的手表系统，</span><span class="grad-text">重新打开。</span></h1>
+        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>本地增强套件</b>。在 368×448 的腕上屏幕里，接入青音液态玻璃、灵动岛、系统增强与三套可切换界面。</p>
+        <div class="cta-row">
+          <a class="btn btn-main" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg><span id="dlLabel">下载 3.1.2</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/Criwoma/MIMU-Pro" target="_blank" rel="noopener">
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-github"/></svg>查看源代码
+          </a>
+          <span class="release-note" id="relNote">GPLv3 + AI 限制 · 约 3.2 MB</span>
         </div>
-
-        <div class="stats">
-          <div><b data-count="16">16</b><span>项功能</span></div>
-          <div><b data-count="3">3</b><span>套界面</span></div>
-          <div><b data-count="0">0</b><span>行为采集</span></div>
-          <div><b>GPLv3 + AI</b><span>许可协议</span></div>
+        <div class="hero-facts">
+          <div><b>3</b><span>套界面</span></div>
+          <div><b>HIGH</b><span>青音液态玻璃</span></div>
+          <div><b>0</b><span>统计 SDK</span></div>
+          <div><b>43</b><span>versionCode</span></div>
         </div>
       </div>
 
-      <div class="side">
-        <div class="watch">
-          <div class="face"><div class="hand"></div><div class="cap"></div></div>
-          <span class="lbl">368×448 · 184dpi</span>
+      <div class="stage" id="stage">
+        <div class="stage-glow" aria-hidden="true"></div>
+        <div class="watch-zone" id="watchZone">
+          <div class="strap top" aria-hidden="true"></div>
+          <div class="strap bottom" aria-hidden="true"></div>
+          <div class="watch" aria-label="MIMU Pro 真机实拍">
+            <div class="crown" aria-hidden="true"></div>
+            <div class="screen">
+              <img class="shot on" data-view="control" src="assets/shots/qs.png" alt="真机实拍：青音液态玻璃控制中心">
+              <img class="shot" data-view="mimux" src="assets/shots/app-liquid.png" alt="真机实拍：MIMU Pro 液态外观">
+              <img class="shot" data-view="notify" src="assets/shots/notify.png" alt="真机实拍：青音液态玻璃通知栏">
+            </div>
+          </div>
         </div>
-        <div class="panel">
-          <div class="panel-h"><span class="dot"></span>设备信息</div>
-          <table>
-            <tr><td>系统</td><td>MIMU UI 2.1.1</td></tr>
-            <tr><td>内核版本</td><td>Android 8.1</td></tr>
-            <tr><td>运行条件</td><td>需 Root 与模块框架</td></tr>
-            <tr><td>安装包</td><td id="apkName">—</td></tr>
-          </table>
+        <div class="preview-tabs" role="tablist" aria-label="手表界面预览切换">
+          <button role="tab" aria-selected="true" data-target="control">控制中心</button>
+          <button role="tab" aria-selected="false" data-target="mimux">MIMUX</button>
+          <button role="tab" aria-selected="false" data-target="notify">通知</button>
         </div>
+        <div class="preview-caption" id="previewCaption">真机实拍 · 青音液态玻璃控制中心</div>
       </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 关键词带 ══════════ -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>青音液态玻璃 3.0.1</span><span>灵动岛</span><span>系统界面增强</span><span>主题中心</span><span>设置注入与搜索</span><span>三套界面</span><span>368×448 重排</span>
+      <span>青音液态玻璃 3.0.1</span><span>灵动岛</span><span>系统界面增强</span><span>主题中心</span><span>设置注入与搜索</span><span>三套界面</span><span>368×448 重排</span>
     </div>
   </div>
 
-  <hr class="hr">
-
-  <!-- ══ 设计目标 ══ -->
-  <section id="why">
+  <!-- ══════════ 01 青音液态玻璃 ══════════ -->
+  <section class="section glass-sec" id="glass">
     <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">01 / 设计目标</span>
-        <h2>系统能力已经具备，缺的是入口与适配</h2>
-        <span class="d">模块只在需要的进程内注入，退出应用即恢复原状。</span>
+      <div class="sec-head reveal">
+        <span class="kicker">01 / QYIN LIQUID GLASS</span>
+        <h2>这一次，把真的液态玻璃<br>装进整块手表。</h2>
+        <p>基于 <b>青音液态玻璃 3.0.1</b> 重写整套玻璃层。控制中心、通知栏与应用内「液态外观」共享同一种材质语言：背景保持原样，玻璃只负责折射、模糊与悬浮。</p>
       </div>
 
-      <div class="why">
-        <div class="card reveal" style="--i:0">
-          <h3>把分散的能力收进一个入口</h3>
-          <p>性能档、充电电流、护眼色温在底层都有对应节点，系统界面却没有提供开关。
-             本应用把这些节点接到同一处：能写入就写入，写入失败则明确置灰，不伪装成功。</p>
+      <div class="glass-layout">
+        <div class="glass-copy glass reveal" style="--i:0">
+          <div>
+            <span class="badge">Qyin Liquid Glass 3.0.1 · HIGH</span>
+            <h3>不是描一圈白边，<br>而是让背景真的透过来。</h3>
+            <p>旧版毛玻璃已整体移除。新玻璃实时读取屏幕背景，随控制中心滚动与内容变化更新折射；应用内开启「液态外观」后，底栏自动切为悬浮态，按钮、卡片与搜索一起变成液态。</p>
+            <ul class="glass-points">
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>控制中心磁贴、亮度与音量滑杆统一青音玻璃材质</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>通知卡片改为 24dp 大圆角玻璃，状态栏图标收进一颗青音玻璃胶囊</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>去掉旧版假高光与外圈亮边；最高档画质、实时背景采样</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>应用外观新增「液态外观」开关，悬浮底栏由青音玻璃重做</span></li>
+            </ul>
+          </div>
+          <div class="credit-line">
+            <span>材质来自青音液态玻璃 · MIT</span>
+            <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">github.com/Qyin24/qyin-liquid-glass</a>
+          </div>
         </div>
-        <div class="card reveal" style="--i:1">
-          <h3>围绕 368×448 重新排版</h3>
-          <p>屏幕宽度有限，四角还有圆弧裁切，直接缩放手机布局会导致文字发糊、控件难以点中。
-             三套界面均为小屏原生设计，重新确定了字号、行高与触控区域。</p>
-        </div>
-        <div class="card reveal" style="--i:2">
-          <h3>三套界面共用一份功能清单</h3>
-          <p>通知、主题、市场、向导等功能项由同一份清单驱动，三套界面互为镜像，
-             不会出现“这套有、切换后找不到”的情况；每项功能独立开关，关闭即停止注入。</p>
-        </div>
-      </div>
 
-      <div class="kva reveal">
-        <div><b>01</b><span>不采集数据：未集成统计或崩溃上报 SDK，联网仅用于版本检查、市场与主题清单。</span></div>
-        <div><b>02</b><span>不修改系统分区：全部改动在运行时生效，重启后恢复系统原始状态。</span></div>
-        <div><b>03</b><span>可随时关闭：每项能力均有独立开关，关闭后进程内不再安装对应钩子。</span></div>
+        <div class="qg-lab reveal" id="glassLab" style="--i:1" aria-label="青音液态玻璃网页运行时演示">
+          <canvas id="labScene" aria-hidden="true"></canvas>
+          <div class="lab-tag"><span>QYIN WEB RUNTIME / LIVE REFRACTION</span><span>3.0.1 · STANDARD</span></div>
+          <div class="lab-stack">
+            <div class="lab-card" id="labCard">
+              <div class="top"><div><span>液态外观 / APPEARANCE</span><strong>悬浮底栏已开启</strong></div><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><use href="#i-glass"/></svg></div>
+              <small>本站直接运行青音液态玻璃 3.0.1 网页运行时：真实画布取样、折射与按压形变。</small>
+            </div>
+            <div class="lab-controls">
+              <button class="lab-btn" id="labBtn" type="button"><svg class="ico" viewBox="0 0 24 24"><use href="#i-glass"/></svg>按压玻璃</button>
+              <div class="lab-slider"><input id="labRange" type="range" min="0" max="100" value="68" aria-label="亮度"></div>
+              <label class="lab-switch"><input id="labSwitch" type="checkbox" checked> 液态外观</label>
+            </div>
+          </div>
+          <div class="lab-caption"><span><b>玻璃只改变光的路径</b><br>画布背景持续流动，镜片取样实时刷新</span><span style="text-align:right;font-family:var(--mono)">QYIN 3.0.1 · MIT<br>ANDROID 8.1 / 368 × 448</span></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <hr class="hr">
-
-  <!-- ══ 功能 ══ -->
-  <section id="ability">
+  <!-- ══════════ 02 能力 ══════════ -->
+  <section class="section" id="features">
     <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">02 / 功能</span>
-        <h2>十六项功能，四个分类</h2>
-        <span class="d">标记「实验」的功能已归入「设置 → 实验性」：这些选项通常不能正常使用，开发者正在排查。</span>
+      <div class="sec-head reveal">
+        <span class="kicker">02 / CAPABILITIES</span>
+        <h2>把分散的系统能力，<br>收进腕上的一个入口。</h2>
+        <p>从性能调度到灵动岛，从设置注入到主题工作台。每一项都有独立开关，关闭即停止注入；全部在本机完成。</p>
       </div>
 
-      <div class="grid">
-        <div class="card wide reveal" style="--i:0"><div class="ico">◆</div><h3>三套界面</h3>
-          <p>MIMUX、手表适配版、AI 自绘版三套界面可随时切换；功能项共用同一份清单，切换后不缺失任何一项。</p></div>
-        <div class="card reveal" style="--i:1"><div class="ico">◆</div><h3>主题中心</h3>
-          <p>内置主题与已安装主题点选即生效，支持导入主题包；深浅色、壁纸与玻璃效果一并跟随。</p></div>
-        <div class="card reveal" style="--i:2"><div class="ico">◆</div><h3>灵动通知</h3>
-          <p>通知以胶囊形式显示在状态栏区域，支持媒体进度与自定义背景，可限制显示条数。</p></div>
-        <div class="card reveal" style="--i:3"><div class="ico">◆</div><h3>侧边栏</h3>
-          <p>从屏幕边缘热区唤出应用快捷栏，支持白名单管理，不占用桌面空间。</p></div>
-        <div class="card reveal" style="--i:4"><div class="ico">◆</div><h3>性能三档</h3>
-          <p>提供节能、均衡、高性能三档，按设备实际最高频率调度，随负载升降，不强制锁频。</p></div>
-        <div class="card reveal" style="--i:5"><div class="ico">◆</div><h3>快充加速</h3>
-          <p>通过充电芯片节点提高目标电流，提供四档可选；节点不可写时在界面上明确置灰。</p></div>
-        <div class="card reveal" style="--i:6"><div class="ico">◆</div><h3>护眼模式</h3>
-          <p>全屏琥珀色遮罩，不依赖硬件色彩矩阵，提供六档浓度可调。</p></div>
-        <div class="card reveal" style="--i:7"><div class="ico">◆</div><h3>无线投屏</h3>
-          <p>读取无线显示状态与已发现设备，连接交由系统投屏页面完成，兼容 Miracast。</p></div>
-        <div class="card reveal" style="--i:8"><div class="ico">◆</div><h3>市场</h3>
-          <p>应用与主题统一下载；清单、安装包与投稿状态全部由 Cloudflare Pages（mimu-market.pages.dev）+ KV 边缘托管并缓存，不可用时直接提示「仓库不可用」；支持刷新清单、应用内投稿，经审核后上架。</p></div>
-        <div class="card reveal" style="--i:9"><div class="ico">◆</div><h3>使用向导</h3>
-          <p>浮空助手引导：打开后助手从屏幕中央飞至右下角停靠，依次定位并讲解界面、权限、侧边栏与市场四步；
-             支持上一步、下一步与跳过，进入权限步骤时自动检查并拉起系统授权窗口。</p></div>
-        <div class="card reveal" style="--i:10"><div class="ico">◆</div><h3>Root 校验</h3>
-          <p>启动时在后台检测 Root 权限；未获取或未授予本应用时弹窗拦截并提示无法使用，
-             仅提供「重新检测」与「退出应用」。</p></div>
-        <div class="card reveal" style="--i:11"><div class="ico">◆</div><h3>实验性</h3>
-          <p>设置中的独立入口，集中放置步数改写等尚不成熟的能力；入口下方标注
-             「实验性选项通常不能正常使用，开发者正在努力排查」。</p>
-          <span class="flag">实验</span></div>
-        <div class="card reveal" style="--i:12"><div class="ico">◆</div><h3>权限询问窗</h3>
-          <p>将系统授权弹窗替换为深色卡片与整宽胶囊按钮；授权流程仍由系统原生逻辑完成。</p>
-          <span class="flag">实验</span></div>
-        <div class="card reveal" style="--i:13"><div class="ico">◆</div><h3>步数改写</h3>
-          <p>已归入「设置 → 实验性」；改写计步应用最近七天的记录，目标步数保持不变，进度圆环随之更新。</p>
-          <span class="flag">实验</span></div>
-        <div class="card reveal" style="--i:14"><div class="ico">◆</div><h3>无障碍守护</h3>
-          <p>当系统自动关闭无障碍服务时，在写入点拦截并写回原值，同时记录完整调用栈。</p></div>
-        <div class="card reveal" style="--i:15"><div class="ico">◆</div><h3>诊断与作用域</h3>
-          <p>提供注入自检、堆栈抓取与通知测试；作用域页列明需要注入的进程，可一键跳转至模块框架。</p></div>
+      <div class="bento">
+        <article class="b-card glass c1 reveal" style="--i:0">
+          <div class="b-icon"><svg class="ico"><use href="#i-island"/></svg></div>
+          <h3>灵动岛</h3>
+          <p>苹果灵动岛形态的自绘胶囊，通知、媒体、充电与相机统一接管。按 ID 智能去重，充电与充满各有过渡动画；相机调用时亮起黄点，退出立即收回。</p>
+          <div class="mini-tags"><span>实时模糊</span><span>相机黄点</span><span>ID 去重</span></div>
+        </article>
+
+        <article class="b-card glass c2 reveal" style="--i:1">
+          <div class="b-icon"><svg class="ico"><use href="#i-sliders"/></svg></div>
+          <h3>系统界面增强</h3>
+          <p>重做亮度与音量滑杆、圆角通知样式，并把青音液态玻璃接入控制中心与通知栏。控制中心状态栏图标收进一颗青音玻璃胶囊，通知栏的时间与电量各有一颗独立胶囊；下拉、滚动时背景折射实时跟随。</p>
+          <div class="mini-tags"><span>控制中心</span><span>通知栏</span><span>亮度 / 音量</span></div>
+        </article>
+
+        <article class="b-card glass c4 reveal" style="--i:0">
+          <div class="b-icon"><svg class="ico"><use href="#i-layers"/></svg></div>
+          <h3>三套界面</h3>
+          <p>MIMUX、手表适配版与 AI 风格共用一份功能清单，随时切换、不缺功能。</p>
+          <div class="mini-tags"><span>MIMUX</span><span>手表适配</span><span>AI 风格</span></div>
+        </article>
+
+        <article class="b-card glass c6 reveal" style="--i:1">
+          <div class="b-icon"><svg class="ico"><use href="#i-bolt"/></svg></div>
+          <h3>性能与充电</h3>
+          <p>节能 / 均衡 / 高性能三档按负载自适应；快充节点四档可调，支持激进模式电流突变提醒。</p>
+          <div class="mini-tags"><span>三档性能</span><span>快充</span></div>
+        </article>
+
+        <article class="b-card glass c7 reveal" style="--i:2">
+          <div class="b-icon"><svg class="ico"><use href="#i-palette"/></svg></div>
+          <h3>主题工作台</h3>
+          <p>12 套内置主题、自由调色的主题制作器、<code>.mimu-theme</code> 导入导出与动态壁纸，深色浅色一键切换。</p>
+          <div class="mini-tags"><span>12 套主题</span><span>主题包</span><span>动态壁纸</span></div>
+        </article>
+
+        <article class="b-card glass c8 reveal" style="--i:0">
+          <div class="b-icon"><svg class="ico"><use href="#i-search"/></svg></div>
+          <h3>设置注入与搜索</h3>
+          <p>在系统设置中注入 MIMU Pro 入口与独立搜索页入口，搜索设置项后可直达对应设置页。</p>
+          <div class="mini-tags"><span>系统设置</span><span>独立搜索页</span></div>
+        </article>
+
+        <article class="b-card glass c9 reveal" style="--i:1">
+          <div class="b-icon"><svg class="ico"><use href="#i-terminal"/></svg></div>
+          <h3>Root 工具箱</h3>
+          <p>Root 控制台、文件浏览器、权限自动检查与使用向导，一次配齐。</p>
+          <div class="mini-tags"><span>Shell</span><span>文件</span></div>
+        </article>
       </div>
     </div>
   </section>
 
-  <hr class="hr">
-
-  <!-- ══ 界面 ══ -->
-  <section id="faces" class="alt">
+  <!-- ══════════ 03 界面 ══════════ -->
+  <section class="section" id="faces">
     <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">03 / 界面</span>
-        <h2>同一台设备，三种界面风格</h2>
-        <span class="d">切换即时生效，无需重启；三套界面共用同一份功能清单与页面实现。</span>
+      <div class="sec-head reveal">
+        <span class="kicker">03 / REAL SCREENSHOTS</span>
+        <h2>真机实拍，<br>不画示意图。</h2>
+        <p>以下全部来自 368×448 真机直接截屏：青音液态玻璃控制中心、开启「液态外观」后的应用界面，以及桌面与灵动岛。</p>
       </div>
 
       <div class="faces">
-        <div class="face reveal" style="--i:0">
-          <div class="screen"><i class="t"></i><i class="w70"></i><i></i><i class="w45"></i><i class="w70"></i><div class="chip"></div></div>
-          <h4>MIMUX</h4>
-          <p>基于开源 Miuix 组件库构建：分组卡片、系统化开关与统一强调色，
-             控件尺寸与间距针对手表屏幕密度重新调整。</p>
-          <span class="who">Miuix · 默认</span>
-        </div>
-        <div class="face reveal" style="--i:1">
-          <div class="screen v2"><i></i><i></i><i></i><i></i></div>
-          <h4>手表适配版</h4>
-          <p>以深色大行与圆角卡片为主，增大行高与触控目标，
-             更适合小屏单手操作。</p>
-          <span class="who">深色 · 单手操作</span>
-        </div>
-        <div class="face reveal" style="--i:2">
-          <div class="screen v3"><div class="ring"></div><i class="w45"></i></div>
-          <h4>AI 自绘版</h4>
-          <p>浅色留白布局，通过字号建立信息层级，底部浮动导航，
-             侧重于信息阅读效率。</p>
-          <span class="who">浅色 · 阅读优先</span>
-        </div>
+        <article class="face-card glass real reveal" style="--i:0">
+          <div class="face-shot real">
+            <div class="shot-frame"><img src="assets/shots/qs.png" alt="真机实拍：青音液态玻璃控制中心"></div>
+            <span class="shot-label">真机实拍 · 控制中心</span>
+          </div>
+          <div class="face-body">
+            <h3>青音液态玻璃</h3>
+            <p>控制中心磁贴实时取样桌面层：内部磨砂、边缘折射，无白圈、无假高光；背景滚动时跟着重算。</p>
+            <div class="face-meta">QYIN 3.0.1 · HIGH · LIVE CAPTURE</div>
+          </div>
+        </article>
+
+        <article class="face-card glass real reveal" style="--i:1">
+          <div class="face-shot real">
+            <div class="shot-frame"><img src="assets/shots/app-liquid.png" alt="真机实拍：MIMU Pro 液态外观"></div>
+            <span class="shot-label">真机实拍 · 液态外观</span>
+          </div>
+          <div class="face-body">
+            <h3>应用内液态外观</h3>
+            <p>外观页开启「液态外观」后，卡片、按钮与悬浮底栏统一切换为青音玻璃；底栏自动悬浮，不再压平在屏幕底边。</p>
+            <div class="face-meta">MIMUX · LIQUID LOOK · FLOATING DOCK</div>
+          </div>
+        </article>
+
+        <article class="face-card glass real reveal" style="--i:2">
+          <div class="face-shot real">
+            <div class="shot-frame"><img src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛"></div>
+            <span class="shot-label">真机实拍 · 桌面与灵动岛</span>
+          </div>
+          <div class="face-body">
+            <h3>桌面与灵动岛</h3>
+            <p>充电、通知与相机状态收进顶部灵动岛；充电胶囊独立 ID 去重，充满与断电之间有收放动画。</p>
+            <div class="face-meta">DYNAMIC ISLAND · 368 × 448</div>
+          </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <hr class="hr">
-
-  <!-- ══ 实现 ══ -->
-  <section id="tech">
+  <!-- ══════════ 04 原则 ══════════ -->
+  <section class="section" id="craft">
     <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">04 / 实现</span>
-        <h2>改动范围与明确不做的事</h2>
-        <span class="d">开源仓库中，每一处注入都附有注释说明原因，包括排查过程中遇到的问题。</span>
+      <div class="sec-head reveal">
+        <span class="kicker">04 / PRINCIPLES</span>
+        <h2>改动只发生在运行时，<br>决定权留在你手里。</h2>
+        <p>所有能力都运行在设备本地。没有账号体系，没有行为采集，也不触碰系统分区。</p>
       </div>
-
-      <div class="tech">
-        <div class="tech-box reveal" style="--i:0">
-          <h3>注入位置</h3>
-          <ul>
-            <li><b>系统设置</b>　注入入口卡片与快捷方式，使工具拥有与系统功能一致的位置。</li>
-            <li><b>系统界面</b>　灵动通知与侧边栏挂载在状态栏窗口；权限窗外观替换位于包安装器。</li>
-            <li><b>system_server</b>　仅在无障碍服务被关闭的写入点拦截，异常情况下一律放行原逻辑。</li>
-            <li><b>计步应用</b>　通过其自身偏好接口改写记录，避免直接修改数据文件被 SELinux 拦截。</li>
-          </ul>
-        </div>
-        <div class="tech-box reveal" style="--i:1">
-          <h3>明确不做</h3>
-          <ul>
-            <li><b>不常驻后台</b>　没有自启动服务与常驻守护进程，退出应用即结束。</li>
-            <li><b>不上传数据</b>　未集成统计与崩溃上报；联网仅用于版本检查、市场与主题清单。</li>
-            <li><b>不修改系统分区</b>　所有改动运行时生效，卸载后系统恢复原样。</li>
-            <li><b>不绕过授权</b>　权限窗仅更换外观，点击「允许」后权限状态仍由系统写入。</li>
-          </ul>
-        </div>
+      <div class="values">
+        <article class="v-card glass reveal" style="--i:0">
+          <span class="num">01 / LOCAL FIRST</span>
+          <h3>不采集数据</h3>
+          <p>未集成统计或崩溃上报 SDK。联网只用于版本检查与主题清单；其余功能完全离线可用。</p>
+        </article>
+        <article class="v-card glass reveal" style="--i:1">
+          <span class="num">02 / RUNTIME ONLY</span>
+          <h3>不修改系统分区</h3>
+          <p>全部注入在运行时生效，不改写 system 分区。卸载模块或重启即可回到系统原始状态。</p>
+        </article>
+        <article class="v-card glass reveal" style="--i:2">
+          <span class="num">03 / YOU DECIDE</span>
+          <h3>可随时关闭</h3>
+          <p>每项能力都有独立开关。关闭后进程内不再安装对应钩子，液态玻璃、灵动岛与界面风格也可一键回退。</p>
+        </article>
       </div>
     </div>
   </section>
 
-  <hr class="hr">
-
-  <!-- ══ 安装 ══ -->
-  <section id="install">
+  <!-- ══════════ 05 安装 ══════════ -->
+  <section class="section" id="install">
     <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">05 / 安装</span>
-        <h2>四步完成安装，重启一次生效</h2>
-        <span class="d">需要设备已获取 Root 并安装模块框架；否则应用无法通过启动校验。</span>
+      <div class="sec-head reveal">
+        <span class="kicker">05 / INSTALL</span>
+        <h2>四步装进手表，<br>重启一次生效。</h2>
+        <p>需要设备已获取 Root 并安装模块框架（如 LSPosed）。MIMU Pro 会在启动时检查 Root 与关键权限。</p>
       </div>
 
-      <div class="install">
+      <div class="install-grid">
         <div class="steps">
-          <div class="step reveal" style="--i:0"><span class="n">1</span><div><h4>下载安装包</h4><p>从 Releases 页面获取最新 APK，发布页同时列出该版本的变更说明。</p></div></div>
-          <div class="step reveal" style="--i:1"><span class="n">2</span><div><h4>安装并首次打开</h4><p>启动时先检测 Root，未授权会弹窗拦截；通过后进入使用向导：浮空助手从屏幕中央飞至右下角，依次定位并讲解界面、权限、侧边栏与市场，权限步骤会自动检查并拉起系统授权窗口。</p></div></div>
-          <div class="step reveal" style="--i:2"><span class="n">3</span><div><h4>在模块框架中启用</h4><p>推荐作用域已写入模块声明，启用时会预先勾选；如未生效，可在「作用域」页查看完整清单。</p></div></div>
-          <div class="step reveal" style="--i:3"><span class="n">4</span><div><h4>重启设备</h4><p>系统界面与设置等进程在开机时加载模块，重启后全部功能才会生效。</p></div></div>
+          <div class="step reveal" style="--i:0"><span class="n">01</span><div><h3>下载并安装 APK</h3><p>从 GitHub Releases 获取最新版本，要求 Android 8.1（API 27）及以上。</p></div></div>
+          <div class="step reveal" style="--i:1"><span class="n">02</span><div><h3>首次打开，完成授权</h3><p>启动时检测 Root；通过后跟随浮空助手向导完成界面、权限与侧边栏引导，并授予通知使用权与悬浮窗。</p></div></div>
+          <div class="step reveal" style="--i:2"><span class="n">03</span><div><h3>在模块框架中启用</h3><p>作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>，也可在应用「作用域」页查看完整清单。</p></div></div>
+          <div class="step reveal" style="--i:3"><span class="n">04</span><div><h3>重启设备，开启系统增强</h3><p>重启后系统进程加载 Hook。进入「系统增强」开启液态玻璃，在「外观」里按需打开液态外观。</p></div></div>
         </div>
 
-        <div class="codewrap reveal" style="--i:1">
-          <div class="ch">检查注入是否成功</div>
-          <pre><span class="c"># 出现 MIMUPro 的行 = 已注入</span>
-<b>adb</b> shell logcat -d | <b>grep</b> MIMUPro
+        <div class="code-card glass reveal" style="--i:1">
+          <div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span>检查注入是否成功</span></div>
+<pre><span class="cm"># 出现 MIMUPro 的行 = 已注入</span>
+adb shell logcat -d | grep MIMUPro
 
-<span class="c"># 期望输出（节选）</span>
-MIMUPro: engine=..., entry=...
-<span class="s">MIMUPro/WalkSteps</span> installed
-<span class="s">MIMUPro/SettingsList</span> installed</pre>
+<span class="cm"># 期望输出（节选）</span>
+<span class="cy">MIMUPro</span>: engine=..., entry=...
+<span class="gr">MIMUPro/SettingsList</span> installed
+<span class="gr">MIMUPro/WalkSteps</span> installed
+<span class="gr">MIMUPro/Glass</span> tiles overlay attached
+<span class="gr">MIMUPro/Glass</span> qyin HIGH lens draw</pre>
+        </div>
+
+        <div class="download-panel glass reveal" style="--i:0">
+          <div>
+            <h3>准备好给你的手表系统增强了吗？</h3>
+            <p id="dlInfo">最新版本 3.1.2 · versionCode 43 · 需要 Root 与模块框架</p>
+          </div>
+          <div class="download-actions">
+            <a class="btn btn-main" id="dlBottom" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
+              <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg>下载最新版本
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/Criwoma/MIMU-Pro" target="_blank" rel="noopener">
+              <svg class="ico" viewBox="0 0 24 24"><use href="#i-github"/></svg>GitHub 仓库
+            </a>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <hr class="hr">
-
-  <!-- ══ 问答 ══ -->
-  <section id="faq">
+  <!-- ══════════ 06 更新记录 ══════════ -->
+  <section class="section" id="logs">
     <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">06 / 常见问题</span>
-        <h2>常见问题解答</h2>
-        <span class="d">其他问题可前往仓库 Issues 反馈，附上设备型号与模块版本有助于更快定位。</span>
+      <div class="sec-head reveal">
+        <span class="kicker">06 / CHANGELOG</span>
+        <h2>更新记录</h2>
+        <p>顶部版本与下载链接会从 GitHub Releases 实时获取；下方保留关键版本摘要。</p>
+      </div>
+
+      <div class="logs" id="logList">
+        <article class="log-row reveal" style="--i:0">
+          <div class="log-meta"><span class="ver">3.1.2</span><time>2026-12-26</time></div>
+          <div class="log-body">
+            <h3>青音液态玻璃接入 · 灵动岛去重 · 系统增强</h3>
+            <p>接入青音液态玻璃 3.0.1，重写控制中心与通知栏玻璃层；应用新增「液态外观」，底栏自动悬浮并改用青音玻璃；灵动岛新增独立 ID 与智能去重，修复充电与相机状态残留；新增提醒、充电加速与快捷控制增强。</p>
+          </div>
+        </article>
+        <article class="log-row reveal" style="--i:1">
+          <div class="log-meta"><span class="ver">3.1.0</span><time>2026-12-19</time></div>
+          <div class="log-body">
+            <h3>灵动岛重写 · 权限窗自绘 · 去无障碍</h3>
+            <p>灵动岛 UI 全新重写，苹果灵动岛形态结合实时抓屏模糊；权限窗改为 Hook 自绘；彻底移除无障碍服务；重写使用向导。</p>
+          </div>
+        </article>
+        <article class="log-row reveal" style="--i:2">
+          <div class="log-meta"><span class="ver">3.0.9</span><time>2026-12-18</time></div>
+          <div class="log-body">
+            <h3>启动校验 · 浮空向导 · 控件统一</h3>
+            <p>新增启动 Root 校验与权限自动检查；使用向导改为浮空助手引导；MIMUX 恢复 Miuix 官方组件；官网新增内核检测与兼容模式。</p>
+          </div>
+        </article>
+        <article class="log-row reveal hidden" style="--i:3">
+          <div class="log-meta"><span class="ver">3.0.2</span><time>2026-12-06</time></div>
+          <div class="log-body">
+            <h3>功能补齐 · 性能修复</h3>
+            <p>补上主题中心与主题制作器；性能档恢复三档；设置冷启动提速并启用代码压缩；权限询问窗改全屏样式；重绘使用向导与权限页。</p>
+          </div>
+        </article>
+      </div>
+      <div class="logs-more reveal"><button class="btn btn-ghost" id="moreLogs" type="button" style="cursor:pointer"><svg class="ico"><use href="#i-plus"/></svg><span>展开更早记录</span></button></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 07 FAQ ══════════ -->
+  <section class="section" id="faq">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="kicker">07 / FAQ</span>
+        <h2>常见问题</h2>
+        <p>更多问题可前往 GitHub Issues 反馈，附上设备型号与版本号能更快定位。</p>
       </div>
 
       <div class="faq reveal">
-        <details>
-          <summary><span class="q">Q1</span>必须要有 Root 吗？<span class="arw">›</span></summary>
-          <p>是。应用启动时会自动检测 Root，没有 Root 或未授予本应用权限时会直接弹窗拦截、无法使用；
-             此外模块需要注入系统进程，没有 Root 与模块框架时各功能不会生效。</p>
+        <details open>
+          <summary><span class="q">Q1</span>必须要有 Root 吗？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">是。应用启动时会自动检测 Root，未授权会直接弹窗拦截；系统设置注入、SystemUI 液态玻璃与灵动岛还需要设备已安装并启用模块框架。</div>
         </details>
         <details>
-          <summary><span class="q">Q2</span>启用模块后部分功能没有生效？<span class="arw">›</span></summary>
-          <p>多数情况与作用域有关：权限窗需要注入包安装器、步数改写需要注入计步应用、灵动通知需要注入系统界面。
-             「设置 → 作用域」中列出了完整清单，并可一键跳转到框架中勾选，勾选后建议重启一次。</p>
+          <summary><span class="q">Q2</span>青音液态玻璃会影响性能吗？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">控制中心玻璃会在拖动时暂停抓帧，松开后恢复；背景只按需采样，并做了像素指纹去重与自适应网格。若设备负载偏高，可在「系统增强」里直接关闭液态玻璃总开关，系统会回退到原生样式。</div>
         </details>
         <details>
-          <summary><span class="q">Q3</span>步数改写会破坏原有记录吗？<span class="arw">›</span></summary>
-          <p>会。它会将最近七天的记录整体写入设定值，原始数据不做备份，关闭改写后也不会自动还原。
-             该功能已归入「设置 → 实验性」，并标注实验性选项通常不能正常使用。
-             目标步数（4600）保持不动，因此进度圆环会随新数值变化，这是为保证显示一致而做的设计。</p>
+          <summary><span class="q">Q3</span>怎么恢复系统原来的界面？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">在「系统增强」中关闭玻璃开关，或在应用外观中关闭「液态外观」，即可回退到原生控制中心、通知栏与普通底栏；模块本身不修改系统分区，卸载并重启后完全恢复。</div>
         </details>
         <details>
-          <summary><span class="q">Q4</span>三套界面可以混合使用吗？<span class="arw">›</span></summary>
-          <p>可以。三套界面随时切换、即时生效，共用同一份功能清单与同一套页面实现，
-             不会出现某一套缺少功能的情况；区别仅在排版与配色。</p>
+          <summary><span class="q">Q4</span>支持哪些设备与系统？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">面向搭载 MIMU UI 的 Android 8.1（API 27）插卡智能手表，优先适配 368×448 分辨率。不同机型对充电、亮度等系统节点支持不同，不可写的功能会在界面中明确置灰。</div>
         </details>
         <details>
-          <summary><span class="q">Q5</span>官网的兼容模式是什么？<span class="arw">›</span></summary>
-          <p>本页面在每次打开时会检测浏览器内核版本。当检测到内核版本过低，或缺少必要的 Web 能力时，
-             会自动进入兼容模式：关闭全部动画、过渡以及新引入的装饰性效果，仅保留静态内容与版本信息；
-             默认不会开启。也可在地址后追加 <code>?compat=1</code> 强制开启，或 <code>?compat=0</code> 关闭。</p>
+          <summary><span class="q">Q5</span>三套界面可以随时切换吗？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">可以。三套界面共用同一份功能清单与页面实现，切换即时生效，不会出现某一套缺少功能的情况；液态外观独立于界面风格，可分别开启。</div>
+        </details>
+        <details>
+          <summary><span class="q">Q6</span>青音液态玻璃是什么协议？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">青音液态玻璃采用 MIT 许可，项目仓库是 <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">Qyin24/qyin-liquid-glass</a>。MIMU Pro 在其 3.0.1 版本基础上接入 Android SystemUI 与 Compose 界面，并在应用内开源致谢中标注。</div>
+        </details>
+        <details>
+          <summary><span class="q">Q7</span>官网兼容模式是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">页面会检测浏览器内核；过旧内核会自动进入轻量模式，关闭重模糊、动画与跟随效果，保留完整内容与下载入口。也可在地址后追加 <code>?compat=1</code> 强制开启，或 <code>?compat=0</code> 关闭。</div>
         </details>
       </div>
     </div>
   </section>
-
-  <hr class="hr">
-
-  <!-- ══ 版本记录 ══ -->
-  <section id="logs" class="alt">
-    <div class="wrap">
-      <div class="sec-h reveal">
-        <span class="k">07 / 版本记录</span>
-        <h2>更新记录</h2>
-        <span class="d">顶部版本信息由 GitHub Releases 实时获取；获取失败时显示下方静态记录。</span>
-      </div>
-      <div class="logs" id="logList">
-        <div class="log reveal">
-          <div class="head"><span class="ver">3.0.9</span><time>2026-12-18</time></div>
-          <div class="body">汇总 3.0.8 与后续改动合并发布：关于页更名为「关于」，开源致谢只保留真实开源仓库；
-使用向导重做为浮空助手引导——助手从屏幕中央飞至右下角落定，定位并讲解四步核心功能，新增跳过按钮；
-新增启动 Root 校验与启动 / 向导权限自动检查；设置新增「实验性」入口并收拢步数改写；
-MIMUX 页面中原本被手写替代的控件恢复为官方组件，开关、标题、分隔线与列表行重新统一；
-应用字体统一使用系统字体，不再自带字体；官网改版并新增浏览器内核检测与兼容模式。</div>
-        </div>
-        <div class="log reveal">
-          <div class="head"><span class="ver">3.0.2</span><time>2026-12-06</time></div>
-          <div class="body">功能补齐与性能修复：两套界面补上主题中心与主题制作器；性能档恢复节能、均衡、高性能三档；
-设置冷启动提速，按进程裁剪钩子并启用代码压缩优化；权限询问窗改为全屏样式；市场接入 GitHub Issues 投稿与审核。</div>
-        </div>
-        <div class="log reveal">
-          <div class="head"><span class="ver">Beta3.0</span><time>2026-12-05</time></div>
-          <div class="body">三套界面统一到同一份功能清单，切换后不再缺页；主题中心、市场与使用向导成形；
-性能档恢复三档并修正取档方向；底栏与设置页按手表屏幕重新排版。</div>
-        </div>
-        <div class="log reveal">
-          <div class="head"><span class="ver">Beta2.8.1</span><time>2026-11-29</time></div>
-          <div class="body">修复版本：不新增功能，集中处理上一版遗留问题（版本比较、设置搜索、灵动通知显示条件）。</div>
-        </div>
-        <div class="log reveal">
-          <div class="head"><span class="ver">Beta2.2</span><time>2026-11-29</time></div>
-          <div class="body">修复更新识别并重做设置搜索；将「关于」与「诊断」合并为一页，避免同类信息分散在多个入口。</div>
-        </div>
-        <div class="log reveal">
-          <div class="head"><span class="ver">Beta1</span><time>2026-11-29</time></div>
-          <div class="body">首个公开发行版本（v1.0-beta1）：性能调度、快充加速、护眼、投屏、无障碍守护、设置注入、侧边栏与市场；
-三套可切换界面自此起步。当时以 GPL-3.0 开源；当前版本为 GPLv3 + AI 使用限制。</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <div class="tail">
-    <div class="wrap">
-      <div class="notice reveal">
-        <b>许可与风险提示。</b>本项目以 GNU GPL v3 为基础并附加 AI 使用限制（基于 MITNC），具体条款以 LICENSE 与 AI-RESTRICTION.md 为准。
-        模块会注入系统进程，请自行评估风险；遇到问题时先查看「作用域」页与运行日志，
-        反馈时附上设备型号与模块版本有助于更快定位。
-      </div>
-      <div class="foot">
-        <span>© 2026 MIMU Pro Contributors</span>
-        <a href="https://github.com/Criwoma/MIMU-Pro">GitHub</a>
-        <a href="https://github.com/Criwoma/MIMU-Pro/releases">Releases</a>
-        <span class="compat-note" id="compatNote" hidden></span>
-        <span class="sp">GPLv3 + AI 限制</span>
-      </div>
-    </div>
-  </div>
-
 </main>
 
+<footer>
+  <div class="wrap">
+    <div class="foot-main">
+      <div class="foot-brand">
+        <a class="brand" href="#top">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8fe3ff"/><stop offset="1" stop-color="#a29bff"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.2)"/><circle cx="16" cy="16" r="10.5" fill="url(#lg2)" fill-opacity=".24" stroke="url(#lg2)" stroke-width="1.2"/><path d="M10.5 21.5v-10l5.5 5.5 5.5-5.5v10" fill="none" stroke="#f5f7ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>MIMU Pro</span>
+        </a>
+        <p>面向 MIMU UI 智能手表的本地增强套件。<br>把系统能力交还给腕上的小屏幕。</p>
+      </div>
+      <div class="foot-col">
+        <h4>PROJECT</h4>
+        <a href="https://github.com/Criwoma/MIMU-Pro" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/Criwoma/MIMU-Pro/releases" target="_blank" rel="noopener">版本发布</a>
+        <a href="https://github.com/Criwoma/MIMU-Pro/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="https://github.com/Criwoma" target="_blank" rel="noopener">作者主页</a>
+      </div>
+      <div class="foot-col">
+        <h4>GLASS &amp; LICENSE</h4>
+        <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">青音液态玻璃 · Qyin24</a>
+        <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/LICENSE" target="_blank" rel="noopener">GPL v3 + AI 使用限制</a>
+        <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">青音液态玻璃 · MIT 原仓库</a>
+      </div>
+    </div>
+    <div class="credits">
+      <h4>OPEN SOURCE CREDITS · 开源致谢</h4>
+      <p class="credit-note">MIMU Pro 的实现与参考离不开以下开源项目。各项目版权归原作者所有，许可协议以各自仓库为准；完整清单与应用内「关于 · 开源致谢」保持一致。</p>
+      <div class="credit-grid">
+        <a href="https://github.com/miuix-kotlin-multiplatform/miuix" target="_blank" rel="noopener"><b>miuix for Compose</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX AppCompat</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener"><b>青音液态玻璃 Qyin Liquid Glass</b><span>MIT</span></a>
+        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>Jetpack Compose</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX Activity</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX Lifecycle · SavedState</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/google/material-design-icons" target="_blank" rel="noopener"><b>Material Icons Extended</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/JetBrains/kotlin" target="_blank" rel="noopener"><b>Kotlin Standard Library</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/Kotlin/kotlinx.coroutines" target="_blank" rel="noopener"><b>kotlinx-coroutines</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>Wear Compose</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/HighCapable/YukiHookAPI" target="_blank" rel="noopener"><b>YukiHookAPI</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/rovo89/XposedBridge" target="_blank" rel="noopener"><b>XposedBridge API</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/libxposed/api" target="_blank" rel="noopener"><b>libxposed API</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/aosp-mirror/platform_frameworks_base" target="_blank" rel="noopener"><b>AOSP · Android 8.1 framework</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/aosp-mirror/platform_frameworks_av" target="_blank" rel="noopener"><b>AOSP · frameworks/av/wifi-display</b><span>Apache-2.0</span></a>
+        <a href="https://github.com/infiniteflux/Flux_Mirror" target="_blank" rel="noopener"><b>Flux Mirror</b><span>GPL-3.0</span></a>
+      </div>
+    </div>
+    <div class="foot-note"><b>青音液态玻璃致谢：</b>青音液态玻璃（Qyin Liquid Glass）由 Qyin24 独立开发并以 MIT 许可开源；MIMU Pro 在其公开版本基础上完成 Android SystemUI 与 Compose 端的接入与适配，谨向原作者致谢。</div>
+    <div class="foot-note"><b>许可与风险提示：</b>本项目以 GNU GPL v3 为基础并附加 AI 使用限制（基于 MITNC），具体以仓库 LICENSE 与 AI-RESTRICTION.md 为准。模块会注入系统进程，请自行评估风险；反馈时附上设备型号与版本号有助于更快定位。</div>
+    <div class="foot-bottom">
+      <span>© <span id="year">2026</span> MIMU Pro Contributors</span>
+      <span>以 GPL v3 + AI 使用限制开源 · 感谢所有开源作者</span>
+      <span class="sp" id="compatNote" hidden></span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/qyin/core.js"></script>
+<script src="assets/qyin/optics.js"></script>
+<script src="assets/qyin/surface.js"></script>
+<script src="assets/qyin/button.js"></script>
+<script src="assets/qyin/track.js"></script>
+<script src="assets/qyin/slider.js"></script>
+<script src="assets/qyin/switch.js"></script>
 <script>
-/* 阅读进度 + 当前章节高亮（纯滚动监听，兼容模式同样可用） */
 (function () {
-  var prog = document.getElementById('prog');
-  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
-  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  var lite = window.MIMU_LITE;
+  var d = document;
 
-  function onScroll() {
-    var h = document.documentElement;
-    var max = h.scrollHeight - h.clientHeight;
-    var y = h.scrollTop || document.body.scrollTop || 0;
-    var p = max > 0 ? y / max : 0;
-    if (prog) prog.style.width = (p * 100).toFixed(2) + '%';
+  /* 顶栏滚动态 */
+  var topbar = d.getElementById('topbar');
+  function onScrollTop() { if (topbar) topbar.classList.toggle('scrolled', (window.scrollY || 0) > 16); }
+  window.addEventListener('scroll', onScrollTop, { passive: true });
+  onScrollTop();
 
-    var idx = -1;
-    secs.forEach(function (s, i) { if (s && s.offsetTop <= y + 90) idx = i; });
-    links.forEach(function (a, i) { a.classList.toggle('on', i === idx); });
-  }
-  document.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  onScroll();
-})();
-</script>
+  /* 年份 */
+  var yr = d.getElementById('year'); if (yr) yr.textContent = String(new Date().getFullYear());
 
-<script>
-/* 新引入的动效（仅 html.anim 生效；兼容模式下整段逻辑跳过） */
-(function () {
-  var compat = window.MIMU_COMPAT && window.MIMU_COMPAT.on;
-
-  /* 页脚兼容模式提示 */
-  var note = document.getElementById('compatNote');
-  if (compat && note) {
-    note.hidden = false;
-    note.textContent = '兼容模式已开启' + (window.MIMU_COMPAT.reason ? '（' + window.MIMU_COMPAT.reason + '）' : '');
+  /* 轻量模式提示 */
+  if (lite) {
+    var note = d.getElementById('compatNote');
+    if (note) { note.hidden = false; note.textContent = '轻量模式'; }
   }
 
-  if (compat) return;
-
-  /* 滚动显现：进入视口后添加 .in */
-  var items = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
+  /* 导航当前章节高亮 */
+  var navLinks = Array.prototype.slice.call(d.querySelectorAll('#navlinks a'));
+  if (!lite && 'IntersectionObserver' in window) {
+    var secMap = {};
+    navLinks.forEach(function (a) {
+      var s = d.querySelector(a.getAttribute('href'));
+      if (s) secMap[s.id] = a;
+    });
+    var navIO = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
         if (en.isIntersecting) {
-          en.target.classList.add('in');
-          io.unobserve(en.target);
+          navLinks.forEach(function (a) { a.classList.remove('active'); });
+          if (secMap[en.target.id]) secMap[en.target.id].classList.add('active');
         }
       });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    items.forEach(function (el) { io.observe(el); });
-  } else {
-    items.forEach(function (el) { el.classList.add('in'); });
+    }, { rootMargin: '-32% 0px -58% 0px' });
+    Object.keys(secMap).forEach(function (id) { navIO.observe(d.getElementById(id)); });
   }
 
-  /* 头屏数字滚动 */
-  var nums = Array.prototype.slice.call(document.querySelectorAll('.stats b[data-count]'));
-  nums.forEach(function (el) {
-    var target = parseInt(el.getAttribute('data-count'), 10) || 0;
-    if (target === 0) { el.textContent = '0'; return; }
-    var start = null, dur = 900;
-    function step(ts) {
-      if (start === null) start = ts;
-      var t = Math.min(1, (ts - start) / dur);
-      var eased = 1 - Math.pow(1 - t, 3);
-      el.textContent = String(Math.round(target * eased));
-      if (t < 1) requestAnimationFrame(step);
+  /* 滚动显现 */
+  if (!lite) {
+    var reveals = Array.prototype.slice.call(d.querySelectorAll('.reveal'));
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+        });
+      }, { rootMargin: '0px 0px -7% 0px', threshold: .08 });
+      reveals.forEach(function (el) { io.observe(el); });
+    } else {
+      reveals.forEach(function (el) { el.classList.add('in'); });
     }
-    el.textContent = '0';
-    requestAnimationFrame(step);
-  });
-
-  /* 功能卡片光斑跟随指针 */
-  var glowCards = Array.prototype.slice.call(document.querySelectorAll('.card'));
-  glowCards.forEach(function (card) {
-    card.addEventListener('pointermove', function (e) {
-      var r = card.getBoundingClientRect();
-      card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
-      card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
-    });
-  });
-})();
-</script>
-
-<script>
-/* 版本 / 大小 / 下载：失败时保留静态文案（兼容模式同样执行，但只做文本更新） */
-(function () {
-  var tag = document.getElementById('verTag');
-  var meta = document.getElementById('verMeta');
-  var name = document.getElementById('apkName');
-  var btn = document.getElementById('dlBtn');
-  var top = document.getElementById('dlTop');
-
-  if (typeof fetch !== 'function') {
-    if (meta) meta.textContent = 'GPLv3 + AI 限制';
-    return;
   }
 
-  fetch('https://api.github.com/repos/Criwoma/MIMU-Pro/releases/latest', { cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (rel) {
-      if (!rel) { if (meta) meta.textContent = 'GPLv3 + AI 限制'; return; }
-      var t = rel.tag_name || rel.name || '';
-      var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-      if (tag) tag.textContent = t;
-      if (meta) meta.textContent = t + (apk ? ' · ' + (apk.size / 1048576).toFixed(1) + ' MB' : '');
-      if (name) name.textContent = apk ? apk.name : t;
-      if (btn) { btn.textContent = '下载 ' + t; if (apk) btn.href = apk.browser_download_url; }
-      if (top && apk) top.href = apk.browser_download_url;
+  /* 真机实拍切换 + 自动轮播 */
+  var tabs = Array.prototype.slice.call(d.querySelectorAll('.preview-tabs button'));
+  var views = Array.prototype.slice.call(d.querySelectorAll('.shot'));
+  var caption = d.getElementById('previewCaption');
+  var captions = {
+    control: '真机实拍 · 青音液态玻璃控制中心',
+    mimux: '真机实拍 · 应用内「液态外观」与悬浮底栏',
+    notify: '真机实拍 · 24dp 圆角玻璃通知栏'
+  };
+  var cur = 0, timer = null;
+  function setView(i, fromUser) {
+    cur = (i + tabs.length) % tabs.length;
+    var key = tabs[cur].getAttribute('data-target');
+    tabs.forEach(function (t, n) { t.setAttribute('aria-selected', n === cur ? 'true' : 'false'); });
+    views.forEach(function (v) { v.classList.toggle('on', v.getAttribute('data-view') === key); });
+    if (caption && captions[key]) caption.textContent = captions[key];
+    if (fromUser) stopAuto();
+  }
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; } }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { setView(i, true); });
+  });
+  if (!lite && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    var stage = d.getElementById('stage');
+    timer = setInterval(function () { setView(cur + 1, false); }, 4600);
+    if (stage) stage.addEventListener('pointerenter', stopAuto);
+  }
 
-      if (rel.body) {
-        var list = document.getElementById('logList');
-        if (!list) return;
-        var d = document.createElement('div');
-        d.className = 'log in';
-        d.innerHTML = '<div class="head"><span class="ver"></span><time></time></div><div class="body"></div>';
-        d.querySelector('.ver').textContent = t;
-        d.querySelector('time').textContent = (rel.published_at || '').slice(0, 10);
-        d.querySelector('.body').textContent = rel.body;
-        list.insertBefore(d, list.firstChild);
+  /* 手表轻微 3D 跟随（仅精细指针设备） */
+  var zone = d.getElementById('watchZone'), stageEl = d.getElementById('stage');
+  if (!lite && zone && stageEl && window.matchMedia && window.matchMedia('(pointer:fine)').matches) {
+    stageEl.addEventListener('pointermove', function (e) {
+      var r = stageEl.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width - .5;
+      var py = (e.clientY - r.top) / r.height - .5;
+      zone.style.transform = 'rotateY(' + (px * 12).toFixed(2) + 'deg) rotateX(' + (-py * 10).toFixed(2) + 'deg)';
+    });
+    stageEl.addEventListener('pointerleave', function () { zone.style.transform = ''; });
+  }
+
+  /* 青音液态玻璃网页运行时演示台（真实 Qyin 3.0.1：画布取样 + 折射 + 按压） */
+  (function initQyinLab() {
+    var cv = d.getElementById('labScene'), lab = d.getElementById('glassLab');
+    if (!cv || !lab) return;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function drawScene(t) {
+      var w = lab.clientWidth || 520, h = lab.clientHeight || 470;
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      var c = cv.getContext('2d');
+      if (!c) return;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, w, h);
+      var g = c.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#18315e'); g.addColorStop(.5, '#0c1938'); g.addColorStop(1, '#281445');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      var orbs = [
+        [.18 + .03 * Math.sin(t * .6), .24, '#45d4ff', .46],
+        [.82 + .04 * Math.cos(t * .45), .30, '#ff8b58', .44],
+        [.64, .86, '#b184ff', .46],
+        [.22, .82, '#ff6fae', .42],
+        [.50 + .03 * Math.sin(t * .3), .52, '#ffe28a', .36]
+      ];
+      for (var i = 0; i < orbs.length; i++) {
+        var o = orbs[i], x = o[0] * w, y = o[1] * h, r = o[3] * Math.min(w, h);
+        var rg = c.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, o[2]); rg.addColorStop(.55, o[2] + '99'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        c.globalAlpha = .88; c.fillStyle = rg; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill();
       }
-    })
-    .catch(function () { if (meta) meta.textContent = 'GPLv3 + AI 限制'; });
+      c.globalAlpha = .5; c.save(); c.translate(w * .5, h * .46); c.rotate(-.52 + Math.sin(t * .2) * .05);
+      for (var j = -5; j <= 5; j++) {
+        var yy = j * 46 + ((t * 24) % 46);
+        c.fillStyle = j % 2 ? 'rgba(255,255,255,.48)' : 'rgba(42,124,255,.52)';
+        c.fillRect(-w, yy, w * 2, 13);
+      }
+      c.restore(); c.globalAlpha = 1;
+      var vg = c.createLinearGradient(0, 0, 0, h);
+      vg.addColorStop(0, 'rgba(5,9,20,.08)'); vg.addColorStop(1, 'rgba(5,9,20,.55)');
+      c.fillStyle = vg; c.fillRect(0, 0, w, h);
+    }
+    drawScene(0);
+    if (lite || !window.QyinGlass) return;
+    var q = window.QyinGlass;
+    try {
+      q.configure({
+        reflection: 'soft', appearance: 'persistent', theme: 'dark', quality: 'standard', backdrop: cv,
+        material: .35, frost: .8, clarity: .16, thickness: 1.7, refraction: 1.8, shine: .45, glint: false
+      });
+      q.surface('#labCard', { material: .36, frost: .8, clarity: .14, thickness: 1.8, refraction: 1.8, reflection: 'soft', glint: false, quality: 'standard' });
+      q.button('#labBtn', { play: true, material: .12, reflection: 'soft', shine: .65, glint: false, quality: 'standard' });
+      q.slider('#labRange', { material: .12, reflection: 'soft', glint: false, quality: 'standard' });
+      q.switch('#labSwitch', { material: .12, reflection: 'soft', glint: false, quality: 'standard' });
+    } catch (err) { if (window.console) console.warn('QyinGlass init:', err); }
+    if (reduced) return;
+    /* 静止时零重绘省电；悬停或轻触时演示 5 秒实时折射 */
+    var animUntil = 0, raf = 0, last = 0;
+    function loop(ts) {
+      if (Date.now() > animUntil) { raf = 0; return; }
+      if (ts - last > 140) {
+        last = ts;
+        drawScene(ts / 1000);
+        try { q.refresh(); } catch (err) {}
+      }
+      raf = window.requestAnimationFrame(loop);
+    }
+    function kick(ms) {
+      animUntil = Math.max(animUntil, Date.now() + ms);
+      if (!raf) raf = window.requestAnimationFrame(loop);
+    }
+    lab.addEventListener('pointerenter', function () { kick(5000); });
+    lab.addEventListener('pointerdown', function () { kick(5000); });
+    lab.addEventListener('touchstart', function () { kick(5000); }, { passive: true });
+    window.addEventListener('resize', function () { drawScene(0); try { q.refresh(); } catch (err) {} });
+  })();
+
+  /* 展开更早日志 */
+  var moreBtn = d.getElementById('moreLogs');
+  if (moreBtn) {
+    moreBtn.addEventListener('click', function () {
+      var hidden = Array.prototype.slice.call(d.querySelectorAll('.log-row.hidden'));
+      if (hidden.length) {
+        hidden.forEach(function (row) { row.classList.remove('hidden'); row.classList.add('in'); });
+        moreBtn.style.display = 'none';
+      }
+    });
+  }
+
+  /* GitHub Releases 实时信息 */
+  var ver = d.getElementById('navVer'), dlLabel = d.getElementById('dlLabel'), relNote = d.getElementById('relNote');
+  var dlBtn = d.getElementById('dlBtn'), dlBottom = d.getElementById('dlBottom'), dlInfo = d.getElementById('dlInfo');
+  var logList = d.getElementById('logList');
+  if (typeof fetch === 'function') {
+    fetch('https://api.github.com/repos/Criwoma/MIMU-Pro/releases/latest', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel) return;
+        var tag = rel.tag_name || rel.name || '';
+        var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
+        if (tag) {
+          if (ver) ver.textContent = tag;
+          if (dlLabel) dlLabel.textContent = '下载 ' + tag;
+          if (apk) {
+            if (relNote) relNote.textContent = 'GPLv3 + AI 限制 · ' + (apk.size / 1048576).toFixed(1) + ' MB';
+            if (dlBtn) dlBtn.href = apk.browser_download_url;
+            if (dlBottom) { dlBottom.href = apk.browser_download_url; dlBottom.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg>下载 ' + tag; }
+          } else {
+            if (dlBtn) dlBtn.href = rel.html_url || dlBtn.href;
+            if (dlBottom) dlBottom.href = rel.html_url || dlBottom.href;
+          }
+          if (dlInfo) dlInfo.textContent = '最新版本 ' + tag + (apk ? ' · ' + apk.name + ' · ' + (apk.size / 1048576).toFixed(1) + ' MB' : '') + ' · 需要 Root 与模块框架';
+        }
+        if (rel.body && logList) {
+          var exists = logList.querySelector('.log-row .ver');
+          if (!exists || exists.textContent.trim() !== tag) {
+            var row = d.createElement('article');
+            row.className = 'log-row in';
+            var bodyText = String(rel.body).slice(0, 420) + (String(rel.body).length > 420 ? '…' : '');
+            row.innerHTML = '<div class="log-meta"><span class="ver"></span><time></time></div><div class="log-body"><h3>GitHub Release</h3><p></p></div>';
+            row.querySelector('.ver').textContent = tag;
+            row.querySelector('time').textContent = String(rel.published_at || '').slice(0, 10);
+            row.querySelector('.log-body p').textContent = bodyText;
+            logList.insertBefore(row, logList.firstChild);
+          }
+        }
+      })
+      .catch(function () {});
+  }
 })();
 </script>
 </body>

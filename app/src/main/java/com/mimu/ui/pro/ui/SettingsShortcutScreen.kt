@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,7 +118,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
         if (apps.isEmpty()) {
             InfoCard("没找到能添加的应用。")
         } else {
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 val ordered = remember(onSet, apps) {
                     apps.sortedWith(
                         compareByDescending<Pair<String, String>> { it.first in onSet }

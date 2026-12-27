@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import com.mimu.ui.pro.ui.design.MxButton
 import android.content.Context
@@ -101,7 +103,7 @@ fun RootConsoleScreen(a: Context) {
         LazyColumn(Modifier.padding(pad).fillMaxWidth()) {
             item { HxSectionTitle("状态") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Text(
                         text = when (rooted) {
                             true -> "Root 已授权"
@@ -135,7 +137,7 @@ fun RootConsoleScreen(a: Context) {
 
             item { HxSectionTitle("命令") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         // ★ 2026-12-18 恢复官方控件：官方 TextField（等宽字走 textStyle）+ MxButton。
                         TextField(
@@ -161,7 +163,7 @@ fun RootConsoleScreen(a: Context) {
 
             item { HxSectionTitle("常用") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     listOf(
                         "id" to "查看当前 Root 授权身份",
                         "getprop persist.mimupro.sc.count" to "设置捷径：当前条目数",
@@ -185,7 +187,7 @@ fun RootConsoleScreen(a: Context) {
 
             item { HxSectionTitle("输出") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                LiquidCard(Modifier.fillMaxWidth()) {
                     Text(
                         text = out.ifBlank { "还没有执行任何命令" },
                         modifier = Modifier

@@ -25,6 +25,11 @@
     <!-- Android 13+ 前台服务通知；8.1 上无此权限，声明了也不影响 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Android 11+ 包可见性：独立搜索页需要枚举系统设置的可跳转页面 -->
+    <queries>
+        <package android:name="com.android.settings" />
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -112,6 +117,15 @@
                 <data android:scheme="file" android:pathPattern=".*\\.mimu-theme" />
             </intent-filter>
         </activity>
+
+        <!-- 系统设置搜索的独立结果页（由 SettingsSearchHook 从设置主页的搜索入口拉起） -->
+        <activity
+            android:name=".ui.SettingsSearchActivity"
+            android:exported="true"
+            android:label="搜索设置"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateVisible"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <!-- 快捷设置磁贴 -->
         <service

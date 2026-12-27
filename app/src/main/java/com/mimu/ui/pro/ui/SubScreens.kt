@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import androidx.compose.foundation.layout.Arrangement
 import com.mimu.ui.pro.ui.design.MxButton
 import com.mimu.ui.pro.ui.design.MxChoice
@@ -104,7 +106,7 @@ internal fun SectionTitle(text: String) {
 
 @Composable
 internal fun InfoCard(text: String) {
-    Card(Modifier.fillMaxWidth()) {
+    LiquidCard(Modifier.fillMaxWidth()) {
         BasicText(
             text = text,
             modifier = Modifier.padding(16.dp),
@@ -134,7 +136,7 @@ fun ConsoleScreen(a: MainActivity) {
 
     PageShell {
         SectionTitle("命令")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             TextField(
                 state = state,
                 modifier = Modifier
@@ -199,7 +201,7 @@ fun EyeCareScreen(a: MainActivity) {
 
     PageShell {
         SectionTitle("开关")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
                 title = "护眼模式",
                 summary = if (on) "已开启 · 浓度 $alpha%" else "未开启",
@@ -209,7 +211,7 @@ fun EyeCareScreen(a: MainActivity) {
         }
 
         SectionTitle("浓度")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 val presets = listOf(8, 12, 16, 20, 26, 32)
                 Row(
@@ -239,7 +241,7 @@ fun EyeCareScreen(a: MainActivity) {
         }
 
         SectionTitle("预览")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -334,7 +336,7 @@ fun CastScreen(a: MainActivity) {
         )
 
         SectionTitle("已发现设备")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             val list = state?.devices.orEmpty()
             if (list.isEmpty()) {
                 Column(
@@ -455,7 +457,7 @@ fun SidebarScreen(a: MainActivity) {
         InfoCard("把常用应用放进侧边栏，从屏幕右缘划出来就能点开。\n这一页是唯一的管理入口。")
 
         SectionTitle("开关")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
                 title = "侧边栏",
                 summary = if (on) "已开启 · 点屏幕右缘的白色小条即可呼出" else "未开启",
@@ -490,7 +492,7 @@ fun SidebarScreen(a: MainActivity) {
         //   真失败时服务自己不会起来，使用者关掉再开一次即可。
 
         SectionTitle("面板应用（已选 ${chosen.size} / ${Sidebar.MAX_APPS}）")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             // 已加入的排前面：进来最想看的是"我现在放了哪些"
             val ordered = remember(chosen, all) {
                 all.sortedWith(
@@ -566,7 +568,7 @@ fun ChargeBoostContent(a: MainActivity) {
     }
 
     SectionTitle("开关")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
                 title = "快充加速",
                 summary = when {
@@ -586,7 +588,7 @@ fun ChargeBoostContent(a: MainActivity) {
 
         if (on && supported) {
             SectionTitle("目标电流")
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -610,7 +612,7 @@ fun ChargeBoostContent(a: MainActivity) {
         }
 
         SectionTitle("实时读数")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "充电电流",
                 summary = cur?.let { "$it mA" } ?: "不可读"
@@ -717,7 +719,7 @@ fun WeatherScreen(a: MainActivity) {
 
     PageShell {
         SectionTitle("当前")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
@@ -982,7 +984,7 @@ private fun IslandSlider(
     onChange: (Int) -> Unit,
     onCommit: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    LiquidCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1062,7 +1064,7 @@ fun IslandScreen(a: MainActivity) {
                     "旧版外观自定义暂时隐藏。"
         )
         SectionTitle("基础")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
                 title = "有通知 / 相机时弹出",
                 summary = "没消息时完全不显示；相机调用时右侧显示黄色小点",
@@ -1071,7 +1073,7 @@ fun IslandScreen(a: MainActivity) {
             )
         }
         SectionTitle("行为")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
                 title = "打开普通通知后自动消失",
                 summary = "普通通知点开后自动解除灵动岛状态；媒体 / 常驻 / 进度类保留",
@@ -1192,7 +1194,7 @@ fun A11yScreen(a: MainActivity) {
 
     PageShell {
         SectionTitle("开关")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
                 title = "无障碍守护",
                 summary = "系统一关就立刻拦下来并写回，退出应用也不会掉",
@@ -1240,7 +1242,7 @@ fun A11yScreen(a: MainActivity) {
                         "这里会记录系统关闭无障碍的调用位置。"
             )
         } else {
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 BasicText(
                     text = trace,
                     modifier = Modifier.padding(12.dp),
@@ -1410,7 +1412,7 @@ fun MarketScreen(a: MainActivity, onOpen: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             onClick = { onOpen(MARKET_SUBMIT_ROUTE) }
         )
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "我的投稿",
                 summary = "查看审核状态与拒绝原因",
@@ -1426,7 +1428,7 @@ fun MarketScreen(a: MainActivity, onOpen: (String) -> Unit) {
             Market.SRC_CUSTOM -> "自定义地址"
             else -> "官方源 · Cloudflare"
         }
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "数据源",
                 summary = sourceName,
@@ -1469,7 +1471,7 @@ fun MarketScreen(a: MainActivity, onOpen: (String) -> Unit) {
         }
 
         if (source == Market.SRC_CUSTOM) {
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 TextField(
                     state = urlState,
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -1509,7 +1511,7 @@ fun MarketScreen(a: MainActivity, onOpen: (String) -> Unit) {
         // ★ 2026-11-29 性能：这段不是 LazyColumn，全量渲染在条目多时会明显卡顿。
         //   先渲染前 40 条，剩下的点「显示更多」再加 —— 视觉上没有损失，首屏快很多。
         items.take(if (shownAll) Int.MAX_VALUE else 40).forEach { item ->
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 BasicComponent(
                     title = item.name,
                     summary = listOfNotNull(

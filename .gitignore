@@ -22,3 +22,9 @@ adminapp/
 
 # 本机构建日志与 IDE 缓存
 .kotlin/
+build_*.log
+
+# 本机敏感工具、密钥与交付草稿（绝不入库）
+.tools/
+*.tmp
+液态玻璃2.0_交付说明.md

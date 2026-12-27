@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -137,7 +139,7 @@ fun UpdateScreen(a: MainActivity) {
         // ── 下载进度 ──
         if (downloading) {
             Spacer(Modifier.height(12.dp))
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     BasicText(
                         text = "正在下载… " + progress + "%",
@@ -168,7 +170,7 @@ fun UpdateScreen(a: MainActivity) {
         release?.let { rel ->
             Spacer(Modifier.height(12.dp))
             SectionTitle(if (newer) "有新版本" else "云端版本")
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     BasicText(
                         text = rel.tag.ifBlank { rel.name },

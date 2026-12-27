@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import com.mimu.ui.pro.ui.design.HxSectionTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -91,12 +93,12 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(10.dp))
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
             }
 
             HxSectionTitle("投稿")
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 TextField(
                     state = name,
                     label = "名称",
@@ -130,7 +132,7 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(10.dp))
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 BasicComponent(
                     title = "安装包",
                     summary = if (apk.isBlank()) "必须选择一个安装包文件" else File(apk).name,
@@ -233,12 +235,12 @@ fun MarketMineScreen(a: MainActivity, onBack: () -> Unit) {
     }
 
     PageShell {
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             BasicComponent(title = "← 返回市场", summary = "", onClick = onBack)
         }
 
         HxSectionTitle("我的投稿")
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             when {
                 loading -> BasicComponent(title = "查询中…", summary = "", onClick = {})
                 list.isEmpty() -> BasicComponent(

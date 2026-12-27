@@ -18,10 +18,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
-import android.os.Build
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -97,30 +93,40 @@ object Glass {
     }
 }
 
+/**
+ * 液态外观（2026-12-27 新增，外观 → 液态外观）。
+ *
+ * 开启后应用内卡片、开关行、列表项、顶栏与底栏统一切换为青音液态玻璃观感，
+ * 底栏自动进入悬浮形态并用青音液态玻璃重做；关闭时恢复原样，
+ * 未开启悬浮底栏时底栏贴死屏幕底部。
+ */
+object LiquidLook {
+    private const val PREF = "mimu_settings"
+    private const val KEY = "liquid_look_on"
+
+    fun isOn(c: Context): Boolean = try {
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(KEY, false)
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun write(c: Context, on: Boolean) {
+        try {
+            c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY, on).apply()
+        } catch (_: Throwable) {
+        }
+    }
+}
+
 /** 当前玻璃透明度；页面里读它来做合成。 */
 val LocalGlassAlpha = compositionLocalOf { Glass.DEF }
 
 /**
- * 全局 Haze 状态（2026-11-29 引入开源库）。
- *
- * ★ 为什么现在才引：使用者明确要求"毛玻璃直接用别人开源做好的库"。
- *   Haze 是 Compose 生态里最完整的实现，做法是：
- *     · 内容侧 `Modifier.hazeSource(state)` 把这一层登记成"被模糊源"；
- *     · 玻璃侧 `Modifier.hazeEffect(state)` 对它取景做模糊。
- *
- * ★ 必须说清楚的事实：**真模糊依赖 RenderEffect，要求 API 31+**。
- *   这块表是 Android 8.1（API 27），Haze 在上面会自动降级成"半透明 + 着色"——
- *   观感和我们原来手写的那层玻璃**完全等价**，不会变好看，也不会变差。
- *   引入它的意义是：换到 31+ 的设备/系统上，同一个组件直接就是真模糊，
- *   不用再改一次代码。所以 GlassSurface 里做了双路：能模糊就模糊，不能就退回原来的合成。
- */
-val LocalHazeState = compositionLocalOf<HazeState?> { null }
-
-/** 是否支持真模糊（API 31+ 才有 RenderEffect）。 */
-val hazeSupported: Boolean get() = Build.VERSION.SDK_INT >= 31
-
-/**
  * 一块玻璃：半透明底 + 高光描边。
+ *
+ * 2026-12-27：已移除 Haze 毛玻璃依赖，API 27 上 Haze 本来也只能退回半透明合成，
+ * 现在统一使用本地半透明底色 + 顶部高光描边（SystemUI 侧使用青音液态玻璃）。
  *
  * @param color  底色（一般传 surface / background）
  * @param alpha  透明度（不传就跟随全局设置）
@@ -131,25 +137,7 @@ fun glassSurface(
     shape: Shape = RoundedCornerShape(18.dp),
     alpha: Float = LocalGlassAlpha.current
 ): Modifier {
-    val haze = LocalHazeState.current
-    val base = Modifier
-        .clip(shape)
-        .background(color.copy(alpha = alpha))
-    // API 31+ 且挂了 HazeState：叠一层真模糊；否则保持原来的"半透明 + 高光"
-    val withBlur = if (haze != null && hazeSupported) {
-        base.hazeEffect(state = haze)
-    } else {
-        base
-    }
-    return withBlur
-        // 顶部高光：一条极淡的白边，模拟玻璃边缘的折射
-        .border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f))
-            ),
-            shape = shape
-        )
+    return Modifier.qyinGlass(color, alpha, shape)
 }
 
 

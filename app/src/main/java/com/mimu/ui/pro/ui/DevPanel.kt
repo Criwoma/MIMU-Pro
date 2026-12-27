@@ -1,5 +1,7 @@
 package com.mimu.ui.pro.ui
 
+import com.mimu.ui.pro.ui.design.LiquidCard
+
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -174,7 +176,7 @@ private fun DevSection(text: String) {
 /** 一项一枚圆角胶囊卡（MIMUX 的列表形态）。 */
 @Composable
 private fun DevCard(content: @Composable () -> Unit) {
-    Card(
+    LiquidCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = LocalWatch.current.cardRadius
     ) { content() }
@@ -221,7 +223,7 @@ private fun DevGateContent(onUnlock: () -> Unit) {
     ) {
         // ★ 需求：进入时**只显示输入密码**，不要再解释这里有什么。
         Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth()) {
+        LiquidCard(Modifier.fillMaxWidth()) {
             TextField(
                 state = state,
                 modifier = Modifier
@@ -434,7 +436,7 @@ private fun DevPanelContent(
 
         if (showPref) {
             Spacer(Modifier.height(6.dp))
-            Card(Modifier.fillMaxWidth()) {
+            LiquidCard(Modifier.fillMaxWidth()) {
                 BasicText(
                     text = prefText,
                     modifier = Modifier.padding(12.dp),
