@@ -524,15 +524,13 @@ object SettingsHomeHook {
     private fun alreadyHasApp(list: MutableList<Any?>): Boolean =
         list.any { el -> el != null && unwrapAction(el)?.let { titleOf(it) } == ENTRIES[0].first }
 
-    /** 插到「关于…」或「系统」之前；找不到就追加到末尾。 */
-    private fun anchorIndex(list: MutableList<Any?>): Int {
-        for (i in list.indices) {
-            val el = list[i] ?: continue
-            val t = unwrapAction(el)?.let { titleOf(it) } ?: continue
-            if (t.contains("关于") || t == "系统") return i
-        }
-        return list.size
-    }
+    /**
+     * 追加到列表末尾（2026-12-31 修复「存储」疑似被挤掉/盖住）。
+     *
+     * 以前把 MIMU Pro / 侧边栏插在「关于…」或「系统」前面，列表位置会整体后移；
+     * 现在只在末尾追加，原生条目顺序（尤其「存储」）保持原样，不会被我们的入口顶掉或遮挡。
+     */
+    private fun anchorIndex(list: MutableList<Any?>): Int = list.size
 
     // ── 反射小工具 ────────────────────────────────────────────────────────────
 

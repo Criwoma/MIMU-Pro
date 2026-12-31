@@ -64,7 +64,7 @@ fun Modifier.qyinGlass(color: Color, alpha: Float, shape: Shape): Modifier {
                         c, w / 2f, h / 2f, w, h,
                         1f, 1f, 0f,
                         0f, 0f, 0f,
-                        GlassLens.PANEL,
+                        GlassLens.BUTTON,
                         style,
                         density,
                         null
@@ -87,7 +87,8 @@ fun Modifier.qyinGlass(color: Color, alpha: Float, shape: Shape): Modifier {
 fun Modifier.qyinLiquidGlass(
     color: Color,
     alpha: Float = 0.16f,
-    shape: Shape
+    shape: Shape,
+    shine: Float = 1f
 ): Modifier {
     val density = LocalDensity.current.density
     val direction = LocalLayoutDirection.current
@@ -111,7 +112,7 @@ fun Modifier.qyinLiquidGlass(
             refraction = 2.0f
             thickness = 2.2f
             opacity = 1f
-            shine = 1.0f
+            this.shine = shine
             reflection = GlassStyle.Reflection.CRYSTAL
             appearance = GlassStyle.Appearance.PERSISTENT
             ambient = true
@@ -132,7 +133,7 @@ fun Modifier.qyinLiquidGlass(
                         c, w / 2f, h / 2f, w, h,
                         1f, 1f, 0f,
                         0f, 0f, 0f,
-                        GlassLens.PANEL,
+                        GlassLens.BUTTON,
                         style,
                         density,
                         null

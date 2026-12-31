@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Root
-import com.mimu.ui.pro.core.TestNotiReceiver
 import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.hook.EmotionHook
 import com.mimu.ui.pro.ui.design.MxButton
@@ -52,7 +51,11 @@ import com.mimu.ui.pro.ui.design.HxPage
 import com.mimu.ui.pro.ui.design.HxRow
 import com.mimu.ui.pro.ui.design.HxSwitch
 import com.mimu.ui.pro.ui.design.HxSwitchRow
+import com.mimu.ui.pro.ui.design.LiquidLook
 import com.mimu.ui.pro.ui.watch.LocalWatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.TextField
@@ -183,6 +186,59 @@ private fun DevCard(content: @Composable () -> Unit) {
     Spacer(Modifier.height(LocalWatch.current.itemGap))
 }
 
+/** 运行环境实时快照：一次 su 同时拿到 root / 框架 / 模块启用三件事。 */
+private fun readEnvSnapshot(): String {
+    val raw = Root.execAndWait(
+        "echo R=\$(id -u 2>/dev/null);" +
+                "echo L=\$(ls -d /data/adb/lspd /data/adb/modules/zygisk_lsposed 2>/dev/null | wc -l);" +
+                "echo M=\$(grep -l com.mimu.ui.pro /data/adb/lspd/config/*.db 2>/dev/null | wc -l)"
+    )
+    fun num(key: String): Int =
+        Regex("$key=\\s*(\\d+)").find(raw)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+    val hasRoot = num("R") == 0
+    val lsp = num("L") > 0
+    val mod = num("M") > 0
+    return if (!hasRoot) {
+        "Root　　　✗ 未授权\n" +
+                "模块环境　─ 未检测（需要 Root）\n" +
+                "系统设置　✗ 不可用\n\n" +
+                "没有 Root：性能选择写不了 sysfs，模块环境无法启动，" +
+                "系统设置里不会出现 MIMU Pro 入口。"
+    } else {
+        "Root　　　✓ 已授权\n" +
+                "模块环境　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
+                "系统设置　" + when {
+            !lsp -> "✗ 不可用"
+            !mod -> "✗ 未在管理器中启用"
+            else -> "✓ 就绪（重新进入设置后生效）"
+        }
+    }
+}
+
+@Composable
+private fun RuntimeEnvSection() {
+    val c = MiuixTheme.colorScheme
+    var envText by remember { mutableStateOf("检测中…") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            envText = withContext(Dispatchers.IO) { readEnvSnapshot() }
+            delay(3_000L)
+        }
+    }
+    DevCard {
+        BasicText(
+            text = envText,
+            modifier = Modifier.padding(16.dp),
+            style = TextStyle(
+                fontSize = 12.sp,
+                lineHeight = 20.sp,
+                color = c.onSurfaceVariantSummary
+            )
+        )
+    }
+}
+
 // =====================================================================
 //  密码门
 // =====================================================================
@@ -274,6 +330,8 @@ private fun DevPanelContent(
     var prefText by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
+    // 2026-12-31：应用内「液态外观」开关从三套外观页隐藏，收进开发者选项。
+    var devLiquidLook by remember { mutableStateOf(LiquidLook.isOn(a)) }
 
     fun setDebug(v: Boolean) {
         debug = v
@@ -340,16 +398,33 @@ private fun DevPanelContent(
         //   ② 这里原本还有一条「检查更新」—— 和设置页里的「应用更新」是同一个东西，
         //      两个入口只会让人分不清哪个才是正式的。整组「实验功能」就此删掉。
 
+        DevSection("运行环境")
+        RuntimeEnvSection()
+
+        // 2026-12-31：液态外观入口从外观页移到这里；仅保留开发者可见。
+        DevSection("外观实验")
+        DevCard {
+            HxSwitchRow(
+                title = "液态外观",
+                summary = if (devLiquidLook) {
+                    "已开启 · 应用内卡片/列表/弹层使用青音液态玻璃（悬浮底栏不接入液态玻璃）"
+                } else {
+                    "关闭 · 保持普通卡片样式（默认）"
+                },
+                checked = devLiquidLook,
+                onCheckedChange = { v ->
+                    devLiquidLook = v
+                    LiquidLook.write(a, v)
+                    GlassState.version++
+                }
+            )
+        }
+
         DevSection("工具")
         HxRow(
             title = "市场与后台",
             summary = "清单 · 下载安装 · 直链解析",
             onClick = { go("market") }
-        )
-        HxRow(
-            title = "设置捷径",
-            summary = "把应用挂进系统设置首页",
-            onClick = { go("shortcut") }
         )
 
         var emotionUnlock by remember {
@@ -414,22 +489,6 @@ private fun DevPanelContent(
                     ) {
                         msg = "已重新加载，下次进入设置时生效"
                     }
-                }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "发送 3 条通知",
-                summary = "验证灵动岛堆叠显示",
-                onClick = {
-                    repeat(3) { i ->
-                        a.sendBroadcast(
-                            Intent(TestNotiReceiver.ACTION)
-                                .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
-                                .putExtra("t", "通知 ${i + 1}")
-                                .putExtra("c", "第 ${i + 1} 条 · 堆叠检查")
-                        )
-                    }
-                    msg = "已发送 3 条通知"
                 }
             )
         }

@@ -271,8 +271,7 @@ object ThemeCenter {
             //   否则之前选的壁纸会盖住主题底色，看起来"换了个寂寞"。
             .putInt("bg_kind", -1)
             .commit()   // 用 commit：紧接着可能就重启进程，apply 有丢失窗口
-        // 图标跟着主题走（暖色系用暖色图标）
-        com.mimu.ui.pro.core.IconSwitcher.apply(c, id)
+        // 2026-12-31：暖色调图标已彻底移除，选主题不再改应用图标。
         version++
 
         // ★ 2026-11-29 用户要求：选完主题**自动重启自身进程**。

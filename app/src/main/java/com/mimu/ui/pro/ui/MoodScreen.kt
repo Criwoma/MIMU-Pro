@@ -159,26 +159,9 @@ fun MoodScreen(a: MainActivity) {
     }
 
     PageShell {
-        InfoCard(
-            "测的是 HRV（心率变异性），不是「你现在开不开心」。\n" +
-                    "放松时逐跳间隔起伏大 → RMSSD 高；紧张时很规整 → RMSSD 低。\n" +
-                    "全程 ${MEASURE_SECONDS} 秒，采满 ${NEED_BEATS} 拍会提前结束。"
-        )
-
         // ── 权限 ──
         if (!granted) {
             SectionTitle("需要权限")
-            LiquidCard(Modifier.fillMaxWidth()) {
-                BasicText(
-                    text = "读取心率需要「身体传感器」权限。\n这是系统级危险权限，只能由你手动授予。",
-                    modifier = Modifier.padding(14.dp),
-                    style = TextStyle(
-                        fontSize = 11.5.sp,
-                        lineHeight = 17.sp,
-                        color = c.onSurfaceVariantSummary
-                    )
-                )
-            }
             Spacer(Modifier.height(10.dp))
             MxButton(text = "授予权限", onClick = { launcher.launch(Manifest.permission.BODY_SENSORS) },
                 modifier = Modifier.fillMaxWidth())

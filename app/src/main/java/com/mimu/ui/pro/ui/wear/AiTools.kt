@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,9 @@ import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.WifiDisplay
+import com.mimu.ui.pro.ui.GlassState
+import com.mimu.ui.pro.ui.design.LiquidLook
+import com.mimu.ui.pro.ui.design.qyinLiquidGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -242,12 +246,18 @@ internal fun AConsole(a: MainActivity, back: () -> Unit) {
 
         // 输出区：固定占剩余高度、内部滚动。卡片底色用 cardHi —— 这里是"日志"，
         // 比正文卡片浅一档，读起来不会以为是可点的列表。
+        val ctx = LocalContext.current
+        val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
+        val outShape = RoundedCornerShape(16.dp)
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(WC.cardHi)
+                .clip(outShape)
+                .then(
+                    if (liquid) Modifier.qyinLiquidGlass(WC.cardHi, 0.22f, outShape)
+                    else Modifier.background(WC.cardHi)
+                )
                 .padding(10.dp)
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(sc)) {

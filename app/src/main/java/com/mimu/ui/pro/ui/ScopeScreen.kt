@@ -57,16 +57,6 @@ fun ScopeScreen(a: Context) {
                 .verticalScroll(rememberScrollState())
         ) {
             Spacer(Modifier.height(12.dp))
-            BasicText(
-                text = "模块要生效，需要把下面这些应用纳入生效范围。推荐清单已写入模块声明，" +
-                    "重新启用模块时会预先勾选；如果还没勾上，点下面按钮前往管理器设置。",
-                style = TextStyle(
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp,
-                    color = theme.onSurface.copy(alpha = 0.8f)
-                )
-            )
-            Spacer(Modifier.height(12.dp))
 
             ScopeRequest.RECOMMENDED.forEach { (pkg, why) ->
                 Box(

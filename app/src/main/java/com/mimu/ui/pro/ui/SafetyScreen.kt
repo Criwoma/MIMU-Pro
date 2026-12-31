@@ -75,18 +75,6 @@ fun SafetyScreen(a: Context) {
         ) {
             Spacer(Modifier.height(12.dp))
 
-            BasicText(
-                text = "持续监控系统界面的启动状态与崩溃情况；若长时间未能启动或反复崩溃，" +
-                    "会逐级关闭本软件的修改，避免界面一直无法恢复。",
-                style = TextStyle(
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp,
-                    color = theme.onSurface.copy(alpha = 0.8f)
-                )
-            )
-
-            Spacer(Modifier.height(12.dp))
-
             // ── 监控总开关 ──
             SafetyToggle(
                 title = "异常监控",
@@ -234,15 +222,6 @@ fun SafetyScreen(a: Context) {
                         )
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                BasicText(
-                    text = "恢复后，相关功能会在系统界面或对应进程下次启动时重新生效。",
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        color = theme.onSurface.copy(alpha = 0.6f)
-                    )
-                )
             }
 
             Spacer(Modifier.height(18.dp))

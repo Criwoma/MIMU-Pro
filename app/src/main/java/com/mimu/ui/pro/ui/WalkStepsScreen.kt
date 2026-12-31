@@ -78,29 +78,6 @@ fun WalkStepsScreen(a: Context) {
                     color = theme.onSurface.copy(alpha = 0.62f)
                 )
             )
-            Spacer(Modifier.height(10.dp))
-
-            // 说明卡：把副作用讲清楚
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(theme.surface)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                BasicText(
-                    text = "会把计步应用（步数）里最近七天的记录整体改写成设定值，" +
-                        "目标步数保持不变，所以圆环的完成度会跟着变。\n" +
-                        "写入发生在计步应用启动的那一刻：设好后打开它才会看到新数字。\n" +
-                        "原始记录不会被备份，请自行确认是否要这样改。",
-                    style = TextStyle(
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = theme.onSurface.copy(alpha = 0.82f)
-                    )
-                )
-            }
-
             Spacer(Modifier.height(14.dp))
             // ── 自定义 ──
             // 手表上打字本来就费劲，所以这里只收"纯数字"：

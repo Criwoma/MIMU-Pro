@@ -22,7 +22,6 @@ import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
  *     现在框架类虽然能从 system classloader 取到，但拿正确的 loader 更稳，
  *     也方便日志里一眼看出"这一进程到底被注入了没"。
  *   · onSystemServerStarting  —— system_server 专属入口，早于任何 Application 创建。
- *     无障碍守护（A11yHook）就住在这里，早装早生效，不用等 attachBaseContext。
  *
  *   ⚠️ onPackageReady 仍然不用：它的参数需要 API 29+，本机是 8.1（API 27）。
  *
@@ -84,8 +83,7 @@ class MimuXposedModule : XposedModule {
      * system_server 启动前（101 专属回调）。
      *
      * 这个时机比 Application.onCreate 更早，classLoader 也已经就绪，
-     * 是无障碍守护最理想的安装点：能在 AMS/AccessibilityManagerService 开始
-     * 处理任何请求之前就把 Settings.Secure 的写入点挂上。
+     * 用于需要在系统服务启动早期安装的 Hook。
      */
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
         try {

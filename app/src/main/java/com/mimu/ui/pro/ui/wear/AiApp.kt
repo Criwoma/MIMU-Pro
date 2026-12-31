@@ -56,24 +56,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mimu.ui.pro.MainActivity
-import com.mimu.ui.pro.core.A11yCfg
+import com.mimu.ui.pro.core.AppIconMode
+import com.mimu.ui.pro.core.AppearancePrefs
 import com.mimu.ui.pro.core.EyeCare
+import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.IslandCfg
 import com.mimu.ui.pro.core.PerfEngine
 import com.mimu.ui.pro.core.MotionSpec
 import com.mimu.ui.pro.core.Root
+import com.mimu.ui.pro.core.SettingsSearch
 import com.mimu.ui.pro.core.Sidebar
 import com.mimu.ui.pro.core.StylePref
 import com.mimu.ui.pro.core.TestNotiReceiver
 import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.core.Weather
+import com.mimu.ui.pro.ui.design.LiquidLook
+import com.mimu.ui.pro.ui.watch.WatchThemeMode
+import com.mimu.ui.pro.ui.watch.WatchThemePref
 import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
 import com.mimu.ui.pro.ui.ChargeBoostContent
-import com.mimu.ui.pro.ui.GuideScreen
+import com.mimu.ui.pro.ui.SettingsSearchScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.ExperimentalScreen
 import com.mimu.ui.pro.ui.SystemUiEnhanceScreen
@@ -92,10 +98,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.ui.design.qyinLiquidGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -169,14 +178,14 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
             if (key.startsWith("tab:")) {
                  val contentTab = key.removePrefix("tab:").toIntOrNull() ?: 0
                  val cur = groups[contentTab.coerceIn(0, groups.lastIndex)]
-                // 有 direct 的分类直接渲染目标页（市场），其余仍走分类页
+                // 有 direct 的分类直接渲染目标页（市场），外观分类直接进入完整外观页
                 if (cur.direct == "market") AMarket(a, back) { navigation.open(it) }
+                else if (cur.key == "look") WAppearance(a, {}) { navigation.open(it) }
                 else AiCatPage(a, cur, showBadges = contentTab == 0) { navigation.open(it) }
             } else {
                 when (key) {
                     "appearance" -> WAppearance(a, back) { navigation.open(it) }
                     "island" -> WIsland(a, back)
-                    "a11y" -> WA11y(a, back)
                     "perf" -> WPerf(a, back)
                     "sidebar" -> WSidebar(a, back)
                     "eyecare" -> WEyeCare(a, back)
@@ -212,8 +221,6 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   插件入口已从功能清单撤下，路由一并撤掉：留着只会落到占位页，
                     //   看起来像"这个界面还没做"。
                     "theme-center" -> AThemeCenter(a, back) { navigation.open(it) }
-                    // ★ 2026-12-20：动态壁纸（实验性入口），复用 MIMUX 页面。
-                    "wallpaper" -> AWallpaper(a, back)
                     "theme-maker" -> AThemeMaker(a, back)
                     "scope" -> ScopeScreen(a)
                     // ★ 2026-12-20：安全性 → SystemUI 异常监控与三级保底
@@ -222,9 +229,10 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     "experimental" -> ExperimentalScreen(a) { navigation.open(it) }
                     ROUTE_SYSTEMUI_ENHANCE -> SystemUiEnhanceScreen(a)
                     "walk-steps" -> WalkStepsScreen(a)
+                    "settings-search" -> SettingsSearchScreen(a)
                     "perm-sheet" -> com.mimu.ui.pro.ui.PermSheetScreen(a)
-                    "guide" -> GuideScreen(a) {
-                        com.mimu.ui.pro.core.Onboarding.markDone(a)
+                    "guide" -> GuideV2AiScreen(a) {
+                        com.mimu.ui.pro.core.OnboardingV2.markDone(a)
                         navigation.root()
                     }
                     else -> WTool(key, back)
@@ -253,6 +261,10 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
 private fun AiDock(tab: Int, onTab: (Int) -> Unit) {
     val groups = Catalog.groups
     val shape = RoundedCornerShape(20.dp)
+    val ctx = LocalContext.current
+    // 2026-12-31：悬浮底栏 / MIMUX 官方控件仅在 MIMUX 风格生效；AI 风格底栏保持自己的固定布局，不再读取悬浮底栏偏好。
+    val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
+    val isFloating = false
     // 底栏底色跟随明暗（浅色主题下写死白会"白底画白框"，底栏直接消失）
     val dockBg = if (AiTheme.light) Color(0xFFF1F4FA) else Color.White.copy(alpha = 0.06f)
     val dockBorder = if (AiTheme.light) Color(0x14202838) else Color.White.copy(alpha = 0.10f)
@@ -260,7 +272,12 @@ private fun AiDock(tab: Int, onTab: (Int) -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+            .padding(
+                start = if (isFloating) 16.dp else 8.dp,
+                end = if (isFloating) 16.dp else 8.dp,
+                top = if (isFloating) 8.dp else 6.dp,
+                bottom = if (isFloating) 8.dp else 6.dp
+            )
     ) {
         BoxWithConstraints(
             Modifier
@@ -272,9 +289,20 @@ private fun AiDock(tab: Int, onTab: (Int) -> Unit) {
                 //   于是它被算成 0 高，等于压根没画出来（切 tab 时看不到那块底色滑动）。
                 //   给 46dp 之后，行内容与外层指示器都有了共同的基准线。
                 .height(46.dp)
+                .shadow(
+                    elevation = if (isFloating && !liquid) 8.dp else 0.dp,
+                    shape = shape,
+                    ambientColor = Color.Black.copy(alpha = 0.12f),
+                    spotColor = Color.Black.copy(alpha = 0.22f)
+                )
                 .clip(shape)
-                .background(dockBg)
-                .border(1.dp, dockBorder, shape)
+                .then(
+                    if (liquid) {
+                        Modifier.qyinLiquidGlass(dockBg, 0.24f, shape)
+                    } else {
+                        Modifier.background(dockBg).border(1.dp, dockBorder, shape)
+                    }
+                )
                 .padding(horizontal = 4.dp, vertical = 5.dp)
         ) {
             val n = groups.size.coerceAtLeast(1)
@@ -355,14 +383,12 @@ private fun AiCatPage(
     val p = a.prefs()
     WPage(title = g.title, subtitle = g.summary) {
         if (showBadges) {
-            // 概览徽标：一眼看到「现在是性能档 X · 灵动岛开 · 守护中」
+            // 概览徽标：一眼看到「现在是性能档 X · 灵动岛开」
             val mode = remember { PerfEngine.readMode(a) }
             val island = remember { p.getBoolean("island_on", true) }
-            val guard = remember { p.getBoolean("a11y_guard", true) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 WBadge(PerfEngine.MODE_NAME[mode], WC.green)
                 if (island) WBadge("灵动岛", WC.accent)
-                if (guard) WBadge("守护中", WC.teal)
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -421,7 +447,7 @@ private fun AiCatPage(
 
 // Shared screens use one restrained motion system.
         // 不是像素复制；写一行字说明出处，省掉一轮"你这是照抄吧"的解释。
-        WM3Note("???? ? ???? ? ??????")
+        WM3Note("界面参考 iOS 设计原则")
     }
 }
 
@@ -431,19 +457,14 @@ private fun AiCatPage(
 
 @Composable
 private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit = {}) {
-    val p = a.prefs()
     val cur = a.uiStyleState.value
-    var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
-    // ★ 2026-12-20：液态玻璃 2.0（应用内真实 GLSL 模糊 + 折射），与实验性 1.0 相互独立。
-    var liquidOn by remember { mutableStateOf(p.getBoolean(AppGlass.KEY_LIQUID, false)) }
-    // ★ 2026-11-28：AI 版自己的深浅色开关搬到这里（以前只在 MIMUX 的设置页里，
-    //   切到 AI 版之后就找不到"怎么变浅"了）。三套界面的外观页现在一一对齐。
+    var reduced by remember { mutableStateOf(AppearancePrefs.reduced(a)) }
     var aiLight by remember { mutableStateOf(AiTheme.light) }
+    var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
+    var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
 
     WPage(title = "外观", onBack = back) {
         WCard {
-            // ★ 三套界面全部可选（以前只有「手表适配版」一个开关，
-            //   关掉就默认跳 MIMUX —— 等于在 AI 版里既回不到 AI，也选不了别的）。
             UiStyle.values().forEachIndexed { i, style ->
                 if (i > 0) WDivider()
                 WSwitchRow(
@@ -458,66 +479,105 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                         UiStyle.AI -> WC.pink
                         UiStyle.MIUIX -> WC.accent
                     },
-                    // 描述只有一份（core/StylePref.kt 的 blurb），三套界面共用
                     sub = style.blurb,
                     checked = cur == style
                 ) { v ->
-                    // 取消勾选没有意义（总得有一套界面），所以只在勾选时切换
                     if (v) a.setUiStyle(style)
                 }
             }
         }
 
-        WSection("AI 版配色")
+        // 2026-12-31：液态外观已隐藏并移入开发者选项；悬浮底栏与 MIMUX 官方控件仅在 MIMUX 风格提供。
+        WSection("应用图标")
         WCard {
-            WSwitchRow(
-                title = "浅色主题",
-                icon = Icons.Rounded.Visibility,
-                tint = WC.teal,
-                // ★ 2026-12-06：默认值反过来了（浅色是默认）。这里只改文案，
-                //   不改逻辑 —— 深色依然是一个可选项，只是不再是出厂状态。
-                sub = if (aiLight) "浅色底 + 深色字（默认）" else "深色底",
-                checked = aiLight
-            ) { v ->
-                aiLight = v
-                // 写属性 + 改 Compose 状态（见 AiTheme：只写属性界面不会立刻变）
-                AiTheme.set(v)
-                // 同时记进 prefs：没 root 的机器上属性落不下盘，下次启动会被
-                // "首次默认浅色"盖回去 —— 记一份 prefs 才不会出现"设置自己回滚"
-                AiThemeDefault.remember(a, v)
+            AppIconMode.entries.forEachIndexed { i, m ->
+                if (i > 0) WDivider()
+                WSwitchRow(
+                    title = m.label,
+                    icon = Icons.Rounded.Settings,
+                    tint = WC.accent,
+                    sub = m.desc,
+                    checked = appIconMode == m
+                ) { v ->
+                    if (v) {
+                        appIconMode = m
+                        IconSwitcher.setMode(a, m)
+                    }
+                }
             }
-            WDivider()
+        }
+
+        if (cur == UiStyle.AI) {
+            WSection("AI 版配色")
+            WCard {
+                WSwitchRow(
+                    title = "浅色主题",
+                    icon = Icons.Rounded.Visibility,
+                    tint = WC.teal,
+                    sub = if (aiLight) "浅色底 + 深色字（默认）" else "深色底",
+                    checked = aiLight
+                ) { v ->
+                    aiLight = v
+                    AiTheme.set(v)
+                    AiThemeDefault.remember(a, v)
+                }
+            }
+        }
+
+        if (cur == UiStyle.WATCH) {
+            WSection("手表版主题")
+            WCard {
+                WatchThemeMode.values().forEachIndexed { i, m ->
+                    if (i > 0) WDivider()
+                    WSwitchRow(
+                        title = m.label,
+                        icon = Icons.Rounded.Visibility,
+                        tint = WC.purple,
+                        sub = when (m) {
+                            WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"
+                            WatchThemeMode.LIGHT -> "冷白底 · 白天/户外更清楚"
+                            WatchThemeMode.DARK -> "OLED 真黑 · 手表默认，最省电"
+                        },
+                        checked = watchTheme == m
+                    ) { v ->
+                        if (v) {
+                            watchTheme = m
+                            WatchThemePref.write(a, m)
+                        }
+                    }
+                }
+            }
+        }
+
+        WSection("动效")
+        WCard {
             WSwitchRow(
                 title = "减少动态效果",
                 icon = Icons.Rounded.Visibility,
                 tint = WC.teal,
-                sub = "只保留 180ms 交叉淡入",
+                sub = if (reduced) "已开启 · 只保留 180ms 交叉淡入" else "已关闭 · 正常页面与按压动效",
                 checked = reduced
             ) { v ->
                 reduced = v
-                p.edit().putBoolean("reduced_motion", v).apply()
-                Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
+                AppearancePrefs.setReduced(a, v)
             }
-            // 液态玻璃 2.0 入口已紧急隐藏（开启后底栏位置异常）
-            /* WDivider()
-            WSwitchRow(
-                title = "液态玻璃 2.0",
-                icon = Icons.Rounded.Visibility,
-                tint = WC.teal,
-                sub = if (liquidOn) "应用内真实模糊与折射玻璃" else "关闭 · 保持原有磨砂 / 实色样式",
-                checked = liquidOn
-            ) { v ->
-                liquidOn = v
-                AppGlass.setLiquidOn(a, v)
-                GlassState.version++
-            } */
         }
-        WHint("三套界面彼此独立，切换即时生效，不用重启。")
 
-        // ★ 2026-12-20：主题中心、动态壁纸已收进「实验性」，外观页不再重复摆放。
+        WSection("护眼")
+        WCard {
+            WRow(
+                title = "护眼模式",
+                icon = Icons.Rounded.Visibility,
+                tint = WC.yellow,
+                sub = "琥珀遮罩 · 降蓝光 · 可调强度",
+                showChevron = true,
+                onClick = { go("eyecare") }
+            )
+        }
     }
 }
 
+// =====================================================================
 // =====================================================================
 //  灵动岛
 // =====================================================================
@@ -580,88 +640,6 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                     .setClassName(a, "com.mimu.ui.pro.core.TestNotiReceiver")
             )
         }
-    }
-}
-
-// =====================================================================
-//  无障碍守护
-// =====================================================================
-
-@Composable
-private fun WA11y(a: MainActivity, back: () -> Unit) {
-    val p = a.prefs()
-    var on by remember { mutableStateOf(p.getBoolean("a11y_guard", true)) }
-    var flag by remember { mutableStateOf("…") }
-    var services by remember { mutableStateOf("读取中…") }
-    var trace by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-
-    suspend fun refresh() = withContext(Dispatchers.IO) {
-        // ★ 一次 su 拿全部（原来三个 execAndWait = fork 三个 su，
-        //   这块表上进页面会明显顿一下）。按 @@ 标记切分，做法与 SubScreens 一致。
-        val raw = Root.execAndWait(
-            "echo @@F=" + "\$(settings get secure ${A11yCfg.K_ENABLED} 2>/dev/null);" +
-                    "echo @@S=" + "\$(settings get secure ${A11yCfg.K_SERVICES} 2>/dev/null);" +
-                    "echo @@T;" +
-                    "cat ${A11yCfg.F_TRACE} 2>/dev/null"
-        )
-        fun field(key: String): String {
-            val start = raw.indexOf("@@$key")
-            if (start < 0) return ""
-            val from = raw.indexOf('\n', start).let { if (it < 0) raw.length else it + 1 }
-            val next = raw.indexOf("@@", from)
-            val end = if (next < 0) raw.length else next
-            return raw.substring(from, end).trim()
-        }
-        flag = field("F").ifEmpty { "?" }
-        services = field("S").ifEmpty { "空" }
-        trace = field("T")
-    }
-    LaunchedEffect(Unit) { refresh() }
-
-    WPage(
-        title = "无障碍守护",
-        onBack = back,
-        subtitle = if (on) "拦截中 · 系统关掉就写回" else "已关闭 · 不干预"
-    ) {
-        WCard {
-            WSwitchRow("守护开关", Icons.Rounded.Accessibility, WC.green, checked = on) { v ->
-                on = v
-                p.edit().putBoolean("a11y_guard", v).apply()
-                Root.setProp(A11yCfg.P_ON, if (v) 1 else 0)
-            }
-            WDivider()
-            WRow(
-                title = "当前状态",
-                icon = Icons.Rounded.Info,
-                tint = if (flag == "1") WC.green else WC.red,
-                sub = if (flag == "1") "已开启 · $services" else "已关闭",
-                onClick = { scope.launch { refresh(); msg = "已刷新" } }
-            )
-        }
-
-        WSection("操作")
-        AiCapsule("按快照立即恢复") {
-            Root.exec(
-                "S=\$(cat ${A11yCfg.F_SNAPSHOT} 2>/dev/null); " +
-                        "if [ -n \"\$S\" ]; then settings put secure ${A11yCfg.K_SERVICES} \"\$S\"; " +
-                        "settings put secure ${A11yCfg.K_ENABLED} 1; echo 已写回; else echo 没有快照; fi",
-                dedupKey = "a11y:restore"
-            ) { out -> msg = out.trim(); scope.launch { refresh() } }
-        }
-        Spacer(Modifier.height(8.dp))
-        AiCapsule("刷新状态", primary = false) { scope.launch { refresh(); msg = "已刷新" } }
-
-        if (msg.isNotBlank()) WHint(msg)
-
-        WSection("拦截记录")
-        if (trace.isBlank()) {
-            WHint("还没有拦截记录。开启无障碍并退出本应用等待十几秒后，再点「刷新状态」。")
-        } else {
-            WHint(trace.take(900))
-        }
-        WHint("拦截位置在系统服务的两处权限设置写入处，不依赖特定厂商定制类名。")
     }
 }
 
@@ -818,16 +796,13 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
     var report by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
 
-    WPage(title = "诊断", onBack = back, subtitle = "Root · 无障碍 · 运行状态") {
+    WPage(title = "诊断", onBack = back, subtitle = "Root · 运行状态") {
         AiCapsule("采集状态") {
             msg = "采集中…"
             Root.exec(
                 "echo '--- root ---'; id; " +
                         "echo '--- 模块 ---'; pm path com.mimu.ui.pro; " +
-                        "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12; " +
-                        "echo '--- 无障碍 ---'; settings get secure ${A11yCfg.K_SERVICES}; " +
-                        "settings get secure ${A11yCfg.K_ENABLED}; " +
-                        "echo '--- 记录 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null",
+                        "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12",
                 dedupKey = "wear:diag"
             ) { out ->
                 report = out
@@ -1068,13 +1043,7 @@ private fun AChargeBoost(a: MainActivity, back: () -> Unit) {
     }
 }
 
-/** 动态壁纸（复用 MIMUX 页面，套 AI 版配色）。 */
-@Composable
-private fun AWallpaper(a: MainActivity, back: () -> Unit) {
-    MiuixTheme(colors = aiColors()) {
-        com.mimu.ui.pro.ui.WallpaperScreen(a)
-    }
-}
+/** 动态壁纸已删除。 */
 
 /** iOS 动效模块的安装 / 卸载。 */
 

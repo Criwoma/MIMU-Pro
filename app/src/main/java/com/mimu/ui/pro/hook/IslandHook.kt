@@ -105,11 +105,17 @@ object IslandHook {
 
     private const val TICK_MS = 1000L
 
-    /** 充电卡片常驻条件：已插电、稳定窗口内、尚未被用户点开收起。 */
-    /** 充满提示保留原视觉，但改为插电充满期间常驻，拔电或点开后收起。 */
-    private const val CHARGE_SHOW_MS = 4_000L
-    /** 充满提示设计停留时长（保留兼容）；常驻逻辑不再用超时隐藏。 */
+    /** 充电卡片弹出后停留 3 秒自动收起（仍支持点按提前收起）。 */
+    private const val CHARGE_SHOW_MS = 3_000L
+    /** 充满提示停留 3 秒自动收起。 */
     private const val FULL_POPUP_MS = 3_000L
+    /** 快充阈值：实际充入功率达到 4W 及以上。 */
+    private const val FAST_CHARGE_WATTS = 4.0f
+    /** 系统虽声明支持快充，但实际功率一直不超过 2W 时，明确判定为没有快充。 */
+    private const val NO_FAST_POWER_WATTS = 2.0f
+    /** 电压数据不可靠时的兜底：按电池标称 3.8V 折算 4W 对应电流约 1053mA。 */
+    private const val FAST_CHARGE_FALLBACK_MA = 1_053
+    private const val NOMINAL_BATTERY_V = 3.8f
 
     private const val FLAG_FG_SERVICE = 0x40       // Notification.FLAG_FOREGROUND_SERVICE
     private const val KEY_TEMPLATE = "android.template"
@@ -185,7 +191,13 @@ object IslandHook {
     // ── 3.1.1：充电检测（SystemUI 直接监听电池 sticky 广播）──
     @Volatile private var batteryCharging = false
     @Volatile private var batteryPct = -1
+    @Volatile private var batteryVoltageMv = -1
     @Volatile private var lastChargeShown = false
+    @Volatile private var lastFastCharge = false
+    @Volatile private var lastFastPowerLog = ""
+    @Volatile private var lowPowerSince = 0L
+    @Volatile private var lowPowerLogged = false
+    private val chargeAutoCloseRunnable = Runnable { queueRefresh() }
     // ── 3.1.2：充电限时显示 + 充满弹窗状态机 ──
     /** 是否插着电（EXTRA_PLUGGED != 0）。 */
     @Volatile private var plugged = false
@@ -1125,7 +1137,7 @@ object IslandHook {
         val cam = cameraPkgs.isNotEmpty()
 
         // 3.1.1：快充加速标志 / 激进模式电流监测
-        val boost = propInt(IslandCfg.P_CHARGE_BOOST, 0) == 1
+        val boostOn = propInt(IslandCfg.P_CHARGE_BOOST, 0) == 1
         val perfMode = propInt(IslandCfg.P_PERF_MODE, 1)
         if (perfMode == 3 || perfMode == 4) {
             monitorCurrent(now)
@@ -1134,14 +1146,21 @@ object IslandHook {
             lastCurrentAt = 0L
         }
 
-        // ── 2026-12-26：充电灵动岛常驻 ──
-        // 之前充电卡片只显示 4 秒、充满提示 3 秒，开机/重启时计时在 SystemUI 启动阶段
-        // 就跑完了，用户看到手表界面时灵动岛已经消失。现在改为：插电期间一直显示充电/
-        // 已充满卡片；用户点开卡片（按普通通知处理）才消失，拔电后复位。
+        // ── 充电灵动岛：弹出 3 秒后自动收起，不需先展开再点关闭 ──
+        // 充满提示同样 3 秒自动收起；拔电/重新插电会重置本次会话。
         val fullPopupActive = plugged && pendingUnplugAt == 0L && batteryFull &&
-                !chargeDismissed && fullPopupAt != 0L
+                !chargeDismissed && fullPopupAt != 0L &&
+                now - fullPopupAt < FULL_POPUP_MS
         val chargeVisible = plugged && pendingUnplugAt == 0L && !batteryFull &&
-                !chargeDismissed && chargeShownAt != 0L && !fullPopupActive
+                !chargeDismissed && chargeShownAt != 0L && !fullPopupActive &&
+                now - chargeShownAt < CHARGE_SHOW_MS
+        // 快充只在「MIMU Pro 开启快充加速 + 系统支持快充 + 实际功率 >= 4W」时成立；
+        // 系统电压/电流数据不可靠时退回电流判断，避免只要有快充开关就显示“正在快充”。
+        val fastCharge = chargeVisible && boostOn && isFastChargingNow()
+        if (fastCharge != lastFastCharge) {
+            lastFastCharge = fastCharge
+            log("fast charge active=$fastCharge boost=$boostOn")
+        }
 
         val aKey = alertKey
         val alert: IslandUi.Alert? = if (aKey != 0L) {
@@ -1236,7 +1255,7 @@ object IslandHook {
                     cameraLabel = if (cam) cameraLabel(a) else null,
                     swipeDelete = swipeDel,
                     charging = chargeVisible,
-                    chargeBoost = chargeVisible && boost,
+                    chargeBoost = fastCharge,
                     batteryPct = if (chargeVisible || fullPopupActive) batteryPct else -1,
                     fullNotice = fullPopupActive,
                     alert = alert,
@@ -1250,8 +1269,7 @@ object IslandHook {
             lastCamShown = cam
             lastChargeShown = chargeVisible
 
-            // 充电/充满卡片改为常驻，不再按 CHARGE_SHOW_MS / FULL_POPUP_MS 定时收掉；
-// 只在用户点开卡片或拔电时收起。这里不再补延时刷新。
+            // 充电 / 充满卡片已在 refresh 中按 3 秒窗口自动收起；这里不再需要手动延时隐藏。
             // 新电流异常提醒：等弹出动画落位后自动展开成大卡片，两个选项直接可点
             if (alert != null && expandedAlertKey != alert.key) {
                 expandedAlertKey = alert.key
@@ -1286,6 +1304,8 @@ object IslandHook {
             val status = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
             val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
             val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+            val voltageMv = i.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1)
+            if (voltageMv > 0) batteryVoltageMv = voltageMv
             if (level >= 0 && scale > 0) batteryPct = (level * 100 / scale).coerceIn(0, 100)
             val ch = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == android.os.BatteryManager.BATTERY_STATUS_FULL ||
@@ -1328,6 +1348,7 @@ object IslandHook {
                 fullPopupUsed = true
                 log("battery full notice started")
             }
+            if (pluggedNow) scheduleChargeAutoClose()
 
             if (ch != batteryCharging) {
                 batteryCharging = ch
@@ -1356,8 +1377,131 @@ object IslandHook {
         fullPopupAt = 0L
         fullPopupUsed = false
         chargeDismissed = false
+        lastFastCharge = false
+        lastFastPowerLog = ""
+        lowPowerSince = 0L
+        lowPowerLogged = false
+        chargeAutoCloseRunnable.let { handler?.removeCallbacks(it) }
         log("battery unplug confirmed; charge session ended")
         queueRefresh()
+    }
+
+    /** 在充电/充满提示到期时主动刷新一次，让 3 秒自动收起不被心跳间隔拖慢。 */
+    private fun scheduleChargeAutoClose() {
+        val now = SystemClock.uptimeMillis()
+        var next = Long.MAX_VALUE
+        if (chargeShownAt != 0L && chargeShownAt + CHARGE_SHOW_MS > now) {
+            next = minOf(next, chargeShownAt + CHARGE_SHOW_MS)
+        }
+        if (fullPopupAt != 0L && fullPopupAt + FULL_POPUP_MS > now) {
+            next = minOf(next, fullPopupAt + FULL_POPUP_MS)
+        }
+        if (next == Long.MAX_VALUE) return
+        try {
+            handler?.removeCallbacks(chargeAutoCloseRunnable)
+            handler?.postDelayed(chargeAutoCloseRunnable, next - now + 40L)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 读系统属性字符串（厂商快充能力等）。 */
+    private fun propStr(key: String, def: String): String = try {
+        val cl = Class.forName("android.os.SystemProperties")
+        val get = cl.getMethod("get", String::class.java, String::class.java)
+        (get.invoke(null, key, def) as? String)?.trim() ?: def
+    } catch (_: Throwable) {
+        def
+    }
+
+    /** 系统本身是否声明支持快充（本机为 ro.hsc.fastcharging=true）；未声明时退回检查快充控制节点。 */
+    private fun systemSupportsFastCharge(): Boolean {
+        val flag = propStr("ro.hsc.fastcharging", "").lowercase(Locale.US)
+        if (flag.isNotEmpty()) return flag == "true" || flag == "1" || flag == "yes"
+        return try {
+            java.io.File("/sys/class/power_supply/battery/force_chg_cur").exists()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** 系统 BatteryManager 提供的实时电流（mA，abs）；不可用返回 null。 */
+    private fun readSystemCurrentMa(): Int? = try {
+        val bm = app?.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        // BatteryManager.BATTERY_PROP_CURRENT_NOW = 2（部分编译 SDK 未暴露该常量，直接写值）
+        val ua = bm?.getIntProperty(2)
+        if (ua == null || ua == Int.MIN_VALUE || ua == 0) null
+        else (kotlin.math.abs(ua) / 1000).takeIf { it in 1..10_000 }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** 读电池电压（V）；支持 µV / mV 节点，数值不在合理范围视为不可靠返回 null。 */
+    private fun readVoltageV(): Float? {
+        val paths = arrayOf(
+            "/sys/class/power_supply/battery/voltage_now",
+            "/sys/class/power_supply/Battery/voltage_now",
+            "/sys/class/power_supply/battery/voltage_avg"
+        )
+        for (p in paths) {
+            try {
+                val f = java.io.File(p)
+                if (!f.exists() || !f.canRead()) continue
+                val raw = f.readText().trim().toLongOrNull() ?: continue
+                if (raw <= 0L) continue
+                val v = when {
+                    raw > 100_000L -> raw / 1_000_000f
+                    raw > 1_000L -> raw / 1_000f
+                    raw > 2L -> raw.toFloat()
+                    else -> continue
+                }
+                if (v in 2.5f..5.5f) return v
+            } catch (_: Throwable) {
+            }
+        }
+        return null
+    }
+
+    /**
+     * 当前是否达到快充标准：
+     * - 必须有快充加速开关 + 系统声明支持快充（本机 ro.hsc.fastcharging=true）；
+     * - 实际充电功率 = 电流 × 电压，达到 4W 以上；
+     * - 即使系统声明支持快充，只要实际功率一直不超过 2W，也明确判定为没有快充；
+     * - 优先用电池驱动 sysfs 的实时电流，系统 BatteryManager 电流 / 广播电压兜底；
+     *   电压数据不可靠时，直接按电流判断（4W / 3.8V ≈ 1053mA）。
+     */
+    private fun isFastChargingNow(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (!systemSupportsFastCharge()) {
+            lowPowerSince = 0L
+            lowPowerLogged = false
+            return false
+        }
+        val sysfsMa = readCurrentMa()?.let { kotlin.math.abs(it) }?.takeIf { it in 1..10_000 }
+        val systemMa = readSystemCurrentMa()
+        // 以电池驱动的实时电流为主；sysfs 读不到时再用系统 BatteryManager 的电流兜底。
+        val currentMa = sysfsMa ?: systemMa ?: return false
+        val sysfsV = readVoltageV()
+        val systemV = batteryVoltageMv.takeIf { it in 2500..5500 }?.let { it / 1000f }
+        val volts = sysfsV ?: systemV
+        val watts = if (volts != null) currentMa * volts / 1000f else currentMa / 1000f * NOMINAL_BATTERY_V
+        val logKey = "$currentMa|${volts ?: -1f}|${"%.2f".format(Locale.US, watts)}"
+        if (logKey != lastFastPowerLog) {
+            lastFastPowerLog = logKey
+            log("charge power: ${currentMa}mA * ${volts ?: "?"}V = ${"%.2f".format(Locale.US, watts)}W sysMa=${systemMa ?: -1} sysSupports=${systemSupportsFastCharge()}")
+        }
+        // 2W 低功率闸门：系统显示支持快充不代表实际在快充；持续 <=2W 一律按无快充处理。
+        if (watts <= NO_FAST_POWER_WATTS) {
+            if (lowPowerSince == 0L) lowPowerSince = now
+            if (!lowPowerLogged && now - lowPowerSince >= 2_000L) {
+                lowPowerLogged = true
+                log("system reports fast-charge capability, but actual power stays <= 2W -> no fast charge")
+            }
+            return false
+        }
+        lowPowerSince = 0L
+        lowPowerLogged = false
+        return if (volts != null) watts >= FAST_CHARGE_WATTS
+        else currentMa >= FAST_CHARGE_FALLBACK_MA
     }
 
     /** 读电池电流（mA）。SystemUI 是 system uid，可直接读 sysfs；读不到就返回 null。 */

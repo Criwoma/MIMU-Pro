@@ -202,7 +202,7 @@ fun LiquidCard(
     val shape = RoundedCornerShape(cornerRadius ?: LocalWatch.current.cardRadius)
     // 必须保持垂直 Column（与 Miuix Card 的 ColumnScope 一致）：
     // 之前误用 Box，像关于页「KvRow / HxDivider / KvRow」这种直接多子项会全部叠在一起。
-    Column(modifier.clip(shape).qyinLiquidGlass(MiuixTheme.colorScheme.surface, 0.16f, shape)) {
+    Column(modifier.clip(shape).qyinLiquidGlass(MiuixTheme.colorScheme.surface, 0.10f, shape)) {
         content()
     }
 }

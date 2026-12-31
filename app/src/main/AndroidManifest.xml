@@ -32,7 +32,7 @@
 
     <application
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:label="MIMU Pro"
@@ -62,13 +62,13 @@
             android:name="xposedscope"
             android:resource="@array/xposedscope" />
 
-        <!-- ★ 2026-11-29 图标随主题：用 activity-alias 承载启动入口。
-             同一时刻只启用一个，切换靠 IconSwitcher（PackageManager 启停组件）。 -->
+        <!-- ★ 2026-12-31：三套风格图标从三套「关于」页的绘制代码提取，可在外观 → 应用图标切换。
+             升级后默认启用手表适配版图标；旧的暖色图标及其随主题切换逻辑已彻底移除。 -->
         <activity-alias
-            android:name=".LauncherBlue"
+            android:name=".LauncherWatch"
             android:targetActivity=".MainActivity"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher"
+            android:icon="@mipmap/ic_launcher_watch"
+            android:roundIcon="@mipmap/ic_launcher_watch"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -77,10 +77,22 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".LauncherWarm"
+            android:name=".LauncherAi"
             android:targetActivity=".MainActivity"
-            android:icon="@mipmap/ic_launcher_warm"
-            android:roundIcon="@mipmap/ic_launcher_warm"
+            android:icon="@mipmap/ic_launcher_ai"
+            android:roundIcon="@mipmap/ic_launcher_ai"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMimux"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_mimux"
+            android:roundIcon="@mipmap/ic_launcher_mimux"
             android:enabled="false"
             android:exported="true">
             <intent-filter>

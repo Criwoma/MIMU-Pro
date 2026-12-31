@@ -52,5 +52,3 @@
 # ── 灵动岛配置：常量字符串被 SystemUI 侧按属性名读取，别让 R8 改掉/内联掉
 -keep class com.mimu.ui.pro.core.IslandCfg { *; }
 -keep class com.mimu.ui.pro.core.IslandCfg$Style { *; }
-# ── 无障碍守护：属性名 / 落盘路径被 system_server 侧按字符串读取
--keep class com.mimu.ui.pro.core.A11yCfg { *; }

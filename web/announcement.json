@@ -1,0 +1,10 @@
+{
+  "channel": "beta",
+  "announcement": "MIMU Pro 3.2.0 已发布：三套风格各自的设置向导已重做；系统增强新增「系统设置搜索」「设置捷径」选项卡；系统设置搜索可开启青音液态玻璃（默认关闭）并支持 3 秒无操作自动显现；外观可切换三套风格应用图标，升级默认使用手表适配版图标；公告弹窗已美化；灵动岛充电提示 3 秒后自动收起，快充按实际功率判定。",
+  "announcement_title": "3.2.0 更新公告",
+  "announcement_id": "mimu-3.2.0-release",
+  "announcement_updated_at": "2026-12-31",
+  "version": "3.2.0",
+  "versionCode": 44,
+  "beta": true
+}

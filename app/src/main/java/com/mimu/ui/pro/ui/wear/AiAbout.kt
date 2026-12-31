@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.core.Root
+import com.mimu.ui.pro.ui.GlassState
+import com.mimu.ui.pro.ui.design.LiquidLook
+import com.mimu.ui.pro.ui.design.qyinLiquidGlass
 import com.mimu.ui.pro.ui.AboutData
 import com.mimu.ui.pro.ui.aboutCreditGroups
 import com.mimu.ui.pro.ui.rememberRootState
@@ -129,11 +133,17 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
 /** 头部：渐变光晕 + 大 M + 名称 + 设备 + 版本胶囊（长按进开发者选项）。 */
 @Composable
 private fun AAiHero(a: MainActivity, onDev: () -> Unit) {
+    val ctx = LocalContext.current
+    val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
+    val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(WC.card)
+            .clip(shape)
+            .then(
+                if (liquid) Modifier.qyinLiquidGlass(WC.card, 0.26f, shape)
+                else Modifier.background(WC.card)
+            )
             .padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -246,11 +256,17 @@ private fun AAiKv(k: String, v: String) {
 /** 致谢一条：独立小卡（序号方块 + 名称 + 许可证 + 说明）。 */
 @Composable
 private fun AAiCredit(index: Int, name: String, license: String, detail: String) {
+    val ctx = LocalContext.current
+    val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
+    val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(WC.card)
+            .clip(shape)
+            .then(
+                if (liquid) Modifier.qyinLiquidGlass(WC.card, 0.24f, shape)
+                else Modifier.background(WC.card)
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top
     ) {

@@ -119,10 +119,6 @@ fun SystemUiEnhanceScreen(context: Context) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        BasicText(
-            "液态玻璃已锁定青音 3.0.1 最高档（HIGH）：折射、厚度、磨砂、高光与反射全部拉满；样式选择已隐藏，只保留这一套最强效果。",
-            style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, color = theme.onSurface.copy(alpha = 0.68f))
-        )
         SystemUiToggle("液态玻璃（最强档）", "青音 3.0.1 HIGH · 满参数折射 / 磨砂 / 高光，样式锁定不切换", enabled, theme) { setMaster(!enabled) }
 
         SystemUiSection("覆盖界面")

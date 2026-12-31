@@ -50,13 +50,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.ui.GlassState
 import com.mimu.ui.pro.ui.UiMotion
+import com.mimu.ui.pro.ui.design.LiquidLook
+import com.mimu.ui.pro.ui.design.qyinLiquidGlass
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -322,14 +326,22 @@ fun WCard(
     //   一屏七八张卡叠起来就是七八层，在 8541E 上滚动时会掉帧。
     //   深色时靠 0.5dp 的高光边表达边界，既省一层也更干净。
     val elevation = if (light) 6.dp else 0.dp
+    val ctx = LocalContext.current
+    val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
 
     Column(
         modifier
             .fillMaxWidth()
             .shadow(elevation = elevation, shape = shape, ambientColor = ambient, spotColor = spot)
             .clip(shape)
-            .background(WC.card)
-            .border(width = 0.5.dp, color = hairline, shape = shape)
+            .then(
+                if (liquid) {
+                    Modifier.qyinLiquidGlass(WC.card, 0.26f, shape)
+                } else {
+                    Modifier.background(WC.card)
+                        .border(width = 0.5.dp, color = hairline, shape = shape)
+                }
+            )
     ) {
         content()
     }

@@ -87,6 +87,15 @@ class MainActivity : ComponentActivity() {
     /** 启动阶段是否已经自动检查过一轮权限（一个进程只自动跑一次）。 */
     private var permAutoChecked = false
 
+    /** 云端公告前台轮询：20 秒检查一次 update.json，云端更新后实时弹出。 */
+    private val announcementHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val announcementPoll = object : Runnable {
+        override fun run() {
+            com.mimu.ui.pro.core.CloudAnnouncement.refreshAsync(applicationContext)
+            announcementHandler.postDelayed(this, 20_000L)
+        }
+    }
+
     /** 正在等待系统运行时权限对话框的结果。 */
     private var pendingRuntimePerm = false
 
@@ -166,6 +175,8 @@ class MainActivity : ComponentActivity() {
         // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
+        // 确保桌面图标与当前选择一致（默认/升级后为手表适配版图标）
+        try { com.mimu.ui.pro.core.IconSwitcher.apply(this) } catch (_: Throwable) {}
         // 液态玻璃 2.0 已紧急隐藏：如果之前打开过，启动时自动关闭，恢复底栏正常布局
         try { com.mimu.ui.pro.hook.glass.AppGlass.forceHiddenOff(this) } catch (_: Throwable) {}
         // ★ 2026-12-18 需求：应用字体默认全部使用系统的，不再自带字体。
@@ -179,12 +190,12 @@ class MainActivity : ComponentActivity() {
         handleThemeIntent(intent)
 
         // 冷启动时把深链路由记进状态，后面组合直接读它。
-        // ★ 2026-12-06：没看过使用向导的话，首次启动直接落在向导页上 ——
+        // ★ 2026-12-06：没通过设置向导v2 的话，首次启动直接落在向导页上 ——
         //   比在首页塞一张"新手提示"卡片更干净，也不用给三套界面各写一份引导。
-        //   看完或跳过后由向导自己落标记（core/Onboarding）。
+        //   看完或跳过后由向导自己落标记（core/OnboardingV2）。
         deepRouteState.value = intent?.getStringExtra("route").orEmpty()
             .ifBlank {
-                if (com.mimu.ui.pro.core.Onboarding.needGuide(this)) "guide" else ""
+                if (com.mimu.ui.pro.core.OnboardingV2.needGuide(this)) "guide" else ""
             }
 
 
@@ -197,6 +208,10 @@ class MainActivity : ComponentActivity() {
         //   下一次冷启动「强制更新锁」就能同步读到（见 CriticalUpdate.cached）。
         //   失败静默 —— 网络问题不能把应用锁死。
         com.mimu.ui.pro.core.CriticalUpdate.checkAsync(this)
+        // 云端公告状态初始化（实际拉取在 onResume 启动前台轮询）
+        com.mimu.ui.pro.core.CloudAnnouncement.init(this)
+        // 版本名不一致但云端内部版本号更高 → 弹出更新确认（是/否）
+        com.mimu.ui.pro.core.UpdateMismatch.checkAsync(this)
 
         // ★ 2026-12-06：启动时把"用户选过的性能档"重新写一遍。
         //   原来只在「性能选择」页里点一下才 apply —— 装完新版本、或系统重启后，
@@ -382,6 +397,13 @@ class MainActivity : ComponentActivity() {
                     DevHost(this@MainActivity)
                 }
             }
+
+            // ★ 2026-12-31：云端实时公告浮层 —— 盖在三套界面和开发者选项之上，
+            //   update.json 的 announcement 更新后会自动重新弹出。
+            com.mimu.ui.pro.ui.CloudAnnouncementHost(this@MainActivity)
+            // ★ 2026-12-31：版本名不一致但云端 VersionCode 更高时的更新确认弹窗，
+            //   按当前界面风格分别使用 MIMUX / 手表版 / AI 各自控件。
+            com.mimu.ui.pro.ui.UpdateMismatchHost(this@MainActivity, style)
             
             }
         }
@@ -480,6 +502,16 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // 从系统悬浮窗授权页返回：本轮引导结束（不再检查无障碍）
         if (pendingPermStage == 1) pendingPermStage = 0
+        // 云端公告：前台实时轮询（打开/回到前台立即拉一次，此后每 20 秒一次）
+        com.mimu.ui.pro.core.CloudAnnouncement.init(this)
+        announcementHandler.removeCallbacks(announcementPoll)
+        announcementPoll.run()
+        com.mimu.ui.pro.core.UpdateMismatch.checkAsync(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        announcementHandler.removeCallbacks(announcementPoll)
     }
 
     /** 两套界面共用的唯一切换入口：写偏好 + 同步系统侧属性 + 触发重组。 */
@@ -492,6 +524,8 @@ class MainActivity : ComponentActivity() {
     fun setUiStyle(style: UiStyle) {
         StylePref.write(this, style)
         styleState.value = style
+        // 「跟随界面风格」图标模式下，切风格同时换桌面图标
+        com.mimu.ui.pro.core.IconSwitcher.onStyleChanged(this, style)
     }
 
     /** 统一偏好文件，界面设置都存这里。 */

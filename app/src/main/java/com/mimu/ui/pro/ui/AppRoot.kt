@@ -74,6 +74,8 @@ import androidx.compose.ui.platform.LocalDensity
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.BuildConfig
 import com.mimu.ui.pro.core.PerfEngine
+import com.mimu.ui.pro.core.AppIconMode
+import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.ChargeInfo
 
 import com.mimu.ui.pro.core.Root
@@ -94,6 +96,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import com.mimu.ui.pro.core.MotionSpec
+import com.mimu.ui.pro.core.SettingsSearch
 import com.mimu.ui.pro.core.StylePref
 import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.ui.watch.WatchThemeMode
@@ -116,6 +119,7 @@ import com.mimu.ui.pro.ui.design.HxSwitch
 import com.mimu.ui.pro.ui.design.HxSwitchRow
 import com.mimu.ui.pro.ui.watch.LocalWatch
 import com.mimu.ui.pro.ui.wear.AiTheme
+import com.mimu.ui.pro.ui.wear.AiThemeDefault
 import androidx.compose.ui.graphics.Brush
 
 /**
@@ -148,7 +152,6 @@ private const val R_CAST = "cast"
 private const val R_SIDEBAR = "sidebar"
 private const val R_ABOUT = "about"
 private const val R_ISLAND = "island"
-private const val R_A11Y = "a11y"
 // 2026-12-04：R_DIAG 已随诊断工具下线删除
 
 /** Root 控制台：任意命令 + 授权状态（2026-11-29）。 */
@@ -161,14 +164,14 @@ internal object GlassState {
 
 const val R_THEME = "theme-center"
 
-/** 动态壁纸（内置渐变 / 动态 / 自定义图片）。2026-12-20 从外观页收进「实验性」。 */
-const val R_WALLPAPER = "wallpaper"
-
 /** 主题制作器的目标页面（插件若声明这个路由名，也指向这里）。 */
 const val R_THEME_MAKER = "theme-maker"
 
 /** 使用向导（2026-12-06）。三套界面共用同一份页面实现。 */
 const val R_GUIDE = "guide"
+
+/** 系统设置搜索（2026-12-31）：单独作为系统增强下的一个功能选项卡，页内只有开关。 */
+private const val R_SETTINGS_SEARCH = "settings-search"
 
 /** 实验性功能合集（2026-12-18）。设置里的「实验性」入口指向这里，内含步数改写等实验项。 */
 const val R_EXPERIMENTAL = "experimental"
@@ -234,15 +237,15 @@ private fun routeTitle(r: String): String = when (r) {
     R_SIDEBAR -> "侧边栏"
     R_ABOUT -> "关于"
     R_ISLAND -> "灵动岛"
-    R_A11Y -> "无障碍保活"
     R_ROOT -> "命令行"
     R_MARKET -> "市场"
     MARKET_SUBMIT_ROUTE -> "提交到市场"
     MARKET_MINE_ROUTE -> "我的投稿"
     R_THEME -> "主题中心"
-    R_WALLPAPER -> "动态壁纸"
     R_THEME_MAKER -> "主题制作器"
-    R_GUIDE -> "使用向导"
+    R_THEME -> "主题中心"
+    R_SETTINGS_SEARCH -> "系统设置搜索"
+    R_GUIDE -> "设置向导"
     R_EXPERIMENTAL -> "实验性"
     ROUTE_SYSTEMUI_ENHANCE -> "SystemUI 增强"
     R_WALK_STEPS -> "步数改写"
@@ -288,9 +291,10 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     //   默认关：现有手绘胶囊是调过的，不想让所有人被迫换掉；
     //   想用官方的在自己打开（且只在悬浮模式下提供这个选项，见外观页）。
     var dockOfficial by remember { mutableStateOf(a.prefs().getBoolean(KEY_DOCK_OFFICIAL, false)) }
-    // 2026-12-27：外观 → 液态外观。开启后全应用卡片/顶栏切青音液态玻璃，底栏自动悬浮并重做。
+    // 2026-12-27：外观 → 液态外观。开启后全应用卡片/顶栏切青音液态玻璃。
+    // 2026-12-31 调整：液态外观开关收进开发者选项；且悬浮底栏不再接入液态玻璃、也不再被液态外观强制打开。
     val liquidLook = remember(GlassState.version) { LiquidLook.isOn(a) }
-    val dockFloating = floating || liquidLook
+    val dockFloating = floating
 
     // ★ 2026-11-20：加了返回栈。
     //   以前只有一个 `route` 变量，返回一律 `navigation.root()` —— 深两层就丢路：
@@ -357,20 +361,12 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
         // 使用向导自带顶部标题与底部按钮，不叠 AppRoot 的标题栏，否则 224dp 的表盘上会被挤乱。
         val showHeader = if (inSub) route != R_TORCH && route != R_GUIDE else true
         if (showHeader) {
-            val headerMod = if (liquidLook) {
-                Modifier
-                    .fillMaxWidth()
-                    .height(LocalWatch.current.headerHeight)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                    .qyinLiquidGlass(MiuixTheme.colorScheme.surface, 0.15f, RoundedCornerShape(20.dp))
-                    .padding(start = 22.dp, end = 12.dp)
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .height(LocalWatch.current.headerHeight)
-                    // 圆角屏：左上角是弧面，标题必须往内收，否则贴角被裁
-                    .padding(start = 30.dp, end = 16.dp)
-            }
+            // 顶部标题栏保持普通样式，不叠液态玻璃（液态外观只作用于内容卡片与底栏）。
+            val headerMod = Modifier
+                .fillMaxWidth()
+                .height(LocalWatch.current.headerHeight)
+                // 圆角屏：左上角是弧面，标题必须往内收，否则贴角被裁
+                .padding(start = 30.dp, end = 16.dp)
             Row(
                 headerMod,
                 verticalAlignment = Alignment.CenterVertically
@@ -486,14 +482,12 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_TORCH -> TorchScreen(a) { navBack() }
                         R_TIMER -> TimerScreen(a)
                         R_ISLAND -> IslandScreen(a)
-                        R_A11Y -> A11yScreen(a)
                         R_ROOT -> RootConsoleScreen(a)
                         R_MARKET -> MarketScreen(a, ::navTo)
                          MARKET_SUBMIT_ROUTE -> MarketSubmitScreen(a, ::navBack)
                          MARKET_MINE_ROUTE -> MarketMineScreen(a, ::navBack)
                         // ★ Beta2.4：主题中心
                         R_THEME -> ThemeCenterScreen(a)
-                        R_WALLPAPER -> WallpaperScreen(a)
                         R_THEME_MAKER -> ThemeMakerScreen(a) { navigation.root() }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
@@ -503,9 +497,10 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_EXPERIMENTAL -> ExperimentalScreen(a) { navTo(it) }
                         ROUTE_SYSTEMUI_ENHANCE -> SystemUiEnhanceScreen(a)
                         R_WALK_STEPS -> WalkStepsScreen(a)
+                        R_SETTINGS_SEARCH -> SettingsSearchScreen(a)
                         R_PERM -> PermSheetScreen(a)
-                        R_GUIDE -> GuideScreen(a) {
-                            com.mimu.ui.pro.core.Onboarding.markDone(a)
+                        R_GUIDE -> GuideV2MimuxScreen(a) {
+                            com.mimu.ui.pro.core.OnboardingV2.markDone(a)
                             navigation.root()
                         }
                         // ★ 2026-12-04 修复：接住「界面风格」这个路由。
@@ -642,8 +637,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                     floating = dockFloating,
                     tab = tab,
                     onTab = { navigation.selectTab(it) },
-                    official = dockOfficial,
-                    liquid = liquidLook
+                    official = dockOfficial
                 )
             }
         }
@@ -674,149 +668,42 @@ private fun BottomBar(
     floating: Boolean,
     tab: Int,
     onTab: (Int) -> Unit,
-    official: Boolean = false,
-    liquid: Boolean = false
+    official: Boolean = false
 ) {
-    // 标签取自 Catalog 的 short 短名：加分类只改 FeatureCatalog 一处，底栏自动跟着变
     val labels = Catalog.groups.map { it.short }
 
-    // ★ 2026-12-27：液态外观开启时，底栏强制走悬浮形态并用青音液态玻璃重做。
-    //   官方悬浮/贴底控件不再覆盖它，避免旧不透明底把青音玻璃盖掉。
-    if (liquid) {
-        val shape = RoundedCornerShape(26.dp)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = shape,
-                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.24f)
-                )
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-                    .clip(shape)
-                    .qyinLiquidGlass(MiuixTheme.colorScheme.surface, 0.58f, shape)
-            ) {
-                BoxWithConstraints(
-                    Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 7.dp)
-                ) {
-                    val segmentW = maxWidth / labels.size.coerceAtLeast(1)
-                    val indicator = remember { Animatable(0f) }
-                    LaunchedEffect(tab) {
-                        indicator.animateTo(tab.toFloat(), UiMotion.out(MotionSpec.STANDARD_MS.toInt()))
-                    }
-                    val selShape = RoundedCornerShape(18.dp)
-                    Box(
-                        Modifier.offset(x = segmentW * indicator.value)
-                            .width(segmentW).fillMaxHeight()
-                            .padding(horizontal = 2.dp)
-                            .clip(selShape)
-                            .qyinLiquidGlass(MiuixTheme.colorScheme.primary, 0.72f, selShape)
-                    )
-                    Row(Modifier.fillMaxSize()) {
-                        labels.forEachIndexed { i, label ->
-                            val on = i == tab
-                            val pillPress = remember { MutableInteractionSource() }
-                            val pillPressed by pillPress.collectIsPressedAsState()
-                            val pillSc by animateFloatAsState(
-                                targetValue = if (pillPressed) MotionSpec.PRESS_SCALE else if (on) 1f else 0.98f,
-                                animationSpec = UiMotion.press(),
-                                label = "liquidDockPress"
-                            )
-                            Box(
-                                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.5.dp)
-                                    .graphicsLayer { scaleX = pillSc; scaleY = pillSc }
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable(interactionSource = pillPress, indication = null) { onTab(i) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                BasicText(
-                                    text = label,
-                                    style = TextStyle(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (on) Color.White
-                                                else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    // 悬浮底栏重做：是否调用 MIMUX 官方 FloatingNavigationBar 由「使用 MIMUX 官方控件」决定；
+    // 2026-12-31：悬浮底栏始终不接入青音液态玻璃。
+    if (floating) {
+        FloatingDock(tab = tab, onTab = onTab, official = official)
         return
     }
 
-    // ★ 2026-12-04 需求：可选用 MIMUX 官方导航控件。
-    //   官方那套在悬浮形态下就是 FloatingNavigationBar —— 它自带
-    //   "浮起/贴合"的 DisplayMode 过渡、选中指示器、图标文字联动，
-    //   比手绘胶囊更像一个"系统组件"。默认仍走手绘（那是调过的），
-    //   想换的人在外观页打开。
+    // 以下为默认贴底底栏，保持原实现不动。
     if (official) {
         val icons = Catalog.groups.map { it.icon }
-        if (floating) {
-            // ★ 2026-12-05 二轮修复（反馈「悬浮起来一大片、还是半透明」）：
-            //   官方 FloatingNavigationBar 的默认外观就是"大块半透明浮层" ——
-            //   它是给手机设计的，那层半透光晕在 368px 的表盘上会把整屏压花。
-            //   两件事一起改：
-            //     ① 传不透明的 surface 色，背景不再透上来；
-            //     ② 高度压到 54dp、四周留白收到最小，只保留"一条栏"的体积。
-            top.yukonga.miuix.kmp.basic.FloatingNavigationBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .height(54.dp),
-                color = MiuixTheme.colorScheme.surface,
-                cornerRadius = 18.dp
-            ) {
-                labels.forEachIndexed { i, label ->
-                    FloatingNavigationBarItem(
-                        selected = i == tab,
-                        onClick = { onTab(i) },
-                        icon = icons[i],
-                        label = label
-                    )
-                }
-            }
-        } else {
-            // 贴底形态的官方控件：NavigationBar 本身就是"贴着底边的一整条"，
-            // 只压高度，不改配色（它默认就用 surface）。
-            top.yukonga.miuix.kmp.basic.NavigationBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-            ) {
-                labels.forEachIndexed { i, label ->
-                    NavigationBarItem(
-                        selected = i == tab,
-                        onClick = { onTab(i) },
-                        icon = icons[i],
-                        label = label
-                    )
-                }
+        top.yukonga.miuix.kmp.basic.NavigationBar(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+        ) {
+            labels.forEachIndexed { i, label ->
+                NavigationBarItem(
+                    selected = i == tab,
+                    onClick = { onTab(i) },
+                    icon = icons[i],
+                    label = label
+                )
             }
         }
         return
     }
 
-    // 胶囊选项卡本体（两种形态共用同一份，只有外面那层壳不同）
     val row: @Composable () -> Unit = {
-        // ★ 2026-11-28 需求：「选项卡要分开，不要连在一起」。
-        //   原来用库的 TabRow —— 五个分类挤在一整条胶囊里，选中态只是其中一个
-        //   色块，视觉上像「一个大开关」。手表屏幕小，分开的独立胶囊反而更好点。
-        //   现在改成 Row + 每个标签一枚独立胶囊，间距 5dp。
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(34.dp)
         ) {
             val segmentW = maxWidth / labels.size.coerceAtLeast(1)
-            // BottomBar is removed while a page is open. Recreate the indicator at the first
-            // slot, then let it travel back to the remembered tab as the page returns.
             val indicator = remember { Animatable(0f) }
             LaunchedEffect(tab) {
                 indicator.animateTo(tab.toFloat(), UiMotion.out(MotionSpec.STANDARD_MS.toInt()))
@@ -859,52 +746,112 @@ private fun BottomBar(
         }
     }
 
-    if (!floating) {
-        // ★ 2026-12-27 修正：未开悬浮时底栏必须贴死屏幕底部。
-        //   旧实现为了和悬浮形态统一，内缩 12dp/6dp 并包 22dp 圆角，看起来像悬浮；
-        //   现在恢复通栏实色底 + 顶部细分隔线，完全落地。
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(MiuixTheme.colorScheme.surface)
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-            )
-            row()
-        }
-    } else {
-        // ★ 2026-12-04 修复「悬浮模式只改了高度、效果不足」：
-        //   原来贴底和悬浮的差别只有 padding 12→14、圆角 22→28、alpha 0.72→0.80，
-        //   实际观感几乎一样。现在悬浮形态补三件事，让它真的"浮"起来：
-        //     ① 一层柔和外阴影（贴底形态没有，因为贴底本来就不该有影子）
-        //     ② 左右内缩更大（20dp），四周留白把底栏和内容切开
-        //     ③ 底部再多留 6dp，手势条区域不打架
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surface)
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(28.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.10f),
-                    spotColor = Color.Black.copy(alpha = 0.18f)
-                )
-        ) {
-            GlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                alpha = 0.80f
+                .height(1.dp)
+                .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        )
+        row()
+    }
+}
+
+/** 悬浮底栏：是否使用 MIMUX 官方 FloatingNavigationBar 由 official 决定；不接入青音液态玻璃。 */
+@Composable
+private fun FloatingDock(
+    tab: Int,
+    onTab: (Int) -> Unit,
+    official: Boolean
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.12f),
+                spotColor = Color.Black.copy(alpha = 0.20f)
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surface, shape)
+    ) {
+        if (official) {
+            val groups = Catalog.groups
+            FloatingNavigationBar(
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                color = Color.Transparent,
+                cornerRadius = 24.dp
             ) {
-                row()
+                groups.forEachIndexed { i, g ->
+                    FloatingNavigationBarItem(
+                        selected = i == tab,
+                        onClick = { onTab(i) },
+                        icon = g.icon,
+                        label = g.short
+                    )
+                }
+            }
+        } else {
+            // 自绘悬浮胶囊：与贴底自绘底栏同一套分段控件语言，只是四周留白并浮起
+            val labels = Catalog.groups.map { it.short }
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .padding(horizontal = 6.dp)
+            ) {
+                val segmentW = maxWidth / labels.size.coerceAtLeast(1)
+                val indicator = remember { Animatable(0f) }
+                LaunchedEffect(tab) {
+                    indicator.animateTo(tab.toFloat(), UiMotion.out(MotionSpec.STANDARD_MS.toInt()))
+                }
+                Box(
+                    Modifier
+                        .offset(x = segmentW * indicator.value)
+                        .width(segmentW)
+                        .fillMaxHeight()
+                        .padding(vertical = 6.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                )
+                Row(Modifier.fillMaxSize()) {
+                    labels.forEachIndexed { i, label ->
+                        val on = i == tab
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(horizontal = 2.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onTab(i) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BasicText(
+                                text = label,
+                                style = TextStyle(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (on) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+// =====================================================================
 // =====================================================================
 //  公共部件
 // =====================================================================
@@ -1045,43 +992,6 @@ private fun readStatusSnap(a: MainActivity): String {
 /** 卡片右下角的「心跳时间」，用来证明数据是活的（每 2 秒跳一次）。 */
 private fun nowHms(): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-
-/**
- * 运行环境快照：一次 su 同时拿到 root / Vector / 模块启用三件事。
- *
- * ★ 为什么合并成一条命令：
- *   原来 Root.available() / 框架检测 / 模块启用检测 各起一个 su，
- *   刷新一次要 fork 三个 su 进程 —— 现在这个卡片是 3 秒一刷，那样会非常贵。
- *   改成一条 sh 打印 R/L/M 三行数字，本地解析。
- */
-private fun readEnvSnapshot(): String {
-    val raw = Root.execAndWait(
-        "echo R=\$(id -u 2>/dev/null);" +
-                "echo L=\$(ls -d /data/adb/lspd /data/adb/modules/zygisk_lsposed 2>/dev/null | wc -l);" +
-                "echo M=\$(grep -l com.mimu.ui.pro /data/adb/lspd/config/*.db 2>/dev/null | wc -l)"
-    )
-    fun num(key: String): Int =
-        Regex("$key=\\s*(\\d+)").find(raw)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-
-    val hasRoot = num("R") == 0
-    val lsp = num("L") > 0
-    val mod = num("M") > 0
-    return if (!hasRoot) {
-        "Root　　　✗ 未授权\n" +
-                "模块环境　─ 未检测（需要 Root）\n" +
-                "系统设置　✗ 不可用\n\n" +
-                "没有 Root：性能选择写不了 sysfs，模块环境无法启动，" +
-                "系统设置里不会出现 MIMU Pro 入口。"
-    } else {
-        "Root　　　✓ 已授权\n" +
-                "模块环境　" + (if (lsp) "✓ 已安装" else "✗ 未安装") + "\n" +
-                "系统设置　" + when {
-            !lsp -> "✗ 不可用"
-            !mod -> "✗ 未在管理器中启用"
-            else -> "✓ 就绪（重新进入设置后生效）"
-        }
-    }
-}
 
 @Composable
 private fun StatusCard(a: MainActivity) {
@@ -1253,115 +1163,6 @@ private fun CategoryScreen(
 }
 
 // =====================================================================
-//  ② 动态壁纸（2026-12-20 从外观页收进「实验性」）
-// =====================================================================
-
-@Composable
-internal fun WallpaperScreen(a: MainActivity) {
-    var bgVer by remember { mutableStateOf(0) }
-    val bgCtx = androidx.compose.ui.platform.LocalContext.current
-    var bgIdx by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.index(bgCtx)) }
-    var bgMotion by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motion(bgCtx)) }
-    var bgFast by remember(bgVer) { mutableStateOf(com.mimu.ui.pro.ui.design.Wallpaper.motionFast(bgCtx)) }
-    val pickWall = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            if (com.mimu.ui.pro.ui.design.Wallpaper.setCustom(bgCtx, uri)) {
-                bgVer++
-                android.widget.Toast.makeText(bgCtx, "自定义壁纸已应用", android.widget.Toast.LENGTH_SHORT).show()
-            } else {
-                android.widget.Toast.makeText(bgCtx, "壁纸读取失败，请换一张图片", android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    HxPage {
-        SectionTitleMx("动态壁纸")
-        ItemCard {
-            BasicText(
-                text = "内置壁纸",
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
-                style = TextStyle(fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface)
-            )
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(com.mimu.ui.pro.ui.design.Wallpaper.presets) { p ->
-                    val i = com.mimu.ui.pro.ui.design.Wallpaper.presets.indexOf(p)
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.verticalGradient(listOf(p.top, p.bottom)))
-                            .border(
-                                width = if (i == bgIdx) 2.dp else 1.dp,
-                                color = if (i == bgIdx) MiuixTheme.colorScheme.primary
-                                else Color.White.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable {
-                                bgIdx = i
-                                com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, i, bgMotion, bgFast)
-                                bgVer++
-                                android.widget.Toast.makeText(bgCtx, "壁纸已切换：${p.name}", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                    )
-                }
-            }
-            HxDivider()
-            HxSwitchRow(
-                title = "动态背景",
-                summary = if (bgMotion) "缓慢流动（开销很小）" else "静止渐变",
-                checked = bgMotion,
-                onCheckedChange = { v ->
-                    bgMotion = v
-                    if (!v) bgFast = false
-                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, bgIdx, v, fast = if (v) bgFast else false)
-                    bgVer++
-                    android.widget.Toast.makeText(bgCtx, if (v) "动态背景已开启" else "动态背景已关闭", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            )
-            HxDivider()
-            HxSwitchRow(
-                title = "激进动态",
-                summary = if (bgFast) "1.4 秒一次往复 · 幅度更大" else "关闭（保持温和）",
-                checked = bgFast,
-                onCheckedChange = { v ->
-                    bgFast = v
-                    // 打开激进动态时同步打开动态背景，否则「激进动态」亮了却看不到任何变化。
-                    if (v) bgMotion = true
-                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(
-                        bgCtx, bgIdx, bgMotion, fast = v
-                    )
-                    bgVer++
-                    android.widget.Toast.makeText(bgCtx, if (v) "激进动态已开启" else "激进动态已关闭", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "自定义图片",
-                summary = if (com.mimu.ui.pro.ui.design.Wallpaper.hasCustom(bgCtx)) "已选择 · 点此更换" else "从相册选一张",
-                onClick = { pickWall.launch("image/*") }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "恢复默认",
-                summary = "回到雾蓝渐变",
-                onClick = {
-                    com.mimu.ui.pro.ui.design.Wallpaper.setPreset(bgCtx, 0, false, fast = false)
-                    bgIdx = 0; bgMotion = false; bgFast = false; bgVer++
-                    android.widget.Toast.makeText(bgCtx, "已恢复默认壁纸", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-// =====================================================================
 //  ② 性能
 // =====================================================================
 
@@ -1456,20 +1257,6 @@ private fun PerfScreen(a: MainActivity) {
                         )
                     }
                 }
-                LiquidCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = LocalWatch.current.cardRadius
-                ) {
-                    BasicText(
-                        text = "激进档位会强制锁死频率；激进省电只保留两核。若检测到电池电流剧烈变化，灵动岛会弹出提醒，可直接选择「立即关闭」恢复均衡档。",
-                        modifier = Modifier.padding(16.dp),
-                        style = TextStyle(
-                            fontSize = 11.5.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            lineHeight = 17.sp
-                        )
-                    )
-                }
                 Spacer(Modifier.height(LocalWatch.current.itemGap))
             }
         }
@@ -1498,23 +1285,6 @@ private fun PerfScreen(a: MainActivity) {
             }
         }
 
-        SectionTitleMx("说明")
-        LiquidCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = LocalWatch.current.cardRadius
-        ) {
-            BasicText(
-                text = "节能 / 均衡按本机可用档位锁定频率，四核全程在线，后台限 2 核；高性能放开到峰值、由调度器按负载升降，四核全开。写入即时生效，无需重启。",
-                modifier = Modifier.padding(16.dp),
-                style = TextStyle(
-                    fontSize = 11.5.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    lineHeight = 17.sp
-                )
-            )
-        }
-        Spacer(Modifier.height(LocalWatch.current.itemGap))
-
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -1530,9 +1300,6 @@ private fun SettingsScreen(
     onFloatingChange: (Boolean) -> Unit,
     go: (String) -> Unit
 ) {
-    var debug by remember {
-        mutableStateOf(a.prefs().getBoolean("debug_log", false))
-    }
     // 手表版明暗已随「外观」页搬走（见 AppearanceScreen）
 
     // ★ 2026-11-22 重构：页面骨架收到 HxPage 里。
@@ -1573,20 +1340,6 @@ private fun SettingsScreen(
                     summary = f.summary,
                     onClick = { go(f.route) }
                 )
-                // ★ 2026-12-18 需求：在「实验性」选项下方配一行小字说明。
-                if (f.route == R_EXPERIMENTAL) {
-                    BasicText(
-                        text = "实验性功能尚未完善，可能出现不稳定的情况。",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 9.dp),
-                        style = TextStyle(
-                            fontSize = 10.5.sp,
-                            lineHeight = 15.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                    )
-                }
             }
         }
 
@@ -1596,72 +1349,6 @@ private fun SettingsScreen(
             title = "异常监控",
             summary = "系统界面异常时逐级保底 · 可一键恢复",
             onClick = { go(R_SAFETY) }
-        )
-
-        // ★ 运行环境：把 root / Vector 的真实状态摊开。
-        //   之前这些功能失败是静默的，使用者点了没反应会以为是 bug。
-        //
-        // ★ 现在是**实时**的（每 3 秒重测一次）：授权状态可能在 App 运行期间变化
-        //   （Magisk/KSU 弹窗授权、Vector 里刚勾上模块），只测一次就会一直显示旧结论。
-        SectionTitleMx("运行环境")
-        var envText by remember { mutableStateOf("检测中…") }
-        LaunchedEffect(Unit) {
-            while (true) {
-                envText = withContext(Dispatchers.IO) { readEnvSnapshot() }
-                delay(3_000L)
-            }
-        }
-        // ★ 这一张是「运行环境」的实时快照卡（root / 模块 / 作用域）。
-        //   2026-11-28 整理外观区块时被误删过一次，已补回 —— 它和下面的外观设置不是一回事，
-        //   别当成重复卡片再删。
-        LiquidCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = LocalWatch.current.cardRadius
-        ) {
-            BasicText(
-                text = envText,
-                modifier = Modifier.padding(16.dp),
-                style = TextStyle(
-                    fontSize = 12.sp,
-                    lineHeight = 20.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-        }
-        Spacer(Modifier.height(LocalWatch.current.itemGap))
-
-        SectionTitleMx("功能开关")
-        // ★ 2026-12-04 新增：系统设置搜索的总开关。
-        //   这条搜索是注入到「系统设置」里的（见 hook/SettingsSearchHook），
-        //   所以开关状态走系统属性而不是 SharedPreferences —— 那个进程读不到我们的偏好。
-        //   改完要重进一次系统设置才生效（Hook 只在 Activity 创建时挂一次）。
-        var searchOn by remember {
-            mutableStateOf(
-                runCatching {
-                    val cl = Class.forName("android.os.SystemProperties")
-                    val get = cl.getMethod("get", String::class.java)
-                    (get.invoke(null, "persist.mimupro.settings_search") as? String) != "0"
-                }.getOrDefault(true)
-            )
-        }
-        HxSwitch(
-            title = "系统设置搜索",
-            summary = "在系统设置主页底部放置搜索入口，点击进入独立搜索页，可直达具体设置页（改完重进系统设置生效）",
-            checked = searchOn,
-            onCheckedChange = { v ->
-                searchOn = v
-                Root.setProp("persist.mimupro.settings_search", if (v) 1 else 0)
-            }
-        )
-        HxSwitch(
-            title = "运行日志",
-            summary = "将运行状态写入日志，便于排查问题",
-            checked = debug,
-            onCheckedChange = { v ->
-                debug = v
-                a.prefs().edit().putBoolean("debug_log", v).apply()
-                Root.setProp("persist.mimupro.debug", if (v) 1 else 0)
-            }
         )
 
         // ★ 2026-11-20：这里原来挂着一张「版本」卡片，内容（版本名 / 技术栈）
@@ -1694,262 +1381,119 @@ private fun AppearanceScreen(
     onOfficialDockChange: (Boolean) -> Unit,
     go: (String) -> Unit
 ) {
+    val curStyle = a.uiStyleState.value
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
-    var liquidLookOn by remember { mutableStateOf(LiquidLook.isOn(a)) }
+    var aiLight by remember { mutableStateOf(AiTheme.light) }
+    var reduced by remember { mutableStateOf(com.mimu.ui.pro.core.AppearancePrefs.reduced(a)) }
+    var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
 
     HxPage {
         SectionTitleMx("外观")
-        // ★ 2026-11-14 回归修复：切风格的开关原来住在旧「主页」上，主页按分类改版删掉后
-        //   这个入口就没了 —— 从 MIMUX 里再也切不到手表版 / AI 版。现在放回设置页，
-        //   并且做成「一行三选一」，比原来的两个开关更直白。
         ItemCard {
-            // ★ 2026-11-20 曾经把 AI 自绘版从日常入口撤下（当时使用者觉得它和 MIMUX 太像）。
-            // ★ 2026-11-28 又放回来了（需求"三套风格都得能进去"）：
-            //   现在三套界面**处处都齐** —— 这里三选一、开发者选项里也有三选一，
-            //   手表版与 AI 版的外观页同样补齐三项（以前那两页各缺一项，
-            //   于是"切到某套界面后就回不去"）。
             UiStyle.values().forEach { style ->
                 if (style != UiStyle.values().first()) HxDivider()
-                // ★ 2026-12-04 需求：开关改用官方控件。
-                //   原来这里是 BasicComponent + endActions{ Switch } 手拼的，
-                //   裸 Switch 在 endActions 里的尺寸与配色跟官方行不一致
-                //   （轨道偏小、选中色不跟随主题），看起来就是"外观异常"。
-                // ★ 2026-12-18：改走统一的 HxSwitchRow（显式钉死开关配色，三套界面同一份），
-                //   不再直接裸用 SwitchPreference —— 后者依赖色板默认值，色板一被误改就全体走样。
                 HxSwitchRow(
                     title = style.label,
-                    // 描述只有一份：core/StylePref.kt 里的 UiStyle.blurb（三套界面共用）
                     summary = style.blurb,
-                    checked = a.uiStyleState.value == style,
+                    checked = curStyle == style,
                     onCheckedChange = { v -> if (v) a.setUiStyle(style) }
                 )
             }
         }
-        // ★ 2026-12-20：主题中心、动态壁纸已收进「实验性」（见 ExperimentalScreen），
-        //   外观页不再重复摆放。
 
-        // ★ 2026-11-29 重做「毛玻璃浓度」：
-        //   旧版有个"自动关闭"的坑 —— 开关的 checked 是 `glass >= 70`，
-        //   滑块一拖到 60 开关就自己变成关闭态（看起来像"被强制关掉了"），
-        //   而且 steps=5 让 40–100 只剩 6 档，手感是"一格一格跳"。
-        //   现在：连续滑块 30–100，去掉那个会自己变的开关，数值直接显示在卡片里。
-        var glass by remember { mutableStateOf(a.prefs().getInt("glass_alpha", 82)) }
-        var glassOn by remember { mutableStateOf(a.prefs().getBoolean("glass_on", true)) }
+        // 2026-12-31：液态外观开关已隐藏并移入开发者选项（DevPanel），外观页不再展示。
+        // 悬浮底栏与「使用 MIMUX 官方控件」仅在 MIMUX 风格下提供；其他两套风格的外观页不显示。
 
-        // ★ 2026-12-27 需求：新增「液态外观」。开启后应用内几乎所有卡片/列表/顶栏
-        //   切换为青音液态玻璃（Quality.HIGH 水晶材质），底栏强制悬浮并用青音重做。
-        SectionTitleMx("液态外观")
-        HxSwitch(
-            title = "液态外观",
-            summary = if (liquidLookOn) {
-                "已开启 · 应用内卡片/列表/顶栏为青音液态玻璃，底栏自动悬浮"
-            } else {
-                "关闭 · 保持当前毛玻璃/实色样式，底栏按下方设置展示"
-            },
-            checked = liquidLookOn,
-            onCheckedChange = { v ->
-                liquidLookOn = v
-                LiquidLook.write(a, v)
-                GlassState.version++
-            }
-        )
-
-        SectionTitleMx("毛玻璃")
-        HxSwitch(
-            title = "毛玻璃效果",
-            summary = if (glassOn) {
-                "已开启 · 卡片、底栏、搜索条都带玻璃质感"
-            } else {
-                "已关闭 · 全部改为实色，不再有半透明与颗粒"
-            },
-            checked = glassOn,
-            onCheckedChange = { v ->
-                glassOn = v
-                a.prefs().edit().putBoolean("glass_on", v).commit()
-                GlassState.version++
-            }
-        )
-        // ★ 液态玻璃 2.0：应用内真实 GLSL 模糊 + 折射（桌面同款 shader）。
-        //   与实验性里的「液态玻璃 1.0（系统保留）」相互独立：1.0 作用于 SystemUI
-        //   通知栏 / 控制中心等系统界面；2.0 只作用于本应用内页面 / 卡片 / 弹层。
-        //   默认关；被 SystemUiGuard 保底停用（master_off=1 或 glass_on=0）时自动不生效。
-        // ★ 2026-12-20 紧急隐藏：液态玻璃 2.0 开启后会导致底栏位置异常，入口全部收起来，
-        //   代码保留待后续修复后再放出（AppGlass.active 同时强制返回 false）。
-        if (false) {
-        var liquidOn by remember {
-            mutableStateOf(a.prefs().getBoolean(AppGlass.KEY_LIQUID, false))
-        }
-        HxSwitch(
-            title = "液态玻璃 2.0",
-            summary = if (liquidOn) {
-                "已开启 · 应用内页面、卡片与弹层使用真实模糊与折射玻璃"
-            } else {
-                "已关闭 · 应用内保持原有磨砂 / 实色样式"
-            },
-            checked = liquidOn,
-            onCheckedChange = { v ->
-                liquidOn = v
-                AppGlass.setLiquidOn(a, v)
-                GlassState.version++
-            }
-        )
-        }
-        if (glassOn) LiquidCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = LocalWatch.current.cardRadius
-        ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(
-                        text = "%d%%".format(glass),
-                        style = TextStyle(fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    BasicText(
-                        text = when {
-                            glass >= 92 -> "很实 · 几乎不透"
-                            glass >= 70 -> "均衡 · 能透出一点内容"
-                            glass >= 50 -> "通透 · 背景看得很清楚"
-                            else -> "极透 · 接近纯玻璃"
-                        },
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                    )
-                }
-                Slider(
-                    value = glass.toFloat(),
-                    onValueChange = { v ->
-                        glass = v.toInt().coerceIn(30, 100)
-                        a.prefs().edit().putInt("glass_alpha", glass).commit()
-                        GlassState.version++
-                    },
-                    valueRange = 30f..100f,
-                    // 不设 steps：连续调节，不再"一格一格跳"
-                    modifier = Modifier.fillMaxWidth()
+        SectionTitleMx("应用图标")
+        ItemCard {
+            AppIconMode.entries.forEachIndexed { i, m ->
+                if (i > 0) HxDivider()
+                HxSwitchRow(
+                    title = m.label,
+                    summary = m.desc,
+                    checked = appIconMode == m,
+                    onCheckedChange = { v ->
+                        if (v) {
+                            appIconMode = m
+                            IconSwitcher.setMode(a, m)
+                        }
+                    }
                 )
             }
         }
 
-        // ★ 2026-11-27 需求：AI 风格保留并增加浅色。
-        //   只有当前是 AI 风格时才显示这个开关（别的风格没有这个概念）。
-        if (a.uiStyleState.value == UiStyle.AI) {
-            var aiLight by remember { mutableStateOf(AiTheme.light) }
+        if (curStyle == UiStyle.AI) {
+            SectionTitleMx("AI 版配色")
             HxSwitch(
                 title = "浅色主题",
                 summary = if (aiLight) "浅色背景 + 浅色卡片，适合白天" else "深色背景（默认）",
                 checked = aiLight,
                 onCheckedChange = { v ->
                     aiLight = v
-                    // 写属性 + 改 Compose 状态（AiTheme 负责两件事一起做）
                     AiTheme.set(v)
+                    AiThemeDefault.remember(a, v)
                 }
             )
         }
 
-        // ★ 2026-11-28 删掉两张注水卡片：
-        //   ① 原文写着「AI 自绘版已收进开发者选项（不再占普通入口）」——
-        //      而它就在上面那张卡里明晃晃地列着，**文案和界面自相矛盾**（使用者最烦这种）；
-        //   ② 另一张列「当前配色 #3482FF / 尺寸 ScalingLazyColumn · Chip」——
-        //      那是写给写代码的人看的自我汇报，对使用者没有任何用处，还夹着框架名。
-        //   现在只留一句真正有用的。
-        LiquidCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = LocalWatch.current.cardRadius
-        ) {
-            BasicText(
-                text = "三套界面彼此独立，切换立即生效，不用重启。\n" +
-                        "手表版与 AI 版的深浅色，在各自「外观」页里调。",
-                modifier = Modifier.padding(14.dp),
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-        }
-        Spacer(Modifier.height(LocalWatch.current.itemGap))
-
-        // ── 手表版明暗（Wear MD3）──
-        // ★ 2026-11-20 需求：Wear MD3 支持深色/浅色互换。
-        //   这三个选项只对「手表适配版」那套界面生效 —— 标题里写明，
-        //   免得有人切完发现 MIMUX 没变、以为坏了。
-        SectionTitleMx("手表版主题")
-        ItemCard {
-            WatchThemeMode.values().forEach { m ->
-                if (m != WatchThemeMode.values().first()) HxDivider()
-                // ★ 2026-12-18：同「界面风格」，统一走 HxSwitchRow（配色显式走 HxSwitchColors）。
-                HxSwitchRow(
-                    title = m.label,
-                    summary = when (m) {
-                        WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"
-                        WatchThemeMode.LIGHT -> "冷白底 · 白天/户外更清楚"
-                        WatchThemeMode.DARK -> "OLED 真黑 · 手表默认，最省电"
-                    },
-                    checked = watchTheme == m,
-                    onCheckedChange = { v ->
-                        if (v) {
-                            watchTheme = m
-                            WatchThemePref.write(a, m)
+        if (curStyle == UiStyle.WATCH) {
+            SectionTitleMx("手表版主题")
+            ItemCard {
+                WatchThemeMode.values().forEach { m ->
+                    if (m != WatchThemeMode.values().first()) HxDivider()
+                    HxSwitchRow(
+                        title = m.label,
+                        summary = when (m) {
+                            WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"
+                            WatchThemeMode.LIGHT -> "冷白底 · 白天/户外更清楚"
+                            WatchThemeMode.DARK -> "OLED 真黑 · 手表默认，最省电"
+                        },
+                        checked = watchTheme == m,
+                        onCheckedChange = { v ->
+                            if (v) {
+                                watchTheme = m
+                                WatchThemePref.write(a, m)
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
-        LiquidCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = LocalWatch.current.cardRadius
-        ) {
-            BasicText(
-                text = "只影响「手表适配版」界面；MIMUX / AI 自绘版各有自己的配色。",
-                modifier = Modifier.padding(14.dp),
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
-        }
-        Spacer(Modifier.height(LocalWatch.current.itemGap))
 
-        // ── 保活 ──
-        // ★ 2026-11-21 需求：加一个「保活通知」，保证侧边栏随时可用。
-        //   这里把三件事摊开说清楚：
-        //     ① 开关本身 = 前台 Service 的启停（关掉侧边栏就用不了）；
-        //     ② 通知权限单独检测 —— 被系统屏蔽时保活通知发不出去，进程更容易被回收；
-        //     ③ 为什么必须常驻：后台普通进程会被 LMK 优先回收，侧边栏就"唤不出来"了。
+        SectionTitleMx("动效")
+        HxSwitch(
+            title = "减少动态效果",
+            summary = if (reduced) "已开启 · 只保留 180ms 交叉淡入" else "已关闭 · 正常页面与按压动效",
+            checked = reduced,
+            onCheckedChange = { v ->
+                reduced = v
+                com.mimu.ui.pro.core.AppearancePrefs.setReduced(a, v)
+            }
+        )
+
         SectionTitleMx("底栏")
         HxSwitch(
             title = "悬浮底栏",
-            summary = when {
-                liquidLook -> "液态外观已开启 · 底栏自动悬浮并使用青音液态玻璃"
-                floating -> "已开启 · 底栏浮成一枚玻璃胶囊，四周留白"
-                else -> "已关闭 · 底栏贴死屏幕底部，通栏实色不悬浮"
+            summary = if (floating) {
+                "已开启 · 底栏悬浮并四周留白；官方控件开关决定使用官方还是自绘悬浮胶囊"
+            } else {
+                "已关闭 · 底栏贴死屏幕底部，通栏实色不悬浮"
             },
-            checked = floating || liquidLook,
-            enabled = !liquidLook,
+            checked = floating,
+            enabled = true,
             onCheckedChange = { onFloatingChange(it) }
         )
+        HxSwitch(
+            title = "使用 MIMUX 官方控件",
+            summary = if (officialDock) {
+                "已启用 · 默认底栏使用官方导航控件；悬浮底栏使用官方悬浮控件"
+            } else {
+                "关闭时默认底栏与悬浮底栏都使用自绘胶囊控件"
+            },
+            checked = officialDock,
+            onCheckedChange = { onOfficialDockChange(it) }
+        )
 
-        // ★ 2026-12-04 需求：悬浮开启时，下方提供「使用 MIMUX 官方控件」。
-        //   官方那套是 FloatingNavigationBar / NavigationBar —— 带图标、选中指示器、
-        //   以及浮起/贴合之间的形态过渡，比自己画的文字胶囊更"像系统组件"。
-        //   只在悬浮模式提供：贴底形态下手绘版更贴合小屏密度，不必多一个选择去纠结。
-        if (floating && !liquidLook) {
-            HxSwitch(
-                title = "使用 MIMUX 官方控件",
-                summary = if (officialDock) {
-                    "已启用 · 底栏由官方导航组件渲染（图标 + 文字 + 指示器）"
-                } else {
-                    "关闭时用自绘胶囊（只有文字，更省空间）"
-                },
-                checked = officialDock,
-                onCheckedChange = { onOfficialDockChange(it) }
-            )
-        }
-
-        // 护眼模式：它是一条"套一层琥珀遮罩"的独立页，这里只放入口
         SectionTitleMx("护眼")
         HxRow(
             title = "护眼模式",
@@ -1957,12 +1501,11 @@ private fun AppearanceScreen(
             onClick = { go(R_EYECARE) }
         )
 
-
-
         Spacer(Modifier.height(24.dp))
     }
 }
 
+// =====================================================================
 // =====================================================================
 //  ③-b 开发者选项
 // =====================================================================

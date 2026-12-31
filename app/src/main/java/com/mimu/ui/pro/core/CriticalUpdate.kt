@@ -51,6 +51,7 @@ object CriticalUpdate {
     //    所以把上一次查到的强制版本存下来，下次启动**同步**读它 —— 有就先锁住，
     //    后台再确认一次（网络失败也不会误放行）。
     private const val K_CRIT_TAG = "crit_tag"
+    private const val K_CRIT_CODE = "crit_code"
     private const val K_CRIT_NAME = "crit_name"
     private const val K_CRIT_URL = "crit_url"
     private const val K_CRIT_APK = "crit_apk"
@@ -68,10 +69,11 @@ object CriticalUpdate {
     fun cached(c: Context): UpdateChecker.Release? {
         val p = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val tag = p.getString(K_CRIT_TAG, null)?.takeIf { it.isNotBlank() } ?: return null
-        if (!UpdateChecker.isNewer(BuildConfig.VERSION_NAME, tag)) {
+        val code = p.getInt(K_CRIT_CODE, 0).takeIf { it > 0 }
+        if (!UpdateChecker.isNewer(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, tag, code)) {
             // 已经装上新版：缓存作废，别让旧锁继续挡着
             p.edit()
-                .remove(K_CRIT_TAG).remove(K_CRIT_NAME).remove(K_CRIT_URL)
+                .remove(K_CRIT_TAG).remove(K_CRIT_CODE).remove(K_CRIT_NAME).remove(K_CRIT_URL)
                 .remove(K_CRIT_APK).remove(K_CRIT_SIZE).remove(K_CRIT_PAGE)
                 .remove(K_CRIT_NOTES)
                 .apply()
@@ -85,6 +87,7 @@ object CriticalUpdate {
             apkUrl = p.getString(K_CRIT_URL, "").orEmpty(),
             apkName = p.getString(K_CRIT_APK, "").orEmpty(),
             apkSize = p.getLong(K_CRIT_SIZE, 0L),
+            versionCode = code,
             critical = true
         )
     }
@@ -92,11 +95,12 @@ object CriticalUpdate {
     private fun saveCache(c: Context, r: UpdateChecker.Release?) {
         val e = c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
         if (r == null) {
-            e.remove(K_CRIT_TAG).remove(K_CRIT_NAME).remove(K_CRIT_URL)
+            e.remove(K_CRIT_TAG).remove(K_CRIT_CODE).remove(K_CRIT_NAME).remove(K_CRIT_URL)
                 .remove(K_CRIT_APK).remove(K_CRIT_SIZE).remove(K_CRIT_PAGE)
                 .remove(K_CRIT_NOTES)
         } else {
             e.putString(K_CRIT_TAG, r.tag)
+                .putInt(K_CRIT_CODE, r.versionCode ?: 0)
                 .putString(K_CRIT_NAME, r.name)
                 .putString(K_CRIT_URL, r.apkUrl)
                 .putString(K_CRIT_APK, r.apkName)
@@ -143,7 +147,13 @@ object CriticalUpdate {
 
             val need = release != null &&
                     release.critical &&
-                    UpdateChecker.isNewer(BuildConfig.VERSION_NAME, release.tag)
+                    UpdateChecker.isNewer(
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE,
+                        release.tag,
+                        release.versionCode
+                    )
+            if (release != null && !need) UpdateMismatch.evaluate(release)
 
             pending = if (need) release else null
             checked = true
@@ -163,7 +173,14 @@ object CriticalUpdate {
      * 靠缓存也能把界面先锁住（宁可多锁一次，也不能放过一个必须装的修复）。
      */
     fun blocked(c: Context): Boolean {
-        pending?.let { return UpdateChecker.isNewer(BuildConfig.VERSION_NAME, it.tag) }
+        pending?.let {
+            return UpdateChecker.isNewer(
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE,
+                it.tag,
+                it.versionCode
+            )
+        }
         return cached(c) != null
     }
 

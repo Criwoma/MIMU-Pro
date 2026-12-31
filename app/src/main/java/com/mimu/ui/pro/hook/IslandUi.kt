@@ -1532,12 +1532,6 @@ object IslandUi {
                     0x26FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(rect, sheenPaint)
-                // 底部极淡的环境反光
-                sheenPaint.shader = LinearGradient(
-                    0f, rect.bottom - dp(22f), 0f, rect.bottom,
-                    0x00FFFFFF, 0x0EFFFFFF, Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(rect, sheenPaint)
             } else {
                 mattePaint.shader = LinearGradient(
                     0f, rect.top, 0f, rect.bottom,
@@ -1547,23 +1541,27 @@ object IslandUi {
                 canvas.drawRect(rect, mattePaint)
             }
             canvas.restore()
-            // 外沿：上亮下暗的金属感描边
+            // 外沿：上亮下暗的金属感描边；底部渐隐为透明，避免出现一条小白线
             edgePaint.strokeWidth = dp(0.9f)
             edgePaint.shader = LinearGradient(
                 0f, rect.top, 0f, rect.bottom,
-                intArrayOf(0x52FFFFFF, 0x22FFFFFF, 0x14FFFFFF),
+                intArrayOf(0x52FFFFFF, 0x22FFFFFF, 0x00FFFFFF),
                 floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(rect, rad, rad, edgePaint)
-            // 内沿：1px 细内高光，苹果那种“玻璃边”
-            edgePaint.shader = null
+            // 内沿：同样顶部亮、底部透明
             edgePaint.strokeWidth = dp(0.6f)
-            edgePaint.color = 0x12FFFFFF
+            edgePaint.shader = LinearGradient(
+                0f, rect.top, 0f, rect.bottom,
+                intArrayOf(0x18FFFFFF, 0x08FFFFFF, 0x00FFFFFF),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+            )
             val inset = dp(1.2f)
             if (rect.width() > inset * 2f + 2f && rect.height() > inset * 2f + 2f) {
                 tmpRect2.set(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
                 canvas.drawRoundRect(tmpRect2, (rad - inset).coerceAtLeast(0f), (rad - inset).coerceAtLeast(0f), edgePaint)
             }
+            edgePaint.shader = null
         }
 
         /** 弹出：小圆点从屏幕最上方落到胶囊位置 → 展开成胶囊（首帧起表，720ms 完整播放）。 */

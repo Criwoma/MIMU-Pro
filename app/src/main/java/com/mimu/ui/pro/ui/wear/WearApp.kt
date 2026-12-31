@@ -74,22 +74,27 @@ import androidx.wear.compose.material.Text
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import com.mimu.ui.pro.MainActivity
-import com.mimu.ui.pro.core.A11yCfg
+import com.mimu.ui.pro.core.AppIconMode
+import com.mimu.ui.pro.core.AppearancePrefs
 import com.mimu.ui.pro.core.EyeCare
+import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.IslandCfg
 import com.mimu.ui.pro.core.PerfEngine
 import com.mimu.ui.pro.core.Root
+import com.mimu.ui.pro.core.SettingsSearch
 import com.mimu.ui.pro.core.Sidebar
 import com.mimu.ui.pro.core.StylePref
 import com.mimu.ui.pro.core.TestNotiReceiver
 import com.mimu.ui.pro.core.UiStyle
 import com.mimu.ui.pro.core.Weather
+import com.mimu.ui.pro.ui.design.LiquidLook
+import com.mimu.ui.pro.ui.watch.WatchThemeMode
 import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.UiMotion
 import com.mimu.ui.pro.ui.ChargeBoostContent
-import com.mimu.ui.pro.ui.GuideScreen
+import com.mimu.ui.pro.ui.SettingsSearchScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.ExperimentalScreen
 import com.mimu.ui.pro.ui.SystemUiEnhanceScreen
@@ -169,7 +174,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             // 功能页：一个功能一页
                             r == "appearance" -> WAppearance(a, back) { navigation.open(it) }
                             r == "island" -> WIsland(a, back)
-                            r == "a11y" -> WA11y(a, back)
                             r == "perf" -> WPerf(a, back)
                             r == "sidebar" -> WSidebar(a, back)
                             r == "eyecare" -> WEyeCare(a, back)
@@ -201,8 +205,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             //   插件入口已从功能清单撤下，这里不再挂路由 ——
                             //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
                             r == "theme-center" -> WThemeCenter(a, back) { navigation.open(it) }
-                            // ★ 2026-12-20：动态壁纸（实验性入口），复用 MIMUX 页面。
-                            r == "wallpaper" -> WWallpaper(a, back)
                             r == "theme-maker" -> WThemeMaker(a, back)
                             r == "scope" -> ScopeScreen(a)
                             // ★ 2026-12-20：安全性 → SystemUI 异常监控与三级保底
@@ -211,9 +213,10 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "experimental" -> ExperimentalScreen(a) { navigation.open(it) }
                             r == ROUTE_SYSTEMUI_ENHANCE -> SystemUiEnhanceScreen(a)
                             r == "walk-steps" -> WalkStepsScreen(a)
+                            r == "settings-search" -> SettingsSearchScreen(a)
                             r == "perm-sheet" -> com.mimu.ui.pro.ui.PermSheetScreen(a)
-                            r == "guide" -> GuideScreen(a) {
-                                com.mimu.ui.pro.core.Onboarding.markDone(a)
+                            r == "guide" -> GuideV2WatchScreen(a) {
+                                com.mimu.ui.pro.core.OnboardingV2.markDone(a)
                                 navigation.root()
                             }
                             else -> WTool(r, back)
@@ -372,7 +375,6 @@ internal fun titleOf(route: String): String = when (route) {
     "" -> "MIMU Pro"
     "appearance" -> "外观"
     "island" -> "灵动岛"
-    "a11y" -> "无障碍守护"
     "perf" -> "性能选择"
     "sidebar" -> "侧边栏"
     "eyecare" -> "护眼"
@@ -381,6 +383,8 @@ internal fun titleOf(route: String): String = when (route) {
     "diag" -> "诊断"
     "market" -> "市场"
     "safety" -> "安全性"
+    "settings-search" -> "系统设置搜索"
+    "shortcut" -> "设置捷径"
     ROUTE_SYSTEMUI_ENHANCE -> "SystemUI 增强"
     // ★ 分类页（cat:sys / cat:apps ...）必须走 Catalog —— 这里以前自己维护一张表，
     //   漏了 cat: 前缀，结果每个分类页的顶栏都写成「功能」，看着就像串页了。
@@ -541,15 +545,13 @@ internal fun ScalingLazyListScope.WSliderItem(
 private fun WHome(a: MainActivity, go: (String) -> Unit) {
     val p = a.prefs()
     val mode = remember { PerfEngine.readMode(a) }
-    val guard = remember { p.getBoolean("a11y_guard", true) }
     val island = remember { p.getBoolean("island_on", true) }
 
     WearPage(
         title = "MIMU Pro",
         subtitle = listOfNotNull(
             PerfEngine.MODE_NAME[mode],
-            if (island) "灵动岛开" else null,
-            if (guard) "守护中" else null
+            if (island) "灵动岛开" else null
         ).joinToString(" · ")
     ) {
         // 一级 = 分类。点进去才是功能列表 —— 手表上一屏只放 5 行，绝不能堆 15 个功能。
@@ -594,15 +596,20 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
         }
         return
     }
+    if (key == "look") {
+        WAppearance(a, {}, go)
+        return
+    }
     WearPage(group.title, group.summary, null) {
+        var itemIdx = 0
         group.items.forEachIndexed { i, f ->
-            enter(i) {
+            enter(itemIdx++) {
                 WNav(i, f.title, f.summary, f.icon) { go(f.route) }
             }
         }
         // ★ 2026-12-20：安全性入口（Catalog 未登记，手表版在设置分类末尾补一行）
         if (group.key == "settings") {
-            enter(group.items.size) {
+            enter(itemIdx++) {
                 WNav(
                     group.items.size, "异常监控",
                     "系统界面异常时逐级保底 · 可一键恢复", Icons.Rounded.Info
@@ -629,34 +636,45 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
 private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit = {}) {
     val p = a.prefs()
     val cur = a.uiStyleState.value
-    var reduced by remember { mutableStateOf(p.getBoolean("reduced_motion", false)) }
-    // ★ 2026-12-20：液态玻璃 2.0（应用内真实 GLSL 模糊 + 折射），与实验性 1.0 相互独立。
-    var liquidOn by remember { mutableStateOf(p.getBoolean(AppGlass.KEY_LIQUID, false)) }
-    // ★ 2026-11-28：AI 版的浅色开关在这里也能调 —— 三套界面的「外观」页面对齐：
-    //   以前只有 MIMUX 的设置页有它，切到手表版/AI 版之后就再也找不到。
+    var reduced by remember { mutableStateOf(AppearancePrefs.reduced(a)) }
     var aiLight by remember { mutableStateOf(AiTheme.light) }
+    var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
+    var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
 
     WearPage("外观", "当前：${cur.label}", back) {
-        // ★ 三套界面**全部可选**（以前这里只有「官方 Wear 界面」和「MIMUX」两项，
-        //   AI 自绘版在手表版里根本切不到；想切过去只能先进 MIMUX 再切，很绕）。
-        //   用 3 个互斥开关而不是单选组：Wear 的 Switch 在这块屏上按下就有反馈，
-        //   单选圆点太小（368px 屏上触摸热区不够）。
-        UiStyle.values().forEachIndexed { i, style ->
-            enter(i) {
+        var idx = 0
+        UiStyle.values().forEach { style ->
+            enter(idx++) {
                 WToggle(
                     title = style.label,
                     summary = style.blurb,
                     icon = styleIcon(style),
                     checked = cur == style
                 ) { v ->
-                    // 已经是当前风格时再"关"它没有意义（总得有一套界面），
-                    // 所以取消勾选一律视为"保持不动"。
                     if (v) a.setUiStyle(style)
                 }
             }
         }
+
+        // 2026-12-31：液态外观已隐藏并移入开发者选项；悬浮底栏与 MIMUX 官方控件仅在 MIMUX 风格提供。
+        AppIconMode.entries.forEach { m ->
+            enter(idx++) {
+                WToggle(
+                    title = "应用图标 · ${m.label}",
+                    summary = m.desc,
+                    icon = Icons.Rounded.Settings,
+                    checked = appIconMode == m
+                ) { v ->
+                    if (v) {
+                        appIconMode = m
+                        IconSwitcher.setMode(a, m)
+                    }
+                }
+            }
+        }
+
         if (cur == UiStyle.AI) {
-            enter(3) {
+            enter(idx++) {
                 WToggle(
                     "AI 版浅色",
                     if (aiLight) "浅色底 + 深色字" else "深色底（默认）",
@@ -664,47 +682,49 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                     aiLight
                 ) { v ->
                     aiLight = v
-                    // 写属性 + 改 Compose 状态（AiTheme 负责两件事一起做）
                     AiTheme.set(v)
                 }
             }
         }
-        enter(4) {
+
+        if (cur == UiStyle.WATCH) {
+            WatchThemeMode.values().forEach { m ->
+                enter(idx++) {
+                    WToggle(
+                        title = "手表版主题 · ${m.label}",
+                        summary = when (m) {
+                            WatchThemeMode.SYSTEM -> "跟着系统的深色设置走"
+                            WatchThemeMode.LIGHT -> "冷白底 · 白天/户外更清楚"
+                            WatchThemeMode.DARK -> "OLED 真黑 · 手表默认，最省电"
+                        },
+                        icon = Icons.Rounded.Visibility,
+                        checked = watchTheme == m
+                    ) { v ->
+                        if (v) {
+                            watchTheme = m
+                            WatchThemePref.write(a, m)
+                        }
+                    }
+                }
+            }
+        }
+
+        enter(idx++) {
             WToggle(
                 "减少动态效果",
-                "只保留 180ms 交叉淡入",
+                if (reduced) "已开启 · 只保留 180ms 交叉淡入" else "已关闭 · 正常页面与按压动效",
                 Icons.Rounded.Visibility,
                 reduced
             ) { v ->
                 reduced = v
-                p.edit().putBoolean("reduced_motion", v).apply()
-                Root.setProp("persist.mimupro.reduced_motion", if (v) 1 else 0)
+                AppearancePrefs.setReduced(a, v)
             }
         }
-        // 液态玻璃 2.0 入口已紧急隐藏（开启后底栏位置异常）
-        /* item {
-            WToggle(
-                "液态玻璃 2.0",
-                if (liquidOn) "应用内真实模糊与折射玻璃" else "关闭 · 保持原有磨砂 / 实色样式",
-                Icons.Rounded.Visibility,
-                liquidOn
-            ) { v ->
-                liquidOn = v
-                AppGlass.setLiquidOn(a, v)
-                GlassState.version++
-            }
-        } */
-        // ★ 2026-12-20：主题中心、动态壁纸已收进「实验性」，外观页不再重复摆放。
-        item {
-            Text(
-                // ★ 原来写「切换即时生效，不需要重启 Activity」——"Activity"是源码里的词。
-                text = "三套界面彼此独立，切换即时生效，不用重启。",
-                style = MaterialTheme.typography.caption3,
-                // ★ 这里原来是写死的 0x889AA0AA：深色下勉强能看，浅色主题里
-                //   等于在冷白底上画浅灰 —— 几乎看不见。改跟随主题的 WearSubText。
-                color = WearSubText,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            )
+
+        enter(idx++) {
+            WNav(
+                0, "护眼模式", "琥珀遮罩 · 降蓝光 · 可调强度", Icons.Rounded.Visibility
+            ) { go("eyecare") }
         }
     }
 }
@@ -787,87 +807,6 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("清除通知") }
-        }
-    }
-}
-
-// =====================================================================
-//  无障碍守护
-// =====================================================================
-
-@Composable
-private fun WA11y(a: MainActivity, back: () -> Unit) {
-    val p = a.prefs()
-    var on by remember { mutableStateOf(p.getBoolean("a11y_guard", true)) }
-    var flag by remember { mutableStateOf("…") }
-    var services by remember { mutableStateOf("读取中…") }
-    var trace by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-
-    suspend fun refresh() = withContext(Dispatchers.IO) {
-        flag = Root.execAndWait("settings get secure ${A11yCfg.K_ENABLED}").trim()
-        services = Root.execAndWait("settings get secure ${A11yCfg.K_SERVICES}")
-            .trim().ifEmpty { "空" }
-        trace = Root.execAndWait("cat ${A11yCfg.F_TRACE} 2>/dev/null").trim()
-    }
-    LaunchedEffect(Unit) { refresh() }
-
-    WearPage(
-        "无障碍守护",
-        if (on) "拦截中 · 系统关掉就写回" else "已关闭 · 不干预",
-        back
-    ) {
-        enter(0) {
-            WToggle("守护开关", "退出应用也不会掉", Icons.Rounded.Accessibility, on) { v ->
-                on = v
-                p.edit().putBoolean("a11y_guard", v).apply()
-                Root.setProp(A11yCfg.P_ON, if (v) 1 else 0)
-            }
-        }
-        enter(1) {
-            WNav(
-                1,
-                "当前状态",
-                if (flag == "1") "已开启 · $services" else "已关闭",
-                Icons.Rounded.Info
-            ) { scope.launch { refresh(); msg = "已刷新" } }
-        }
-        enter(2) {
-            Button(
-                onClick = {
-                    Root.exec(
-                        "S=\$(cat ${A11yCfg.F_SNAPSHOT} 2>/dev/null); " +
-                                "if [ -n \"\$S\" ]; then settings put secure ${A11yCfg.K_SERVICES} \"\$S\"; " +
-                                "settings put secure ${A11yCfg.K_ENABLED} 1; echo 已写回; " +
-                                "else echo 没有快照; fi",
-                        dedupKey = "a11y:restore"
-                    ) { out -> msg = out.trim(); scope.launch { refresh() } }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("按快照立即恢复") }
-        }
-        if (msg.isNotBlank()) {
-            item {
-                Text(
-                    msg,
-                    style = MaterialTheme.typography.caption3,
-                    color = Color(0xFF7FD4A0),
-                    modifier = Modifier.padding(horizontal = 10.dp)
-                )
-            }
-        }
-        item {
-            Text(
-                text = if (trace.isBlank()) {
-                    "还没有拦截记录。开启无障碍并退出本应用等待十几秒后，再点「刷新状态」。"
-                } else {
-                    trace.take(700)
-                },
-                style = MaterialTheme.typography.caption3,
-                color = WearSubText,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
         }
     }
 }
@@ -1084,7 +1023,7 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
     var report by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
 
-    WearPage("运行状态", "Root · 无障碍 · 运行状态", back) {
+    WearPage("运行状态", "Root · 运行状态", back) {
         enter(0) {
             Button(
                 onClick = {
@@ -1092,10 +1031,7 @@ private fun WDiag(a: MainActivity, back: () -> Unit) {
                     Root.exec(
                         "echo '--- root ---'; id; " +
                                 "echo '--- 模块 ---'; pm path com.mimu.ui.pro; " +
-                                "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12; " +
-                                "echo '--- 无障碍 ---'; settings get secure ${A11yCfg.K_SERVICES}; " +
-                                "settings get secure ${A11yCfg.K_ENABLED}; " +
-                                "echo '--- 记录 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null",
+                                "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | grep -aE 'MIMUPro|MIMUX2|Failed to instantiate' | tail -12",
                         dedupKey = "wear:diag"
                     ) { out -> report = out; msg = "完成" }
                 },
@@ -1424,13 +1360,7 @@ private fun WChargeBoost(a: MainActivity, back: () -> Unit) {
 
 /** iOS 动效模块的安装 / 卸载。 */
 
-/** 动态壁纸（复用 MIMUX 页面，套手表版明暗配色）。 */
-@Composable
-private fun WWallpaper(a: MainActivity, back: () -> Unit) {
-    MiuixTheme(colors = watchColorsOf(LocalWatchDark.current)) {
-        com.mimu.ui.pro.ui.WallpaperScreen(a)
-    }
-}
+/** 动态壁纸已删除。 */
 
 // =====================================================================
 //  设置里的两个新页面（手表版，2026-11-20）

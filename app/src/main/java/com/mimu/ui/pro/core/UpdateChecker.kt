@@ -49,6 +49,10 @@ object UpdateChecker {
     /** 设置里存的仓库地址，"owner/repo" 形式。 */
     const val KEY_REPO = "update_repo"
 
+    /** 官方网站地址（GitHub Pages）：公告统一从官方地址获取，不再依赖 GitHub raw。 */
+    const val OFFICIAL_SITE = "https://criwoma.github.io/MIMU-Pro"
+    const val OFFICIAL_ANNOUNCEMENT_URL = "$OFFICIAL_SITE/announcement.json"
+
     /** 一次检查的结果。 */
     data class Release(
         /** 远端 tag，例如 "v3.14.0" 或 "3.14.0-beta"。 */
@@ -62,6 +66,8 @@ object UpdateChecker {
         val apkUrl: String,
         val apkName: String,
         val apkSize: Long,
+        /** 远端内部版本号（从 Release 正文的 versionCode 解析）；解析不到为 null。 */
+        val versionCode: Int? = null,
         /**
          * 是否「重要更新」（2026-12-04）。
          *
@@ -87,7 +93,12 @@ object UpdateChecker {
         /** 说明文字，显示在更新页 */
         val note: String,
         /** 内测密码哈希（simple:xxx:len 形式），空表示未设密码 */
-        val passwordHash: String
+        val passwordHash: String,
+        /** 云端实时公告（update.json 的 announcement 字段），空表示当前没有公告 */
+        val announcement: String = "",
+        val announcementTitle: String = "公告",
+        val announcementId: String = "",
+        val announcementUpdatedAt: String = ""
     ) {
         val isInternal: Boolean get() = channel == "internal"
         val channelLabel: String
@@ -102,7 +113,11 @@ object UpdateChecker {
      * 读取 update.json。文件不存在时返回一个默认的公开配置，不报错 ——
      * 没配过策略的仓库不应该让检查更新功能整体失效。
      */
-    fun config(repo: String): Result<Config> = try {
+    fun config(repo: String): Result<Config> =
+        configResult(repo).recoverCatching { Config("public", "", "") }
+
+    /** 读取 update.json 原始结果：网络失败返回 failure（公告轮询据此保留旧公告，不清空）。 */
+    fun configResult(repo: String): Result<Config> = try {
         val path = repo.trim().trimEnd('/')
         require(path.contains('/')) { "仓库要写成 owner/repo" }
         // ★ 多线路：raw 在国内同样会超时，走一遍 mirror
@@ -115,11 +130,49 @@ object UpdateChecker {
                 Log.w(TAG, "config 端点失败 " + base + " : " + t.message)
             }
         }
-        Result.success(Config("public", "", ""))   // 全失败也按公开处理
+        Result.failure(lastErr ?: IllegalStateException("公告配置读取失败"))
     } catch (t: Throwable) {
         Log.w(TAG, "config fail: ${t.message}")
-        Result.success(Config("public", "", ""))
+        Result.failure(t)
     }
+
+    /**
+     * 从**官方网站**拉取实时公告（docs/announcement.json）。
+     * 2026-12-31：公告不再从 GitHub raw / update.json 获取，改用官方地址；
+     * 网络失败时返回 failure，由 CloudAnnouncement 保留上一条公告。
+     */
+    fun officialAnnouncementResult(): Result<Config> = try {
+        val url = "$OFFICIAL_ANNOUNCEMENT_URL?ts=${System.currentTimeMillis()}"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 5_000
+            readTimeout = 6_000
+            setRequestProperty("User-Agent", "MIMUPro-Announcement")
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Pragma", "no-cache")
+        }
+        try {
+            val code = conn.responseCode
+            require(code in 200..299) { "官方公告接口 HTTP $code" }
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            Result.success(parseConfig(JSONObject(text)))
+        } finally {
+            conn.disconnect()
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "official announcement fail: ${t.message}")
+        Result.failure(t)
+    }
+
+    private fun parseConfig(o: JSONObject): Config = Config(
+        channel = o.optString("channel", "public"),
+        note = o.optString("note", ""),
+        passwordHash = o.optString("password_hash", ""),
+        announcement = o.optString("announcement", ""),
+        announcementTitle = o.optString("announcement_title", "公告").ifBlank { "公告" },
+        announcementId = o.optString("announcement_id", ""),
+        announcementUpdatedAt = o.optString("announcement_updated_at", "")
+    )
 
     /** 单端点读取 update.json。 */
     private fun fetchConfig(base: String, path: String): Config {
@@ -137,12 +190,7 @@ object UpdateChecker {
                 return Config("public", "", "")
             }
             val text = conn.inputStream.bufferedReader().use { it.readText() }
-            val o = JSONObject(text)
-            return Config(
-                channel = o.optString("channel", "public"),
-                note = o.optString("note", ""),
-                passwordHash = o.optString("password_hash", "")
-            )
+            return parseConfig(JSONObject(text))
         } finally {
             conn.disconnect()
         }
@@ -244,24 +292,30 @@ object UpdateChecker {
             val arr = org.json.JSONArray(text)
             var o: JSONObject? = null
             var bestTag = ""
+            var bestName = ""
+            var bestBody = ""
+            var bestCode: Int? = null
             for (i in 0 until arr.length()) {
                 val it = arr.optJSONObject(i) ?: continue
                 if (it.optBoolean("draft", false)) continue
                 val tag = it.optString("tag_name", "").ifBlank { it.optString("name", "") }
-                if (o == null) {
+                val name = it.optString("name", tag)
+                val body = it.optString("body", "")
+                val code = UpdateJudge.parseReleaseVersionCode(tag, name, body)
+                if (o == null || isNewer(bestTag, bestCode ?: 0, tag, code)) {
                     o = it
                     bestTag = tag
-                    continue
-                }
-                // 用 isNewer(旧, 新) 判断：能比出更大的就换掉
-                if (isNewer(bestTag, tag)) {
-                    o = it
-                    bestTag = tag
+                    bestName = name
+                    bestBody = body
+                    bestCode = code
                 }
             }
             if (o == null) throw IllegalStateException("仓库里还没有发行版")
 
-            val tag = o.optString("tag_name", "").ifBlank { o.optString("name", "") }
+            val tag = o.optString("tag_name", "").ifBlank { bestName.ifBlank { bestTag } }
+            val relName = o.optString("name", tag).ifBlank { bestName.ifBlank { tag } }
+            val body = o.optString("body", "").ifBlank { bestBody }
+            val releaseVersionCode = UpdateJudge.parseReleaseVersionCode(tag, relName, body) ?: bestCode
             var apkUrl = ""
             var apkName = ""
             var apkSize = 0L
@@ -279,19 +333,20 @@ object UpdateChecker {
                 }
             }
 
-            val body = o.optString("body", "")
+            val bodyText = body
             return Release(
                 tag = tag,
-                name = o.optString("name", tag),
+                name = relName,
                 pageUrl = o.optString("html_url", ""),
-                notes = body,
+                notes = bodyText,
                 apkUrl = apkUrl,
                 apkName = apkName,
                 apkSize = apkSize,
+                versionCode = releaseVersionCode,
                 // ★ 2026-12-04：重要更新标记。
                 //   只认**最新那个**发行版里的这句话 —— 更旧的版本即使标了重要，
                 //   也已经被新版本覆盖（拉取时先按版本号取最大，见 fetchLatest 注释）。
-                critical = body.contains(CRITICAL_TAG, ignoreCase = true)
+                critical = bodyText.contains(CRITICAL_TAG, ignoreCase = true)
             )
         } finally {
             conn.disconnect()
@@ -316,11 +371,17 @@ object UpdateChecker {
      */
     const val CRITICAL_TAG = "此版本为重要更新"
 
+    /** 兼容旧调用：只按 versionName 比较（新代码请用带 versionCode 的版本）。 */
     fun isNewer(current: String, remote: String): Boolean =
-        // ★ 2026-11-29：比较逻辑全部交给 core/Version.kt（独立组件、有明确的规则注释）。
-        //   原来这里自带一份 parse/compare，把 "Beta2.1" 解析成 [1]，还分不清正式版与 Beta，
-        //   结果就是使用者看到的"更新里永远是 1.0 Beta1"。
-        Version.isNewer(current, remote)
+        UpdateJudge.isNewer(current, 0, remote, null)
+
+    /** 版本名 + 内部版本号一起判定远端是否比本机新。 */
+    fun isNewer(
+        currentName: String,
+        currentCode: Int,
+        remoteName: String,
+        remoteCode: Int?
+    ): Boolean = UpdateJudge.isNewer(currentName, currentCode, remoteName, remoteCode)
 
     /** 把字节数变成 "2.6 MB" 这种。 */
     fun sizeText(bytes: Long): String = when {

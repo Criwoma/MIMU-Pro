@@ -21,8 +21,16 @@ internal class QyinGlassDrawable(
     private val radiusDp: Float,
     private val baseColor: Int,
     private val reflection: GlassStyle.Reflection = GlassStyle.Reflection.CRYSTAL,
-    private val material: Float = 0f
+    private val material: Float = 0f,
+    private var backdrop: GlassLens.Backdrop? = null
 ) : Drawable() {
+
+    /** 设置真实背景取样；传入后会走 GlassLens 的折射/模糊路径，而不是分层光影兜底。 */
+    fun setBackdrop(b: GlassLens.Backdrop?) {
+        if (backdrop === b) return
+        backdrop = b
+        invalidateSelf()
+    }
 
     private val lens = GlassLens()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -52,21 +60,31 @@ internal class QyinGlassDrawable(
         val h = b.height().toFloat()
         val r = radiusDp * density
         rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
-        fill.style = Paint.Style.FILL
-        fill.color = baseColor
-        canvas.drawRoundRect(rect, r, r, fill)
+        // 没有真实背景取样时才铺实色底；接入真实 backdrop 后由 GlassLens 自己处理折射/模糊，
+        // 避免深色实底把真玻璃盖成“假液态玻璃”的观感。
+        if (backdrop == null) {
+            fill.style = Paint.Style.FILL
+            fill.color = baseColor
+            canvas.drawRoundRect(rect, r, r, fill)
+        }
         try {
             lens.draw(
                 canvas,
                 rect.centerX(), rect.centerY(), w, h,
                 1f, 1f, 0f,
                 0f, 0f, 0f,
-                GlassLens.PANEL,
+                GlassLens.BUTTON,
                 style,
                 density,
-                null
+                backdrop
             )
         } catch (_: Throwable) {
+            if (backdrop != null) {
+                // 某些宿主 Canvas 不支持背景采样时退回实色底，至少不出现空白块
+                fill.style = Paint.Style.FILL
+                fill.color = baseColor
+                canvas.drawRoundRect(rect, r, r, fill)
+            }
         }
     }
 

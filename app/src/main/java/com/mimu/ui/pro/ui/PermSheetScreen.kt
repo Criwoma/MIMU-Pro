@@ -53,24 +53,6 @@ fun PermSheetScreen(a: Context) {
                 }
             }
         )
-
-        HxCard {
-            Text(
-                text = "开启后，权限页统一为极简深色界面：锁图标、权限说明卡片，以及「允许」「拒绝」两枚整宽按钮。",
-                fontSize = Hx.SP_BODY.sp,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "无需开启无障碍服务：在系统权限确认页上叠加自定义界面，点击按钮时将操作转发给系统原按钮；授权结果与回调仍由系统处理。\n\n" +
-                        "关掉开关立刻恢复系统原样；找不到系统按钮时也会保持系统原窗口，不会挡住授权。按返回键等同于拒绝。",
-                fontSize = Hx.SP_SUMMARY.sp,
-                lineHeight = Hx.LH_BODY.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 

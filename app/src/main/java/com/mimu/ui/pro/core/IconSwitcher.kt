@@ -3,63 +3,93 @@ package com.mimu.ui.pro.core
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Color as AColor
-import androidx.compose.ui.graphics.toArgb
+
+/** 桌面应用图标模式（2026-12-31：三套风格图标从各自「关于」页的绘制代码提取）。 */
+enum class AppIconMode(val key: String, val label: String, val desc: String) {
+    FOLLOW("follow", "跟随界面风格", "切换界面风格时自动同步更换应用图标"),
+    WATCH("watch", "手表适配版", "蓝色渐变圆角方块 · 取自手表版关于页图标"),
+    AI("ai", "AI 自绘版", "紫粉蓝渐变圆形 · 取自 AI 版关于页图标"),
+    MIMUX("mimux", "MIMUX · 经典版", "主色渐变圆角方块 · 取自 MIMUX 关于页图标");
+
+    companion object {
+        fun of(k: String?): AppIconMode = entries.firstOrNull { it.key == k } ?: WATCH
+    }
+}
 
 /**
- * IconSwitcher —— 图标随主题切换（Beta2.6）。
+ * IconSwitcher —— 应用图标切换（activity-alias 启停）。
  *
- * ★ 原理：Android 不允许运行期改 APK 里的图标，但可以让**多个 activity-alias**
+ * ★ 原理：Android 不允许运行期改 APK 里的图标，但可以让多个 activity-alias
  *   指向同一个 Activity，各自带自己的图标，用 PackageManager 启停其中一个。
- *   这就是"换图标"唯一不靠第三方启动器的正规做法。
- *
- * ★ 顺序很重要：先启用目标、再停用另一个。反过来的话，中间会有一瞬间
- *   一个启动入口都没有 —— 万一此时进程被杀，桌面就空了。
+ * ★ 默认：升级后优先使用手表适配版图标（旧的蓝底图标与暖色图标已删除）。
+ * ★ 顺序：先启用目标、再停用其它两个，避免中间一刻桌面上没有入口。
  */
 object IconSwitcher {
 
-    private const val BLUE = ".LauncherBlue"
-    private const val WARM = ".LauncherWarm"
+    private const val PREF = "mimu_settings"
+    private const val KEY = "app_icon_mode"
+    private const val WATCH = ".LauncherWatch"
+    private const val AI = ".LauncherAi"
+    private const val MIMUX = ".LauncherMimux"
 
-    /**
-     * 主题 → 用哪个图标。
-     *
-     * ★ 2026-11-29 改：原来靠一份写死的 id 清单（warm/rose/fatfish）判断暖色，
-     *   第三方主题一律落到蓝图标 —— 主题作者配色再暖，图标也不跟着变。
-     *   现在改成**看主题主色的色相**：色相落在暖区（红/橙/黄）+ 有足够饱和度就算暖，
-     *   所以内置和第三方走同一套规则，不用维护清单。
-     */
-    fun apply(c: Context, themeId: String) = try {
-        val th = com.mimu.ui.pro.center.ThemeCenter.all(c).firstOrNull { it.id == themeId }
-        // 取不到主题（极早期调用）时退回暖色判断的保守值：非暖
-        val warm = th != null && isWarm(th.primary.toArgb())
-        val pkg = c.packageName
-        val target = ComponentName(pkg, pkg + if (warm) WARM else BLUE)
-        val other = ComponentName(pkg, pkg + if (warm) BLUE else WARM)
-        val pm = c.packageManager
-        pm.setComponentEnabledSetting(
-            target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
-        )
-        pm.setComponentEnabledSetting(
-            other, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP
-        )
-    } catch (_: Throwable) {
-        // 换图标失败不该影响任何功能：最坏就是图标没变
+    fun mode(c: Context): AppIconMode = AppIconMode.of(
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY, null)
+    )
+
+    /** 用户选择图标：落盘并立刻切换（跟随风格时按当前风格决定）。 */
+    fun setMode(c: Context, mode: AppIconMode) {
+        try {
+            c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .edit().putString(KEY, mode.key).apply()
+        } catch (_: Throwable) {
+        }
+        apply(c, mode)
     }
 
-    /**
-     * 判断一个颜色是否属于「暖色」。
-     *
-     * 用 HSV 而不是直接比 R/B：紫红（rose）的 R 也不低，但它更偏冷紫，
-     * 直接比通道会误判。色相 0–70 与 315–360 覆盖红橙黄与品红，饱和度过低
-     * （灰阶主题）则不算暖，避免灰阶也换暖图标。
-     */
-    private fun isWarm(argb: Int): Boolean {
-        val hsv = FloatArray(3)
-        AColor.colorToHSV(argb, hsv)
-        val hue = hsv[0]
-        val sat = hsv[1]
-        if (sat < 0.15f) return false
-        return hue <= 70f || hue >= 315f
+    /** 切换界面风格后由 MainActivity 调用：仅「跟随界面风格」模式才跟着换图标。 */
+    fun onStyleChanged(c: Context, style: UiStyle) {
+        if (mode(c) == AppIconMode.FOLLOW) {
+            apply(c, AppIconMode.FOLLOW, style)
+        }
+    }
+
+    fun apply(
+        c: Context,
+        mode: AppIconMode = mode(c),
+        style: UiStyle = StylePref.read(c)
+    ) {
+        try {
+            val targetMode = when (mode) {
+                AppIconMode.FOLLOW -> when (style) {
+                    UiStyle.WATCH -> AppIconMode.WATCH
+                    UiStyle.AI -> AppIconMode.AI
+                    UiStyle.MIUIX -> AppIconMode.MIMUX
+                }
+                else -> mode
+            }
+            val pkg = c.packageName
+            val target = when (targetMode) {
+                AppIconMode.AI -> AI
+                AppIconMode.MIMUX -> MIMUX
+                else -> WATCH
+            }
+            val pm = c.packageManager
+            val all = listOf(WATCH, AI, MIMUX)
+            val targetComp = ComponentName(pkg, pkg + target)
+            pm.setComponentEnabledSetting(
+                targetComp,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            all.filter { it != target }.forEach { alias ->
+                pm.setComponentEnabledSetting(
+                    ComponentName(pkg, pkg + alias),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        } catch (_: Throwable) {
+            // 换图标失败不影响任何功能
+        }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,7 +66,7 @@ object Catalog {
         key = "sys",
         title = "系统增强",
         short = "系统",
-        summary = "性能 · 快充 · 侧边栏 · 投屏",
+        summary = "性能 · 快充 · 侧边栏 · 搜索 · 捷径",
         icon = Icons.Rounded.Bolt,
         items = listOf(
             // ★ 2026-12-19 需求：无障碍保活挪进「设置 → 实验性」（不再放系统增强）。
@@ -85,6 +86,11 @@ object Catalog {
             //   那个分类删掉了 WebView 锁定与系统伪装之后只剩投屏一项，
             //   单独占一个底栏格子不划算；投屏本身就是"跟系统较劲"，归这里更顺。
             Feature("cast", "无线投屏", "在应用内搜索并连接设备", Icons.Rounded.Cast),
+            // ★ 2026-12-31：系统设置搜索单独成为一个功能选项卡（页内只有开关），
+            //   不再以一行开关的形式平铺在系统增强分类页顶部。
+            Feature("settings-search", "系统设置搜索", "系统设置主页悬浮搜索入口 · 独立搜索页", Icons.Rounded.Search),
+            // ★ 2026-12-31：设置捷径从「设置」移入「系统增强」，并重做界面与实用性。
+            Feature("shortcut", "设置捷径", "把常用应用放到系统设置首页，直达不绕路", Icons.Rounded.Settings),
             // ★ 2026-12-19 需求：权限窗（全屏权限确认）曾挪到「系统增强」。
             // 2026-12-20：系统已原生拥有权限窗口，不再需要 MIMU 自绘权限窗；
             // 入口隐藏，PermissionDialogHook / PermSheetScreen 代码保留不删。
@@ -153,17 +159,15 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 向导 · 生效范围 · 快捷方式 · 更新 · 实验性",
+        summary = "关于 · 设置向导 · 生效范围 · 更新 · 实验性",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
             Feature("about", "关于", "版本 · 运行状态 · 致谢", Icons.Rounded.Info),
-            // 2026-12-06 新增：四页向导，讲清界面 / 权限 / 常用入口 / 市场投稿
-            Feature("guide", "使用向导", "四步了解使用方法", Icons.Rounded.Info),
+            // 2026-12-31 重做：设置向导v2，对外仍显示「设置向导」
+            Feature("guide", "设置向导", "四步完成初始化与权限检查", Icons.Rounded.Info),
             // 2026-12-06：作用域说明（模块要进哪些进程、为什么）
             Feature("scope", "生效范围", "需要启用的系统组件 · 一键前往", Icons.Rounded.Info),
-            // 2026-11-20 新增：把任意应用挂进系统设置首页
-            Feature("shortcut", "设置快捷方式", "将应用添加到系统设置首页", Icons.Rounded.Settings),
             // 2026-11-20 新增：GitHub Releases 更新检查
             Feature("update", "应用更新", "检查并安装最新版本", Icons.Rounded.Refresh),
             // ★ 2026-12-18：实验性功能收进独立入口 —— 步数改写从设置组挪进「实验性」子页。
@@ -195,13 +199,10 @@ object Catalog {
      */
     private val SUB_TITLES = mapOf(
         "theme-center" to "主题中心",
-        "wallpaper" to "动态壁纸",
         "theme-maker" to "主题制作器",
         // ★ 2026-12-18：实验性及其内部的步数改写不在首页分组里，这里补上顶栏标题。
-        // ★ 2026-12-19：无障碍保活已从系统增强挪进「实验性」，同样不在首页分组里。
         "experimental" to "实验性",
-        "walk-steps" to "步数同步",
-        "a11y" to "无障碍服务守护"
+        "walk-steps" to "步数同步"
     )
 
     /** 顶栏标题：分类页用分类名，功能页用功能名，二级页用 [SUB_TITLES]。 */

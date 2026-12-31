@@ -77,7 +77,13 @@ fun UpdateScreen(a: MainActivity) {
             checking = false
             r.onSuccess { rel ->
                 release = rel
-                newer = UpdateChecker.isNewer(BuildConfig.VERSION_NAME, rel.tag)
+                newer = UpdateChecker.isNewer(
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                    rel.tag,
+                    rel.versionCode
+                )
+                com.mimu.ui.pro.core.UpdateMismatch.evaluate(rel)
                 showDialog = true          // ★ 检查完直接弹窗
             }.onFailure { e ->
                 msg = e.message ?: "检查失败"
@@ -173,7 +179,10 @@ fun UpdateScreen(a: MainActivity) {
             LiquidCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     BasicText(
-                        text = rel.tag.ifBlank { rel.name },
+                        text = buildString {
+                            append(rel.tag.ifBlank { rel.name })
+                            rel.versionCode?.let { append(" · versionCode ").append(it) }
+                        },
                         style = TextStyle(fontSize = 15.sp, color = c.primary)
                     )
                     // ★ 2026-12-04：重要更新的红色徽标。

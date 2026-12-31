@@ -62,7 +62,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import com.mimu.ui.pro.core.Weather
 import com.mimu.ui.pro.core.MotionSpec
-import com.mimu.ui.pro.core.A11yCfg
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.core.market.Lanzou
@@ -229,14 +228,6 @@ fun EyeCareScreen(a: MainActivity) {
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                BasicText(
-                    text = "数字越大，琥珀色越浓。夜间建议 12%~20%。",
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                )
             }
         }
 
@@ -255,8 +246,6 @@ fun EyeCareScreen(a: MainActivity) {
                 )
             }
         }
-
-        SectionTitle("说明")
     }
 }
 
@@ -352,14 +341,6 @@ fun CastScreen(a: MainActivity) {
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     )
-                    Spacer(Modifier.height(6.dp))
-                    BasicText(
-                        text = "列表来自系统 WFD 扫描结果",
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f)
-                        )
-                    )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MxButton(text = "重新扫描", onClick = {
@@ -394,16 +375,6 @@ fun CastScreen(a: MainActivity) {
                 }
             }
         }
-
-        SectionTitle("说明")
-        InfoCard(
-            "点设备即可在本页直接连接，不必再进系统设置。\n\n" +
-                    "连接走的是系统 WFD 服务的 connectWifiDisplay()，它要求 " +
-                    "CONFIGURE_WIFI_DISPLAY 这个签名级权限。本应用会先用 root 把自己提权，" +
-                    "再反射调用 —— 所以\u300c本页直连\u300d需要 root 生效。\n\n" +
-                    "没有 root、或本机 WFD 服务被厂商移除时，会自动退回系统投屏页，" +
-                    "功能不会因此消失。"
-        )
     }
 }
 
@@ -454,8 +425,6 @@ fun SidebarScreen(a: MainActivity) {
     }
 
     PageShell {
-        InfoCard("把常用应用放进侧边栏，从屏幕右缘划出来就能点开。\n这一页是唯一的管理入口。")
-
         SectionTitle("开关")
         LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
@@ -523,8 +492,6 @@ fun SidebarScreen(a: MainActivity) {
                 style = TextStyle(fontSize = 11.sp, color = MiuixTheme.colorScheme.primary)
             )
         }
-
-        SectionTitle("说明")
     }
 }
 
@@ -625,19 +592,6 @@ fun ChargeBoostContent(a: MainActivity) {
             HxDivider()
             BasicComponent(title = "充电状态", summary = status)
         }
-
-        // 实际电流明显低于目标时，多半是供电端（电脑 USB 口）供不上，提示换充电头
-        if (on && supported) {
-            val c0 = cur
-            if (c0 != null && c0 < ma * 0.6) {
-                InfoCard(
-                    "当前只吃到 $c0 mA（目标 $ma mA）：供电端供不上。" +
-                            "电脑 USB 口一般只有 0.5A，换成 5V/1A 以上的充电头才能到 2 W 左右。"
-                )
-            }
-        }
-
-        SectionTitle("说明")
 }
 
 // =====================================================================
@@ -794,8 +748,6 @@ fun WeatherScreen(a: MainActivity) {
             summary = cur?.let { "更新于 " + hhmm(it.at) } ?: "还没取到数据，点一下重试",
             onClick = { refresh(true) }
         )
-
-        SectionTitle("说明")
     }
 }
 
@@ -1058,11 +1010,6 @@ fun IslandScreen(a: MainActivity) {
     //   + 相机调用亮黄点。旧版的外观 / 尺寸 / 背景自定义全部暂时隐藏，
     //   只保留总开关和验证入口 —— 那些旧参数新 UI 已经不读了，留着只会误导。
     PageShell {
-        InfoCard(
-            "灵动岛已整体重写：苹果灵动岛形态、半透明毛玻璃实时模糊；" +
-                    "有通知才弹出，没消息完全隐藏；相机被调用时弹出并亮黄色小点。" +
-                    "旧版外观自定义暂时隐藏。"
-        )
         SectionTitle("基础")
         LiquidCard(Modifier.fillMaxWidth()) {
             HxSwitchRow(
@@ -1100,192 +1047,6 @@ fun IslandScreen(a: MainActivity) {
             MxButton(text = "发送 3 条通知", onClick = { fire(3) })
             MxButton(text = "清除通知", onClick = { clear() })
         }
-    }
-}
-
-// =====================================================================
-//  无障碍守护
-// =====================================================================
-
-/**
- * A11yScreen —— 无障碍被系统自动关掉的诊断与守护。
- *
- * 页面分三块：
- *   ① 开关：守护总开关 + 轮询间隔（写 persist.mimupro.a11y_*，system_server 实时读）
- *   ② 状态：当前服务列表 / 总开关 / 已记住的快照（直接读 Settings 与 /data/system 落盘）
- *   ③ 限制点：A11yHook 每次拦截时写下的完整调用栈 —— 这就是「它是谁、在哪关的」
- */
-@Composable
-fun A11yScreen(a: MainActivity) {
-    val p = a.prefs()
-    var on by remember { mutableStateOf(p.getBoolean("a11y_guard", true)) }
-    var interval by remember { mutableStateOf(p.getInt("a11y_interval", A11yCfg.DEF_INTERVAL)) }
-
-    var services by remember { mutableStateOf("读取中…") }
-    var flag by remember { mutableStateOf("…") }
-    var snap by remember { mutableStateOf("…") }
-    var trace by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }
-
-    suspend fun refresh() = withContext(Dispatchers.IO) {
-        // ★ 一次 su 拿全部：原来这四行是四个 Root.execAndWait，
-        //   进这一页就要 fork 4 个 su 进程（每次几百毫秒 + 一轮 SELinux 上下文切换），
-        //   这块表只有 4 核 1.3GHz，页面会明显「顿一下」。合并成一条 sh，用标记分隔，
-        //   本地按标记切分 —— 和 readEnvSnapshot 的做法一致。
-        val raw = Root.execAndWait(
-            "echo @@S=" + "\$(settings get secure ${A11yCfg.K_SERVICES} 2>/dev/null);" +
-                    "echo @@F=" + "\$(settings get secure ${A11yCfg.K_ENABLED} 2>/dev/null);" +
-                    "echo @@N=" + "\$(cat ${A11yCfg.F_SNAPSHOT} 2>/dev/null);" +
-                    "echo @@T;" +
-                    "cat ${A11yCfg.F_TRACE} 2>/dev/null"
-        )
-        fun field(key: String): String {
-            // 取 @@KEY 到下一个 @@ 之前的内容（多行安全）
-            val start = raw.indexOf("@@$key")
-            if (start < 0) return ""
-            val from = raw.indexOf('\n', start).let { if (it < 0) raw.length else it + 1 }
-            val next = raw.indexOf("@@", from)
-            val end = if (next < 0) raw.length else next
-            return raw.substring(from, end).trim()
-        }
-        services = field("S").ifEmpty { "(空)" }
-        flag = field("F").ifEmpty { "?" }
-        snap = field("N").ifEmpty { "(还没有快照)" }
-        trace = field("T")
-    }
-
-    LaunchedEffect(Unit) { refresh() }
-
-    fun persist() {
-        p.edit()
-            .putBoolean("a11y_guard", on)
-            .putInt("a11y_interval", interval)
-            .apply()
-        // system_server 侧每轮心跳重读，改完即生效，不需要重启
-        Root.setProp(A11yCfg.P_ON, if (on) 1 else 0)
-        Root.setProp(A11yCfg.P_INTERVAL, interval)
-    }
-
-    val scope = rememberCoroutineScope()
-
-    fun restoreNow() {
-        if (snap.startsWith("(") || snap.isBlank()) {
-            msg = "没有快照可恢复：先在系统设置里把一个无障碍服务打开一次，让它被记住。"
-            return
-        }
-        msg = "正在写回…"
-        val safeServices = snap.trim().replace("'", "'\\''")
-        Root.exec(
-            "settings put secure ${A11yCfg.K_SERVICES} '$safeServices'" +
-                    " && settings put secure ${A11yCfg.K_ENABLED} 1",
-            dedupKey = "a11y:restore"
-        ) { out ->
-            msg = if (out.isBlank()) "已写回" else out.take(200)
-            scope.launch { refresh() }
-        }
-    }
-
-    fun clearTrace() {
-        Root.exec("rm -f ${A11yCfg.F_TRACE}", dedupKey = "a11y:clear") {
-            msg = "抓取记录已清除"
-            scope.launch { refresh() }
-        }
-    }
-
-    PageShell {
-        SectionTitle("开关")
-        LiquidCard(Modifier.fillMaxWidth()) {
-            HxSwitchRow(
-                title = "无障碍守护",
-                summary = "系统一关就立刻拦下来并写回，退出应用也不会掉",
-                checked = on,
-                onCheckedChange = { v -> on = v; persist() }
-            )
-            HxDivider()
-            BasicComponent(
-                title = "校验间隔",
-                summary = "${interval} ms · 拦截是同步的，这个只是兜底检查",
-                endActions = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MxButton(text = "-0.5s", onClick = {
-                            interval = (interval - 500).coerceAtLeast(A11yCfg.MIN_INTERVAL)
-                            persist()
-                        })
-                        MxButton(text = "+0.5s", onClick = {
-                            interval = (interval + 500).coerceAtMost(A11yCfg.MAX_INTERVAL)
-                            persist()
-                        })
-                    }
-                },
-                onClick = { }
-            )
-        }
-        InfoCard(
-            "守护分两层，任何一层命中都算拦住了：\n" +
-                    "· 同步拦截：改写 Settings.Secure 的那一瞬间就吞掉这次写入（0 延迟）；\n" +
-                    "· 定时兜底：每 ${interval}ms 比对一次已记住的服务列表，被清空就写回。\n" +
-                    "你自己在系统设置里关无障碍时会被识别为「用户操作」，不会跟你抢。"
-        )
-
-        SectionTitle("当前状态")
-        InfoCard(
-            "无障碍总开关　${if (flag == "1") "已开启" else "已关闭"}\n" +
-                    "已启用服务　$services\n" +
-                    "已记住快照　${if (snap.length > 60) snap.take(60) + "…" else snap}"
-        )
-
-        SectionTitle("拦截记录")
-        if (trace.isBlank()) {
-            InfoCard(
-                "还没有拦截记录。\n" +
-                        "开启无障碍并退出本应用等待十几秒后，回来点击「刷新状态」，\n" +
-                        "这里会记录系统关闭无障碍的调用位置。"
-            )
-        } else {
-            LiquidCard(Modifier.fillMaxWidth()) {
-                BasicText(
-                    text = trace,
-                    modifier = Modifier.padding(12.dp),
-                    style = TextStyle(
-                        fontSize = 10.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                )
-            }
-        }
-
-        SectionTitle("操作")
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MxButton(text = "立即恢复", onClick = { restoreNow() })
-            MxButton(text = "刷新状态", onClick = { scope.launch { refresh(); msg = "已刷新" } })
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MxButton(text = "清除记录", onClick = { clearTrace() })
-        }
-        if (msg.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                text = msg,
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    color = MiuixTheme.colorScheme.primary
-                )
-            )
-        }
-
-        SectionTitle("说明")
-        InfoCard(
-            "本应用不改动系统设置，而是由系统服务的无障碍管理服务在服务断开 / 被后台清理 / 白名单校验失败时，\n" +
-                    "通过安全策略改写两个值：\n" +
-                    "· enabled_accessibility_services（服务列表）\n" +
-                    "· accessibility_enabled（总开关）\n" +
-                    "所以守护点就设在这两个写入处 —— 不依赖特定厂商定制类名，\n" +
-                    "更换系统版本也不会失效。\n\n" +
-                    "★ 需要把系统服务（android）纳入生效范围并重启一次，\n" +
-                    "   首次安装后在模块管理器中确认范围包含 android。"
-        )
     }
 }
 
@@ -1492,17 +1253,6 @@ fun MarketScreen(a: MainActivity, onOpen: (String) -> Unit) {
             Spacer(Modifier.height(6.dp))
             InfoCard(msg)
         }
-
-        InfoCard(
-            "清单格式：{ \"items\": [ { \"id\", \"name\", \"summary\", \"version\", \"url\" } ] }\n\n" +
-                    "· 数据源二选一：官方源（Cloudflare Pages）/ 自定义地址。\n" +
-                    "· 官方源由 Cloudflare Pages + KV 托管，清单与安装包同域提供，不依赖 GitHub。\n" +
-                    "· 地址也可以填一个列出安装包的目录页（静态目录页等），\n" +
-                    "  App 会自动扫出条目（代价是没有简介，只有文件名）。\n" +
-                    "· 安装包类型通过 Root 静默安装；链接类型用浏览器打开。\n" +
-                    "· 蓝奏云不适合当数据源：只存文件、给不了应用信息，且分享页有反爬，\n" +
-                    "  解析失败时会退回「用浏览器打开」作为人工下载入口。"
-        )
 
         SectionTitle("条目（${items.size}）")
         if (items.isEmpty()) {

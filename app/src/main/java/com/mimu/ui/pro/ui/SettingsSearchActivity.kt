@@ -2,7 +2,13 @@ package com.mimu.ui.pro.ui
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -22,7 +28,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.mimu.ui.pro.core.SettingsIndex
+import com.mimu.ui.pro.core.SettingsSearch
 import com.mimu.ui.pro.hook.QyinGlassDrawable
+import com.qyin.liquidglass.GlassLens
 import java.util.concurrent.Executors
 
 /**
@@ -46,10 +54,14 @@ class SettingsSearchActivity : Activity() {
     }
     private var hits: List<SettingsIndex.Entry> = emptyList()
     private var dens = 1f
+    private var glassEnabled = false
+    private lateinit var scene: SearchSceneDrawable
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         dens = resources.displayMetrics.density
+        glassEnabled = SettingsSearch.isGlassOn(this)
+        scene = SearchSceneDrawable(dens)
         try {
             window.setSoftInputMode(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
@@ -77,13 +89,43 @@ class SettingsSearchActivity : Activity() {
 
     private fun dp(v: Float): Int = (v * dens + 0.5f).toInt()
 
+    /**
+     * 给普通 View 生成背景：
+     * - 开启液态玻璃时使用 QyinGlassDrawable，并传入按窗口坐标实时重绘的页面背景（真正的 GlassLens 路径）；
+     * - 关闭时使用普通实色圆角底，默认就是这一种。
+     */
+    private fun viewBg(view: View, radiusDp: Float, baseColor: Int): Drawable {
+        if (!glassEnabled) return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * dens
+            setColor(baseColor)
+        }
+        val d = QyinGlassDrawable(dens, radiusDp, baseColor)
+        val rootView = window?.decorView ?: view
+        d.setBackdrop(GlassLens.Backdrop { local ->
+            val loc = IntArray(2)
+            view.getLocationInWindow(loc)
+            val rootLoc = IntArray(2)
+            rootView.getLocationInWindow(rootLoc)
+            val save = local.save()
+            try {
+                // local 坐标原点对应当前 View 在窗口里的位置；平移到窗口坐标后绘制整页背景
+                local.translate(-loc[0].toFloat(), -loc[1].toFloat())
+                val w = resources.displayMetrics.widthPixels
+                val h = resources.displayMetrics.heightPixels
+                scene.setBounds(0, 0, w, h)
+                scene.draw(local)
+            } finally {
+                local.restoreToCount(save)
+            }
+        })
+        return d
+    }
+
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFF182233.toInt(), 0xFF0A0E15.toInt())
-            )
+            background = scene
             setPadding(dp(10f), dp(9f), dp(10f), dp(6f))
         }
 
@@ -98,20 +140,20 @@ class SettingsSearchActivity : Activity() {
             textSize = 24f
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
-            background = QyinGlassDrawable(dens, 20f, 0xE6161C26.toInt())
             clipToOutline = false
             isClickable = true
             setOnClickListener { finish() }
         }
+        back.background = viewBg(back, 20f, 0xE6161C26.toInt())
         top.addView(back, LinearLayout.LayoutParams(dp(40f), dp(40f)))
 
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = QyinGlassDrawable(dens, 20f, 0xE6161C26.toInt())
             clipToOutline = false
             setPadding(dp(10f), 0, dp(5f), 0)
         }
+        pill.background = viewBg(pill, 20f, 0xE6161C26.toInt())
         val icon = ImageView(this).apply {
             setImageResource(android.R.drawable.ic_menu_search)
             setColorFilter(0xD9FFFFFF.toInt())
@@ -238,7 +280,6 @@ class SettingsSearchActivity : Activity() {
                     textSize = 13.5f
                     setTextColor(0xF2FFFFFF.toInt())
                     gravity = Gravity.CENTER
-                    background = QyinGlassDrawable(dens, 17f, 0xCC1A2230.toInt())
                     clipToOutline = false
                     isClickable = true
                     setOnClickListener {
@@ -247,6 +288,7 @@ class SettingsSearchActivity : Activity() {
                         hideIme()
                     }
                 }
+                chip.background = viewBg(chip, 17f, 0xCC1A2230.toInt())
                 row.addView(chip, LinearLayout.LayoutParams(0, dp(38f), 1f).apply {
                     if (i == 0) rightMargin = dp(4f) else leftMargin = dp(4f)
                 })
@@ -277,11 +319,11 @@ class SettingsSearchActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(13f), dp(9f), dp(10f), dp(9f))
-                background = QyinGlassDrawable(dens, 20f, 0xE0161C26.toInt())
                 clipToOutline = false
                 isClickable = true
                 setOnClickListener { openEntry(e) }
             }
+            card.background = viewBg(card, 20f, 0xE0161C26.toInt())
             val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             texts.addView(TextView(this).apply {
                 text = e.title
@@ -338,4 +380,46 @@ class SettingsSearchActivity : Activity() {
     companion object {
         const val EXTRA_QUERY = "query"
     }
+}
+
+/**
+ * 搜索结果页的整页背景（渐变 + 两枚柔光色团）。
+ * 它既作为根 View 背景，也作为所有青音玻璃控件 backdrop 的真实取样源；
+ * 滚动/重绘时玻璃折射的就是这层真实页面背景，而不是固定假底。
+ */
+private class SearchSceneDrawable(private val density: Float) : Drawable() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat().coerceAtLeast(1f)
+        val h = bounds.height().toFloat().coerceAtLeast(1f)
+        fill.shader = LinearGradient(
+            0f, 0f, w * 0.35f, h,
+            intArrayOf(0xFF1C2E4A.toInt(), 0xFF101A2A.toInt(), 0xFF080B12.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, fill)
+        glow.shader = RadialGradient(
+            w * 0.18f, h * 0.16f, w * 0.62f,
+            intArrayOf(0x553B82F6, 0x00000000),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(w * 0.18f, h * 0.16f, w * 0.62f, glow)
+        glow.shader = RadialGradient(
+            w * 0.92f, h * 0.80f, w * 0.58f,
+            intArrayOf(0x33C05CFF.toInt(), 0x00000000),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(w * 0.92f, h * 0.80f, w * 0.58f, glow)
+        fill.shader = null
+        glow.shader = null
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
 }

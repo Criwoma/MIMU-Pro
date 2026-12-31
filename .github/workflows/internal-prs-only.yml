@@ -1,0 +1,25 @@
+name: Internal PRs Only
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  restrict-external-prs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close external pull requests
+        if: >-
+          github.event.pull_request.author_association != 'OWNER' &&
+          github.event.pull_request.author_association != 'MEMBER' &&
+          github.event.pull_request.author_association != 'COLLABORATOR'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr close "$PR_NUMBER" --repo "$REPO" --comment "本仓库仅接受内部成员的 Pull Request，外部提交已自动关闭。"

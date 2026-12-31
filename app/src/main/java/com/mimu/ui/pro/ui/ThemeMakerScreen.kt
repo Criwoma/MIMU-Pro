@@ -354,16 +354,6 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                     MakerRow("返回键图片", "选一张 png/jpg 替换界面里的返回箭头") {
                         pickBack.launch("image/*")
                     }
-                    HxDivider()
-                    Text(
-                        text = "只影响本 App 的界面。系统导航栏/侧滑返回不在主题能力范围内（那要改系统层，主题包不该有这种权限）。",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
-                            color = c.onSurfaceVariantSummary
-                        )
-                    )
                 }
             }
 
@@ -427,14 +417,6 @@ fun ThemeMakerScreen(a: Context, onBack: (() -> Unit)? = null) {
                     //   手表上唤起 WebView 既慢又会盖住 App，参数还得靠 URL 传递，
                     //   体验反而不如这一页原生滑块。assets/web/theme_editor.html 已一并删除。
                 }
-            }
-
-            item {
-                Text(
-                    text = "提示：主题会先落到本机，卸载 App 时一并删除；要长期保留请导出主题包。",
-                    modifier = Modifier.padding(16.dp),
-                    style = androidx.compose.ui.text.TextStyle(fontSize = 10.sp, color = c.onSurfaceVariantSummary)
-                )
             }
         }
     }

@@ -39,10 +39,9 @@
         <item>com.hsc.walk</item>
         <item>com.hsc.emotion</item>
         <!--
-          system_server：无障碍守护必须在 system_server 里拦 Settings.Secure 的写入，
-          AccessibilityManagerService 就在这个进程；不注入就完全拦不到。
-          风险控制：A11yHook 第一行就判 Process.myUid()==1000，且每个回调整体
-          try/catch，异常一律放行原逻辑 —— 不会因为本模块把 system_server 拖崩。
+          system_server：部分系统服务级 Hook 需要注入系统服务进程。
+          风险控制：每个回调都独立 try/catch，异常一律放行原逻辑，
+          不会因为本模块把 system_server 拖崩。
 
           ★ 2026-11-14 实测：Vector 2.1（API 101）里让 system_server 注入生效的
             scope 名字是 **system**，不是 android。只写 android 时框架压根不会尝试装载

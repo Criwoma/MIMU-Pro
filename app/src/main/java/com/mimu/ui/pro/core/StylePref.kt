@@ -76,8 +76,10 @@ object StylePref {
         UiStyle.WATCH
     }
 
-    /** 系统「减少动态效果」：动画时长缩放归零视为开启。 */
+    /** 系统「减少动态效果」：应用内开关或系统动画时长缩放归零都视为开启。 */
     fun reducedMotion(c: Context): Boolean = try {
+        if (c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .getBoolean("reduced_motion", false)) return true
         Settings.Global.getFloat(
             c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
         ) <= 0.01f

@@ -171,14 +171,6 @@ fun MarketSubmitScreen(a: MainActivity, onBack: () -> Unit) {
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                text = "上传后会先进行审核，通过后才会出现在市场里。",
-                style = TextStyle(
-                    fontSize = 10.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            )
             Spacer(Modifier.height(96.dp))
         }
 

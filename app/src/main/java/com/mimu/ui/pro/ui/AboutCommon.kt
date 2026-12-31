@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.mimu.ui.pro.BuildConfig
-import com.mimu.ui.pro.core.A11yCfg
 import com.mimu.ui.pro.core.Credits
 import com.mimu.ui.pro.core.Root
 import kotlinx.coroutines.Dispatchers
@@ -85,10 +84,7 @@ object AboutData {
         "echo '--- root ---'; id; " +
                 "echo '--- 模块 ---'; pm path com.mimu.ui.pro; " +
                 "echo '--- 模块 ---'; logcat -d -t 6000 2>/dev/null | " +
-                "grep -aE 'MIMUPro|Failed to instantiate' | tail -12; " +
-                "echo '--- 无障碍 ---'; settings get secure ${A11yCfg.K_SERVICES}; " +
-                "settings get secure ${A11yCfg.K_ENABLED}; " +
-                "echo '--- 记录 ---'; cat ${A11yCfg.F_TRACE} 2>/dev/null"
+                "grep -aE 'MIMUPro|Failed to instantiate' | tail -12"
 }
 
 /**

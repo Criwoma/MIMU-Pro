@@ -62,8 +62,8 @@ class HookEntry : IYukiHookXposedInit {
             "com.android.phone" to setOf("PhoneFix"),
             "com.hsc.walk" to setOf("WalkSteps"),
             "com.hsc.emotion" to setOf("EmotionHealth"),
-            "system_server" to setOf("A11y", "Privacy"),
-            "android" to setOf("A11y", "Privacy"),
+            "system_server" to setOf("Privacy"),
+            "android" to setOf("Privacy"),
             "com.android.packageinstaller" to setOf("PermSheet"),
             "com.google.android.permissioncontroller" to setOf("PermSheet"),
             "com.mimu.ui.pro" to setOf("LaunchAnim")
@@ -127,8 +127,6 @@ class HookEntry : IYukiHookXposedInit {
             // 新的 SystemUI 液态镜面 Hook 独立实现；默认关闭，只在主进程注册。
             // Keep the prior frosted mode isolated; the new liquid mode never calls this renderer.
             if (need("LiquidGlass")) safe("LegacyFrosted") { LiquidGlassHook.installAll() }
-            // 无障碍守护：只在 system_server 里生效（内部判 uid，其它进程直接退）。
-            if (need("A11y")) safe("A11y") { A11yHook.installAll() }
             // 系统提示框美化：改的是 AlertController 这个 framework 类，
             // 任何一个进程弹出系统对话框都会经过它。限制到某几个进程会漏掉
             // 其它宿主上的系统框，所以这一组**永远装**（只有一次 findClass

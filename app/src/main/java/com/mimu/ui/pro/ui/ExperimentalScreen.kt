@@ -70,18 +70,6 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
         ) {
             Spacer(Modifier.height(12.dp))
 
-            // 顶部提示：与设置页里「实验性」下方那行小字保持同一句
-            BasicText(
-                text = "实验性功能尚未完善，可能出现不稳定的情况。",
-                style = TextStyle(
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp,
-                    color = theme.primary
-                )
-            )
-
-            Spacer(Modifier.height(12.dp))
-
             ExpItem(
                 title = "SystemUI 增强",
                 summary = "从零实现的液态镜面 · 下拉面板 · 音量 · 亮度",
@@ -116,18 +104,12 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
             }
             }
 
-            // ★ 2026-12-20：主题中心、动态壁纸从外观页收进「实验性」。
+            // ★ 2026-12-20：主题中心从外观页收进「实验性」。
             ExpItem(
                 title = "主题中心",
                 summary = "选一套皮 · 全局换色与背景",
                 theme = theme,
                 onClick = { onOpen("theme-center") }
-            )
-            ExpItem(
-                title = "动态壁纸",
-                summary = "内置渐变 · 动态流动 · 自定义图片",
-                theme = theme,
-                onClick = { onOpen("wallpaper") }
             )
             // 计步步数改写
             ExpItem(
@@ -135,23 +117,6 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
                 summary = "改写计步应用最近七天的记录",
                 theme = theme,
                 onClick = { onOpen("walk-steps") }
-            )
-            // ★ 2026-12-19 需求：无障碍保活从「系统增强」挪进实验性功能。
-            ExpItem(
-                title = "无障碍保活",
-                summary = "系统关闭无障碍服务时自动恢复",
-                theme = theme,
-                onClick = { onOpen("a11y") }
-            )
-
-            Spacer(Modifier.height(12.dp))
-            BasicText(
-                text = "实验性功能可能因系统版本或设备差异失效，请先确认是否保留原始记录。",
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = theme.onSurface.copy(alpha = 0.6f)
-                )
             )
 
             Spacer(Modifier.height(72.dp))

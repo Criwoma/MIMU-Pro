@@ -9,16 +9,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mimu.ui.pro.ui.GlassState
+import com.mimu.ui.pro.ui.design.LiquidLook
+import com.mimu.ui.pro.ui.design.qyinLiquidGlass
 import androidx.wear.compose.material3.Button as M3Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
@@ -127,9 +134,18 @@ fun WM3Row(
     icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
+    val ctx = LocalContext.current
+    val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
+    val shape = RoundedCornerShape(18.dp)
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (liquid) Modifier.clip(shape).qyinLiquidGlass(WM3.card, 0.26f, shape)
+                else Modifier
+            ),
+        shape = shape,
         // ★ 2026-11-28：把 MD3 Card 的默认内边距收紧。
         //   官方默认（16dp 上下 + 最小 52dp 高）是给 400+dp 的方形表用的；
         //   这块 368×448 的屏上，5 个分类卡会撑到一屏放不下，
@@ -138,7 +154,7 @@ fun WM3Row(
             horizontal = 0.dp, vertical = 0.dp
         ),
         colors = CardDefaults.cardColors(
-            containerColor = WM3.card,
+            containerColor = if (liquid) Color.Transparent else WM3.card,
             contentColor = WM3.title
         )
     ) {
@@ -202,13 +218,22 @@ fun WM3Toggle(
     checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {
+    val ctx = LocalContext.current
+    val liquid = remember(GlassState.version) { LiquidLook.isOn(ctx) }
+    val shape = RoundedCornerShape(18.dp)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (liquid) Modifier.clip(shape).qyinLiquidGlass(WM3.card, 0.26f, shape)
+                else Modifier
+            ),
+        shape = shape,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             horizontal = 0.dp, vertical = 0.dp
         ),
         colors = CardDefaults.cardColors(
-            containerColor = WM3.card,
+            containerColor = if (liquid) Color.Transparent else WM3.card,
             contentColor = WM3.title
         )
     ) {
