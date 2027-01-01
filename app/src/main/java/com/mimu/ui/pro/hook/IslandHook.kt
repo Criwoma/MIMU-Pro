@@ -505,6 +505,40 @@ object IslandHook {
         }
         islandCls = mCls
 
+        // 2027-01-01：系统原生灵动岛若重写了 show，或通过自己的更新方法直接显示/刷新胶囊，
+        // 只在基类 Dialog.show 上挂会漏掉（虚方法分派到子类重写）。这里直接补挂原生岛类，
+        // 只要 MIMU 灵动岛总开关开启，就不让系统原生岛再冒出来抢位置。
+        if (mCls != null) {
+            try {
+                val nativeSuppress = object : MethodHook() {
+                    override val priority: HookPriority get() = HookPriority.HIGHEST
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        try {
+                            if (IslandCfg.readStyle().on) {
+                                param.result = null
+                                queueRefresh()
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+                var hookedNative = false
+                for (name in arrayOf("show", "ahp")) {
+                    try {
+                        val declared = mCls.declaredMethods.any { it.name == name }
+                        if (declared) {
+                            Hook.hookAllMethods(mCls, name, nativeSuppress)
+                            hookedNative = true
+                            log("native island direct hook: $name")
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+                if (!hookedNative) log("native island class found, no direct show method")
+            } catch (_: Throwable) {
+            }
+        }
+
         val grab = object : MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
@@ -2049,18 +2083,22 @@ object IslandHook {
         }
     }
 
-    /** 每 10 秒最多打一条媒体检测日志：controller 数 / 包名 / 当前活跃播放包。 */
+    /** 媒体检测日志只在状态变化时输出，避免空闲时每 10 秒刷一条 logcat。 */
     @Volatile private var lastMediaLogAt = 0L
+    @Volatile private var lastMediaSig = ""
     private fun logMediaStateThrottled(a: Application, ctrls: List<MediaController>) {
         val now = SystemClock.uptimeMillis()
-        if (now - lastMediaLogAt < 10_000L) return
-        lastMediaLogAt = now
+        if (now - lastMediaLogAt < 2_000L) return
         try {
             val names = ctrls.map {
                 val st = try { it.playbackState?.state } catch (_: Throwable) { null }
                 "${it.packageName}:$st"
             }
-            log("media detect: sessions=$names audio=$audioMediaPkgs fg=${foregroundPackage(a)}")
+            val sig = "sessions=$names audio=$audioMediaPkgs fg=${foregroundPackage(a)}"
+            if (sig == lastMediaSig) return
+            lastMediaLogAt = now
+            lastMediaSig = sig
+            log("media detect: $sig")
         } catch (_: Throwable) {
         }
     }

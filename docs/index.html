@@ -4,16 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MIMU Pro — 把锁死的手表系统重新打开</title>
-<meta name="description" content="MIMU Pro Beta3.2.1 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的系统增强套件：青音液态玻璃、灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等。">
-<meta name="theme-color" content="#05070d">
+<meta name="description" content="MIMU Pro Beta3.2.1 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的系统增强套件：灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充、云端公告与更新。">
+<meta name="theme-color" content="#06080f">
 <meta property="og:title" content="MIMU Pro — 把锁死的手表系统重新打开">
-<meta property="og:description" content="面向 MIMU UI 智能手表的系统增强套件。青音液态玻璃、灵动岛、系统界面增强、系统设置搜索与性能快充。">
+<meta property="og:description" content="面向 MIMU UI 智能手表的系统增强套件：灵动岛、系统界面增强、系统设置搜索、设置捷径与性能快充。">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="assets/mimux-icon.png">
 <link rel="apple-touch-icon" href="assets/mimux-icon.png">
 <link rel="preconnect" href="https://miaoda.feishu.cn">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="assets/qyin/glass.css">
 <script>
 /* 兼容模式：?compat=1 强制轻量模式，?compat=0 强制标准模式；不指定时按内核自动判断 */
 (function () {
@@ -40,523 +39,247 @@
 })();
 </script>
 <style>
-/* ═══════════════ 设计变量 ═══════════════ */
 :root{
-  --bg:#05070d; --bg-2:#090d17;
-  --ink:#f5f7ff; --ink-2:#c3cce0; --muted:#8b98b3; --dim:#64708a;
-  --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.17);
-  --cyan:#7cd7ff; --indigo:#8f90ff; --violet:#d49bff; --mint:#74f1c8; --amber:#ffc57c;
+  --bg:#06080f; --bg-2:#090d17; --panel:#0e1422; --panel-2:#111a2c;
+  --ink:#f4f7ff; --ink-2:#c5cee2; --muted:#8f9bb5; --dim:#66718a;
+  --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.17);
+  --accent:#7cc8ff; --accent-2:#9d9dff; --mint:#7be6c3; --amber:#ffc988; --rose:#ff9fca;
   --grad:linear-gradient(115deg,#9be4ff 0%,#a9b4ff 46%,#e3adff 100%);
-  --glass:rgba(17,23,39,.52);
-  --glass-strong:rgba(15,21,37,.74);
   --sans:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --ease:cubic-bezier(.2,.8,.2,1);
   --r:20px; --r-lg:28px;
-  --shadow:0 30px 80px -36px rgba(0,0,0,.9);
-  --inset:inset 0 1px 0 rgba(255,255,255,.13);
+  --shadow:0 26px 64px -34px rgba(0,0,0,.85);
+  --inset:inset 0 1px 0 rgba(255,255,255,.08);
 }
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:108px}
 html.anim{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.75;
-  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
 img,svg{display:block}
 button{font:inherit;color:inherit}
-::selection{background:rgba(124,215,255,.28)}
+::selection{background:rgba(124,200,255,.26)}
 ::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:9px}
 .wrap{width:min(1180px,calc(100% - 40px));margin-inline:auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.site-bg{position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(900px 560px at 80% -10%,rgba(80,120,220,.16),transparent 65%),
+  radial-gradient(760px 520px at 10% 40%,rgba(80,160,220,.08),transparent 66%),
+  linear-gradient(180deg,#060912 0%,#06080f 52%,#070a12 100%)}
+.site-bg::after{content:"";position:absolute;inset:0;opacity:.5;background-image:
+  linear-gradient(rgba(255,255,255,.032) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.032) 1px,transparent 1px);background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(circle at 50% 22%,#000 0%,transparent 72%);
+  mask-image:radial-gradient(circle at 50% 22%,#000 0%,transparent 72%)}
 
-/* ═══════════════ 环境光背景 ═══════════════ */
-.sky{position:fixed;inset:0;z-index:-2;overflow:hidden;background:
-  radial-gradient(1200px 760px at 78% -8%,rgba(89,123,255,.20),transparent 62%),
-  radial-gradient(900px 700px at 12% 34%,rgba(81,213,255,.12),transparent 64%),
-  linear-gradient(180deg,#060912 0%,#05070d 46%,#070a12 100%)}
-.sky i{position:absolute;border-radius:50%;filter:blur(110px);opacity:.55;will-change:transform}
-.sky i:nth-child(1){width:520px;height:520px;right:-140px;top:-180px;background:radial-gradient(circle,rgba(112,131,255,.72),transparent 68%)}
-.sky i:nth-child(2){width:460px;height:460px;left:-180px;top:30%;background:radial-gradient(circle,rgba(74,208,255,.5),transparent 68%)}
-.sky i:nth-child(3){width:420px;height:420px;right:12%;top:62%;background:radial-gradient(circle,rgba(214,129,255,.36),transparent 68%)}
-.sky::after{content:"";position:absolute;inset:0;opacity:.55;background-image:
-  linear-gradient(rgba(255,255,255,.026) 1px,transparent 1px),
-  linear-gradient(90deg,rgba(255,255,255,.026) 1px,transparent 1px);background-size:64px 64px;
-  -webkit-mask-image:radial-gradient(circle at 50% 28%,#000 0%,transparent 72%);
-  mask-image:radial-gradient(circle at 50% 28%,#000 0%,transparent 72%)}
-html.anim .sky i:nth-child(1){animation:drift 18s ease-in-out infinite alternate}
-html.anim .sky i:nth-child(2){animation:drift 23s ease-in-out infinite alternate-reverse}
-html.anim .sky i:nth-child(3){animation:drift 27s ease-in-out infinite alternate}
-@keyframes drift{to{transform:translate3d(-50px,42px,0) scale(1.1)}}
-
-/* ═══════════════ 玻璃基础 ═══════════════ */
-.glass{
-  position:relative;
-  background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.028) 48%,rgba(255,255,255,.052));
-  border:1px solid var(--line);
-  box-shadow:var(--inset),var(--shadow);
-  -webkit-backdrop-filter:blur(24px) saturate(150%);
-  backdrop-filter:blur(24px) saturate(150%);
-}
-.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,.075),transparent 24%)}
-.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-size:12.5px;
-  color:var(--ink-2);border:1px solid var(--line);background:rgba(255,255,255,.045)}
-.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px rgba(116,241,200,.8)}
-.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ico{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-
-/* ═══════════════ 顶栏 ═══════════════ */
-.topbar{position:fixed;top:0;left:0;right:0;z-index:60;padding:16px 0;transition:padding .3s var(--ease)}
-.topbar.scrolled{padding:10px 0}
-.navbar{display:flex;align-items:center;gap:18px;height:56px;padding:0 12px 0 18px;border-radius:999px;
-  background:rgba(10,14,25,.58);border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
-  box-shadow:0 18px 50px -28px rgba(0,0,0,.9),var(--inset);transition:background .3s,border-color .3s}
-.topbar.scrolled .navbar{background:rgba(8,12,22,.82);border-color:var(--line-strong)}
+/* 顶栏 */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:60;padding:14px 0;transition:padding .25s var(--ease)}
+.topbar.scrolled{padding:9px 0}
+.navbar{display:flex;align-items:center;gap:18px;height:56px;padding:0 10px 0 16px;border-radius:16px;
+  background:rgba(9,13,23,.96);border:1px solid var(--line);box-shadow:0 16px 40px -28px rgba(0,0,0,.9),var(--inset)}
 .brand{display:flex;align-items:center;gap:10px;flex:none;font-weight:700;letter-spacing:.2px}
-.brand svg{width:30px;height:30px}
-.brand img.brand-icon{width:30px;height:30px;border-radius:9px;display:block;flex:none;object-fit:cover;box-shadow:0 2px 10px -4px rgba(0,0,0,.55)}
-.brand small{font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);border:1px solid var(--line);
-  border-radius:999px;padding:1px 7px;margin-left:2px}
+.brand img.brand-icon{width:30px;height:30px;border-radius:9px;display:block;flex:none;object-fit:cover}
+.brand small{font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:2px}
 .navlinks{display:flex;align-items:center;gap:2px;margin-left:auto;font-size:13.5px;color:var(--muted)}
-.navlinks a{padding:7px 12px;border-radius:999px;transition:color .2s,background .2s}
+.navlinks a{padding:7px 12px;border-radius:10px;transition:color .2s,background .2s}
 .navlinks a:hover{color:var(--ink);background:rgba(255,255,255,.06)}
-.navlinks a.active{color:var(--ink);background:rgba(255,255,255,.085)}
-.nav-cta{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:999px;
-  background:var(--ink);color:#080b13;font-size:13.5px;font-weight:700;flex:none;transition:transform .2s,box-shadow .2s}
-.nav-cta:hover{transform:translateY(-1px);box-shadow:0 12px 30px -12px rgba(255,255,255,.5)}
+.navlinks a.active{color:var(--ink);background:rgba(255,255,255,.09)}
+.nav-cta{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:12px;background:var(--ink);color:#080b13;font-size:13.5px;font-weight:700;flex:none;transition:transform .2s}
+.nav-cta:hover{transform:translateY(-1px)}
 .nav-cta svg{width:15px;height:15px;stroke-width:2.1}
 
-/* ═══════════════ 头屏 ═══════════════ */
-.hero{padding:154px 0 76px;position:relative}
-.hero-grid{display:flex;flex-direction:column;align-items:center;gap:44px}
-.hero-copy{width:100%;max-width:860px}
-.hero h1{margin:22px 0 0;font-size:clamp(42px,5.5vw,76px);line-height:1.14;font-weight:800;letter-spacing:-.03em}
-.hero h1 span{display:block}
-.hero h1 .grad-text{padding-bottom:.08em}
-.hero .lede{margin:24px 0 0;color:var(--ink-2);font-size:clamp(15.5px,1.35vw,17.5px);line-height:1.95;max-width:44em}
-.hero .lede b{color:var(--ink);font-weight:600}
-.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:32px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 22px;border-radius:999px;
-  font-size:14.5px;font-weight:600;transition:transform .22s var(--ease),box-shadow .22s,background .22s,border-color .22s}
-.btn:hover{transform:translateY(-2px)}
-.btn svg{width:18px;height:18px}
-.btn-main{background:var(--ink);color:#070a11;box-shadow:0 16px 40px -18px rgba(170,210,255,.65)}
-.btn-main:hover{box-shadow:0 20px 46px -16px rgba(170,210,255,.8)}
-.btn-ghost{color:var(--ink);border:1px solid var(--line-strong);background:rgba(255,255,255,.045);
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-.btn-ghost:hover{background:rgba(255,255,255,.085)}
-.release-note{font-family:var(--mono);font-size:12px;color:var(--dim)}
-
-/* ═══════════════ 手表预览 ═══════════════ */
-.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:560px;width:100%}
-.stage-glow{position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(80px);opacity:.52;
-  background:conic-gradient(from 210deg,rgba(103,221,255,.7),rgba(129,130,255,.75),rgba(220,148,255,.58),rgba(103,221,255,.7));
-  animation:spinGlow 18s linear infinite}
-@keyframes spinGlow{to{transform:rotate(360deg)}}
-/* 不再套用自绘手表外壳：直接展示 368×448 真机截图 */
-.watch-zone{position:relative;z-index:2;width:min(330px,calc(100vw - 72px));aspect-ratio:368/448;border-radius:28px;overflow:hidden;
-  background:#070b14;border:1px solid rgba(255,255,255,.16);
-  box-shadow:0 30px 70px -34px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.12)}
-.view{position:absolute;inset:0;padding:25px 14px 14px;opacity:0;visibility:hidden;transform:scale(.985);
-  transition:opacity .38s var(--ease),transform .38s var(--ease),visibility .38s;overflow:hidden}
-.view.on{opacity:1;visibility:visible;transform:none}
-.view-bg{position:absolute;inset:0;z-index:-1;
-  background:radial-gradient(160px 150px at 16% 16%,rgba(74,190,255,.76),transparent 66%),
-  radial-gradient(170px 170px at 86% 30%,rgba(114,120,255,.74),transparent 66%),
-  radial-gradient(190px 180px at 50% 102%,rgba(232,146,255,.5),transparent 63%),#0a1020}
-.status-row{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:9.5px;color:#fff;
-  padding:0 5px;position:relative;z-index:2;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-.status-row .sig{display:flex;align-items:center;gap:4px}
-.status-row svg{width:11px;height:11px;stroke-width:2}
-/* 控制中心预览 */
-.cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:2}
-.cc-tile{position:relative;height:64px;border-radius:18px;padding:9px 10px;overflow:hidden;
-  display:flex;flex-direction:column;justify-content:space-between;
-  border:1px solid rgba(255,255,255,.20);
-  background:linear-gradient(140deg,rgba(255,255,255,.22),rgba(255,255,255,.07));
-  -webkit-backdrop-filter:blur(12px) saturate(170%);backdrop-filter:blur(12px) saturate(170%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 10px 22px -14px rgba(0,0,0,.65)}
-.cc-tile::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.85}
-.cc-tile.blue::before{background:linear-gradient(135deg,rgba(74,170,255,.80),rgba(57,99,242,.38))}
-.cc-tile.green::before{background:linear-gradient(135deg,rgba(69,226,182,.78),rgba(27,143,129,.40))}
-.cc-tile.amber::before{background:linear-gradient(135deg,rgba(255,190,96,.80),rgba(206,103,40,.38))}
-.cc-tile.violet::before{background:linear-gradient(135deg,rgba(188,135,255,.78),rgba(95,73,208,.40))}
-.cc-tile.slate::before{background:linear-gradient(135deg,rgba(147,164,193,.55),rgba(45,55,79,.46))}
-.cc-tile.rose::before{background:linear-gradient(135deg,rgba(255,139,168,.76),rgba(185,64,105,.38))}
-.cc-tile .ti{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.28)}
-.cc-tile .ti svg{width:12px;height:12px;stroke-width:2}
-.cc-tile strong{font-size:10px;font-weight:600;line-height:1.25;display:block}
-.cc-tile small{font-size:8px;opacity:.78;display:block;margin-top:1px}
-.cc-slider{grid-column:span 2;height:54px;border-radius:18px;padding:9px 12px;display:flex;align-items:center;gap:10px;
-  border:1px solid rgba(255,255,255,.18);background:linear-gradient(140deg,rgba(255,255,255,.19),rgba(255,255,255,.055));
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
-.cc-slider svg{width:16px;height:16px;opacity:.95}
-.cc-slider .bar{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.20);position:relative;overflow:visible}
-.cc-slider .bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:linear-gradient(90deg,#fff,rgba(255,255,255,.78))}
-.cc-slider .bar::after{content:"";position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 7px rgba(0,0,0,.4)}
-.cc-slider.bright .bar::after{left:72%} .cc-slider.bright .bar i{width:72%}
-.cc-slider.vol .bar::after{left:46%} .cc-slider.vol .bar i{width:46%}
-.cc-dots{display:flex;gap:5px;justify-content:center;margin-top:12px;position:relative;z-index:2}
-.cc-dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.42)}
-.cc-dots i.on{width:14px;border-radius:4px;background:#fff}
-/* MIMUX 预览 */
-.view.mimux{background:linear-gradient(180deg,#0a0e18,#070a12);padding:26px 12px 12px}
-.app-head{display:flex;align-items:center;gap:8px;padding:0 4px 10px}
-.app-logo{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(124,215,255,.32),rgba(143,144,255,.32));border:1px solid rgba(255,255,255,.16)}
-.app-logo svg{width:14px;height:14px}
-.app-head h4{margin:0;font-size:11.5px;line-height:1.2}
-.app-head small{display:block;font-family:var(--mono);font-size:7.5px;color:var(--dim)}
-.mx-card{border-radius:18px;padding:11px 12px;border:1px solid rgba(255,255,255,.11);
-  background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.028));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);margin-bottom:8px}
-.mx-label{font-size:8.5px;color:var(--muted);display:flex;justify-content:space-between}
-.mx-label b{color:var(--cyan);font-weight:600}
-.mx-card h5{margin:4px 0 8px;font-size:13px;line-height:1.2}
-.meter{display:flex;gap:4px;height:18px;align-items:flex-end}
-.meter i{flex:1;border-radius:3px;background:linear-gradient(180deg,var(--cyan),rgba(143,144,255,.6));opacity:.9}
-.meter i:nth-child(1){height:34%}.meter i:nth-child(2){height:52%}.meter i:nth-child(3){height:44%}.meter i:nth-child(4){height:70%}.meter i:nth-child(5){height:64%}.meter i:nth-child(6){height:88%}.meter i:nth-child(7){height:100%}
-.mx-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px}
-.mx-quick div{border-radius:14px;padding:8px 3px 6px;text-align:center;border:1px solid rgba(255,255,255,.10);
-  background:rgba(255,255,255,.05);font-size:7.5px;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;gap:4px}
-.mx-quick svg{width:14px;height:14px;color:var(--cyan)}
-.dock{position:absolute;left:20px;right:20px;bottom:13px;height:42px;border-radius:22px;display:flex;align-items:center;justify-content:space-around;padding:0 8px;
-  border:1px solid rgba(255,255,255,.19);background:linear-gradient(145deg,rgba(255,255,255,.20),rgba(255,255,255,.06));
-  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 24px -12px rgba(0,0,0,.7)}
-.dock span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.13)}
-.dock span:first-child{background:linear-gradient(135deg,rgba(124,215,255,.45),rgba(143,144,255,.35))}
-.dock svg{width:13px;height:13px}
-/* 通知预览 */
-.view.notify .notify-label{font-family:var(--mono);font-size:7.5px;letter-spacing:.14em;color:rgba(255,255,255,.56);margin-top:4px}
-.notif-card{position:relative;margin-top:9px;border-radius:22px;padding:12px 12px 11px;border:1px solid rgba(255,255,255,.20);
-  background:linear-gradient(145deg,rgba(255,255,255,.21),rgba(255,255,255,.065));
-  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 14px 30px -18px rgba(0,0,0,.7)}
-.notif-card .nc-top{display:flex;align-items:center;gap:7px;font-size:8px;color:rgba(255,255,255,.70)}
-.notif-card .nc-icon{width:22px;height:22px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,#8be2ff,#8f90ff);color:#0a1020}
-.notif-card .nc-icon svg{width:12px;height:12px;stroke-width:2.2}
-.notif-card h5{margin:6px 0 2px;font-size:11.5px;line-height:1.35}
-.notif-card p{margin:0;font-size:8.5px;line-height:1.55;color:rgba(255,255,255,.72)}
-.notif-card.compact{display:flex;align-items:center;gap:9px;padding:10px 12px;margin-top:8px}
-.notif-card.compact .nc-icon{background:rgba(255,255,255,.20);color:#fff}
-.notif-card.compact h5{margin:0;font-size:9.5px}
-.notif-card.compact p{font-size:7.5px}
-.clear-pill{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);padding:6px 20px;border-radius:999px;font-size:8.5px;color:rgba(255,255,255,.86);
-  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.12);
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-/* 预览切换 */
-.preview-tabs{margin-top:26px;display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(8,12,22,.72);
-  border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:var(--inset)}
-.preview-tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;padding:7px 14px;border-radius:999px;cursor:pointer;transition:background .25s,color .25s}
-.preview-tabs button[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
-.preview-caption{margin-top:10px;font-size:11.5px;color:#b9c3d9;text-align:center;min-height:18px;text-shadow:0 1px 8px rgba(0,0,0,.55)}
-
-/* ═══════════════ 跑马灯 ═══════════════ */
-.ticker{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(6,9,17,.5);overflow:hidden;padding:15px 0}
-.ticker-track{display:flex;gap:34px;width:max-content;white-space:nowrap;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--dim)}
-html.anim .ticker-track{animation:marquee 34s linear infinite}
-.ticker-track span{display:inline-flex;align-items:center;gap:34px}
-.ticker-track span::after{content:"✦";color:rgba(124,215,255,.65);font-size:10px}
-@keyframes marquee{to{transform:translateX(-50%)}}
-
-/* ═══════════════ 通用章节 ═══════════════ */
-.section{padding:104px 0;position:relative}
-.sec-head{max-width:760px;margin-bottom:44px}
-.sec-head .kicker{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--cyan);margin-bottom:16px}
-.sec-head .kicker::before{content:"";width:26px;height:1px;background:currentColor;opacity:.55}
-.sec-head h2{margin:0;font-size:clamp(28px,3.6vw,46px);line-height:1.25;font-weight:800;letter-spacing:-.025em}
-.sec-head p{margin:16px 0 0;color:var(--muted);font-size:15.5px;line-height:1.9;max-width:42em}
-html.anim .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
+/* 通用 */
+.ico{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-size:12.5px;color:var(--ink-2);border:1px solid var(--line);background:rgba(255,255,255,.035)}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px rgba(123,230,195,.65)}
+.section{padding:92px 0;position:relative}
+.sec-head{max-width:760px;margin-bottom:38px}
+.sec-head .kicker{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--accent);margin-bottom:14px}
+.sec-head .kicker::before{content:"";width:24px;height:1px;background:currentColor;opacity:.6}
+.sec-head h2{margin:0;font-size:clamp(28px,3.3vw,42px);line-height:1.25;font-weight:800;letter-spacing:-.025em}
+.sec-head p{margin:14px 0 0;color:var(--muted);font-size:15px;line-height:1.9;max-width:44em}
+html.anim .reveal{opacity:0;transform:translateY(18px);transition:opacity .65s var(--ease),transform .65s var(--ease);transition-delay:calc(var(--i,0) * 55ms)}
 html.anim .reveal.in{opacity:1;transform:none}
 
-/* ═══════════════ 液态玻璃专题 ═══════════════ */
-.glass-sec{padding-top:96px}
-.glass-layout{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:34px;align-items:stretch}
-.glass-copy{border-radius:var(--r-lg);padding:36px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
-.glass-copy .badge{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:5px 12px;border-radius:999px;font-family:var(--mono);font-size:11px;color:#0a1020;background:var(--grad);font-weight:600}
-.glass-copy h3{margin:20px 0 0;font-size:clamp(25px,2.5vw,34px);line-height:1.35;letter-spacing:-.02em}
-.glass-copy > div > p{margin:14px 0 0;color:var(--ink-2);font-size:14.5px;line-height:1.9}
-.glass-points{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
-.glass-points li{display:flex;gap:11px;font-size:13.5px;color:var(--ink-2);line-height:1.65}
-.glass-points svg{width:18px;height:18px;margin-top:2px;color:var(--cyan);flex:none}
-.credit-line{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
-.credit-line a{color:var(--ink-2);text-decoration:underline;text-decoration-color:rgba(255,255,255,.25);text-underline-offset:3px}
-.credit-line a:hover{color:var(--cyan)}
-.glass-lab{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:470px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;
-  background:
-    radial-gradient(240px 200px at 22% 22%,rgba(68,211,255,.55),transparent 64%),
-    radial-gradient(260px 240px at 80% 30%,rgba(131,106,255,.62),transparent 66%),
-    radial-gradient(280px 260px at 55% 95%,rgba(255,158,219,.44),transparent 64%),
-    linear-gradient(160deg,#111a2d,#080c17);border:1px solid var(--line);box-shadow:var(--shadow)}
-.glass-lab::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;
-  background:repeating-linear-gradient(112deg,rgba(255,255,255,.10) 0 1px,transparent 1px 34px)}
-.lab-tag{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.62);letter-spacing:.06em}
-.lab-stack{position:relative;z-index:2;display:grid;gap:12px;margin:auto 0;width:100%}
-.lab-row{display:flex;gap:10px}
-.lab-chip{flex:1;min-height:78px;border-radius:22px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
-  border:1px solid rgba(255,255,255,.26);background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.06));
-  -webkit-backdrop-filter:blur(9px) saturate(190%);backdrop-filter:blur(9px) saturate(190%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 20px 36px -22px rgba(0,0,0,.72)}
-.lab-chip span{font-size:11px;color:rgba(255,255,255,.8);font-family:var(--mono)}
-.lab-chip strong{font-size:13px;font-weight:600}
-.lab-chip svg{width:22px;height:22px}
-.lab-slab{border-radius:26px;padding:18px 20px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
-  border:1px solid rgba(255,255,255,.30);background:linear-gradient(150deg,rgba(255,255,255,.30),rgba(255,255,255,.07) 52%,rgba(255,255,255,.14));
-  -webkit-backdrop-filter:blur(8px) saturate(180%);backdrop-filter:blur(8px) saturate(180%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.46),inset 0 -18px 26px -22px rgba(255,255,255,.35),0 24px 44px -22px rgba(0,0,0,.8)}
-.lab-slab .top{display:flex;justify-content:space-between;align-items:flex-start}
-.lab-slab .top span{font-size:11px;font-family:var(--mono);color:rgba(255,255,255,.75)}
-.lab-slab svg{width:28px;height:28px}
-.lab-slab strong{font-size:19px;font-weight:700;line-height:1.2;margin-top:12px;display:block}
-.lab-slab small{font-size:11px;color:rgba(255,255,255,.72)}
-.lab-sliders{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.lab-slider{height:58px;border-radius:20px;padding:0 15px;display:flex;align-items:center;gap:10px;overflow:hidden;
-  border:1px solid rgba(255,255,255,.24);background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.055));
-  -webkit-backdrop-filter:blur(9px) saturate(180%);backdrop-filter:blur(9px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34)}
-.lab-slider svg{width:17px;height:17px;flex:none}
-.lab-slider i{flex:1;height:7px;border-radius:7px;background:rgba(255,255,255,.22);position:relative}
-.lab-slider b{position:absolute;inset:0 auto 0 0;border-radius:7px;background:#fff}
-.lab-slider.b1 b{width:68%} .lab-slider.b2 b{width:42%}
-.lab-slider b::after{content:"";position:absolute;right:-6px;top:50%;width:13px;height:13px;border-radius:50%;background:#fff;transform:translateY(-50%);box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.lab-caption{position:relative;z-index:2;display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:rgba(255,255,255,.68)}
-.lab-caption b{color:#fff;font-weight:500}
+/* 首屏 */
+.hero{padding:146px 0 66px;position:relative}
+.hero-inner{display:flex;flex-direction:column;align-items:center;text-align:center}
+.hero-copy{max-width:860px}
+.hero h1{margin:20px 0 0;font-size:clamp(40px,5.2vw,72px);line-height:1.14;font-weight:800;letter-spacing:-.03em}
+.hero h1 span{display:block}
+.hero h1 .grad-text{padding-bottom:.08em}
+.hero .lede{margin:22px auto 0;color:var(--ink-2);font-size:clamp(15px,1.3vw,17px);line-height:1.95;max-width:43em}
+.hero .lede b{color:var(--ink);font-weight:600}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 22px;border-radius:14px;font-size:14.5px;font-weight:600;transition:transform .2s var(--ease),background .2s,border-color .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn svg{width:18px;height:18px}
+.btn-main{background:var(--ink);color:#070a11}
+.btn-ghost{color:var(--ink);border:1px solid var(--line-strong);background:rgba(255,255,255,.04)}
+.btn-ghost:hover{background:rgba(255,255,255,.08)}
+.release-note{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.hero-stage{margin-top:40px;display:flex;flex-direction:column;align-items:center;width:100%}
+.watch-zone{position:relative;width:min(320px,calc(100vw - 72px));aspect-ratio:368/448;border-radius:26px;overflow:hidden;background:#070b14;border:1px solid rgba(255,255,255,.15);box-shadow:0 26px 64px -34px rgba(0,0,0,.9),var(--inset)}
+.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0;visibility:hidden;transform:scale(1.012);transition:opacity .35s var(--ease),transform .35s var(--ease),visibility .35s;pointer-events:none}
+.shot.on{opacity:1;visibility:visible;transform:none}
+.preview-tabs{margin-top:22px;display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.preview-tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;padding:7px 15px;border-radius:10px;cursor:pointer;transition:background .2s,color .2s}
+.preview-tabs button[aria-selected="true"]{background:rgba(255,255,255,.11);color:var(--ink)}
+.preview-caption{margin-top:10px;font-size:12px;color:var(--muted);min-height:18px}
 
-/* ═══════════════ 功能网格 ═══════════════ */
-.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
-.b-card{position:relative;border-radius:var(--r);padding:26px;overflow:hidden;min-height:216px;display:flex;flex-direction:column;
-  transition:transform .3s var(--ease),border-color .3s,background .3s}
-.b-card:hover{transform:translateY(-4px);border-color:var(--line-strong)}
-.b-card::before{content:"";position:absolute;width:240px;height:240px;right:-100px;top:-110px;border-radius:50%;filter:blur(50px);opacity:.32;pointer-events:none;transition:opacity .3s}
-.b-card:hover::before{opacity:.55}
-.b-card.c1{grid-column:span 5}.b-card.c2{grid-column:span 7}
-.b-card.c4{grid-column:span 4}.b-card.c6{grid-column:span 4}.b-card.c7{grid-column:span 4}
-.b-card.c8{grid-column:span 7}.b-card.c9{grid-column:span 5}
-.b-card.c1::before,.b-card.c4::before{background:#58c6ff}
-.b-card.c2::before,.b-card.c8::before{background:#8e88ff}
-.b-card.c6::before,.b-card.c9::before{background:#6ce6bf}
-.b-card.c7::before{background:#ff9dcf}
-.b-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;margin-bottom:18px;
-  background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.15);color:var(--cyan)}
-.b-card.c2 .b-icon,.b-card.c8 .b-icon{color:#b9b8ff}
-.b-card.c6 .b-icon,.b-card.c9 .b-icon{color:var(--mint)}
-.b-card.c7 .b-icon{color:#ffb2dc}
-.b-card h3{margin:0 0 8px;font-size:17px;font-weight:700;letter-spacing:-.01em}
-.b-card p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.85}
-.b-card .mini-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:16px}
-.mini-tags span{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
+/* 功能网格 */
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.feature-card{position:relative;border-radius:var(--r);padding:24px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--inset);display:flex;flex-direction:column;transition:border-color .25s,transform .25s var(--ease)}
+.feature-card:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+.feature-card.wide{grid-column:1/-1}
+.f-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.f-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);color:var(--accent)}
+.f-num{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.08em}
+.feature-card h3{margin:0 0 8px;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.feature-card p{margin:0;font-size:13.8px;color:var(--muted);line-height:1.88}
+.mini-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:16px}
+.mini-tags span{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.025)}
 
-/* ═══════════════ 真机截图 ═══════════════ */
-.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.face-card{border-radius:var(--r-lg);overflow:hidden;padding:22px;display:flex;flex-direction:column;transition:transform .3s var(--ease),border-color .3s}
-.face-card:hover{transform:translateY(-5px);border-color:var(--line-strong)}
-.face-shot{height:255px;border-radius:20px;border:1px solid rgba(255,255,255,.09);overflow:hidden;background:#070b14;position:relative;display:flex;justify-content:center;align-items:flex-start;padding:16px}
-.face-shot::after{content:"";position:absolute;inset:auto 0 0;height:50px;background:linear-gradient(180deg,transparent,rgba(7,11,20,.85));pointer-events:none}
-.face-body{padding:20px 4px 2px}
-.face-body h3{margin:0 0 7px;font-size:18px;font-weight:700}
-.face-body p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.85}
-.face-meta{margin-top:14px;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.04em}
+/* 截图 */
+.shot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.shot-card{border-radius:var(--r-lg);padding:20px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--inset);display:flex;flex-direction:column}
+.shot-thumb{height:270px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:#070b14;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.shot-thumb img{width:168px;aspect-ratio:368/448;height:auto;border-radius:20px;border:1px solid rgba(255,255,255,.13);object-fit:cover;display:block}
+.shot-tag{position:absolute;left:12px;top:12px;font-family:var(--mono);font-size:9.5px;color:var(--ink-2);padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(8,12,22,.85)}
+.shot-copy{padding:16px 2px 0}
+.shot-copy h3{margin:0 0 6px;font-size:17px;font-weight:700}
+.shot-copy p{margin:0;color:var(--muted);font-size:13.2px;line-height:1.85}
+.shot-meta{margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.05em}
 
-/* ═══════════════ 系统增强层级 ═══════════════ */
-.values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.v-card{border-radius:var(--r);padding:28px}
-.v-card .num{font-family:var(--mono);font-size:11.5px;color:var(--dim);letter-spacing:.08em}
-.v-card h3{margin:16px 0 9px;font-size:18px;font-weight:700}
-.v-card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.9}
+/* 层级 */
+.layer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.layer-card{border-radius:var(--r);padding:24px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--inset)}
+.layer-card .num{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.08em}
+.layer-card h3{margin:14px 0 8px;font-size:18px;font-weight:700}
+.layer-card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.88}
 
-/* ═══════════════ 安装 ═══════════════ */
-.install-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:24px;align-items:start}
-.steps{display:grid;gap:12px}
-.step{display:flex;gap:16px;padding:18px 20px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.032)}
-.step .n{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--ink);
-  background:rgba(255,255,255,.08);border:1px solid var(--line-strong)}
-.step h3{margin:1px 0 5px;font-size:15.5px;font-weight:600}
+/* 安装 */
+.install-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:22px;align-items:start}
+.steps{display:grid;gap:10px}
+.step{display:flex;gap:14px;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.step .n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line-strong)}
+.step h3{margin:1px 0 4px;font-size:15.5px;font-weight:600}
 .step p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
-.step code{font-size:11.5px;color:var(--cyan);font-family:var(--mono);background:rgba(124,215,255,.08);border-radius:5px;padding:1px 5px}
-.code-card{border-radius:var(--r);overflow:hidden}
-.code-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--muted)}
+.step code{font-size:11.5px;color:var(--accent);font-family:var(--mono);background:rgba(124,200,255,.08);border-radius:5px;padding:1px 5px}
+.code-card{border-radius:var(--r);overflow:hidden;background:#0a101c;border:1px solid var(--line);box-shadow:var(--inset)}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--muted)}
 .code-dots{display:flex;gap:6px}.code-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.14)}
-.code-card pre{margin:0;padding:20px 18px;overflow-x:auto;font-family:var(--mono);font-size:11.5px;line-height:1.95;color:#c9d4ea}
+.code-card pre{margin:0;padding:18px 16px;overflow-x:auto;font-family:var(--mono);font-size:11.5px;line-height:1.95;color:#c9d4ea}
 .code-card .cm{color:#5f6d88}.code-card .cy{color:#8fdcff}.code-card .gr{color:#8de2bd}
-.download-panel{grid-column:1/-1;margin-top:8px;padding:22px 26px;border-radius:var(--r);display:flex;flex-wrap:wrap;align-items:center;gap:18px;justify-content:space-between}
+.download-panel{grid-column:1/-1;margin-top:6px;padding:22px 24px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);box-shadow:var(--inset);display:flex;flex-wrap:wrap;align-items:center;gap:16px;justify-content:space-between}
 .download-panel h3{margin:0 0 4px;font-size:17px}
 .download-panel p{margin:0;color:var(--muted);font-size:13px}
 .download-actions{display:flex;flex-wrap:wrap;gap:10px}
 
-/* ═══════════════ 更新记录 ═══════════════ */
+/* 更新记录 */
 .logs{display:grid;gap:12px}
-.log-row{display:grid;grid-template-columns:160px 1fr;gap:24px;padding:22px 24px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.028)}
-.log-meta .ver{display:inline-flex;padding:3px 10px;border-radius:999px;font-family:var(--mono);font-size:11.5px;color:var(--cyan);background:rgba(124,215,255,.09);border:1px solid rgba(124,215,255,.2)}
-.log-meta time{display:block;margin-top:9px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.log-row{display:grid;grid-template-columns:160px 1fr;gap:22px;padding:20px 22px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.log-meta .ver{display:inline-flex;padding:3px 10px;border-radius:999px;font-family:var(--mono);font-size:11.5px;color:var(--accent);background:rgba(124,200,255,.09);border:1px solid rgba(124,200,255,.2)}
+.log-meta time{display:block;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--dim)}
 .log-body h3{margin:0 0 6px;font-size:15px;font-weight:600}
 .log-body p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.85;white-space:pre-line}
-.log-row.hidden{display:none}
-.logs-more{display:flex;justify-content:center;margin-top:22px}
 
-/* ═══════════════ FAQ ═══════════════ */
+/* FAQ */
 .faq{display:grid;gap:10px;max-width:920px}
-.faq details{border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);overflow:hidden}
-.faq details[open]{background:rgba(255,255,255,.05);border-color:var(--line-strong)}
-.faq summary{list-style:none;display:flex;align-items:center;gap:12px;padding:18px 20px;cursor:pointer;font-size:15px;font-weight:600}
+.faq details{border-radius:14px;border:1px solid var(--line);background:var(--panel);overflow:hidden}
+.faq details[open]{border-color:var(--line-strong)}
+.faq summary{list-style:none;display:flex;align-items:center;gap:12px;padding:17px 18px;cursor:pointer;font-size:15px;font-weight:600}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary .q{font-family:var(--mono);font-size:11px;color:var(--cyan);margin-right:2px}
-.faq summary .arw{margin-left:auto;color:var(--dim);transition:transform .3s var(--ease);flex:none}
+.faq summary .q{font-family:var(--mono);font-size:11px;color:var(--accent);margin-right:2px}
+.faq summary .arw{margin-left:auto;color:var(--dim);transition:transform .25s var(--ease);flex:none}
 .faq summary .arw svg{width:18px;height:18px}
 .faq details[open] summary .arw{transform:rotate(45deg);color:var(--ink)}
-.faq-body{padding:0 20px 20px 52px;color:var(--muted);font-size:13.5px;line-height:1.9}
-.faq-body a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
+.faq-body{padding:0 18px 18px 50px;color:var(--muted);font-size:13.5px;line-height:1.9}
+.faq-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .faq-body code{font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:5px}
 
-/* ═══════════════ 页脚 ═══════════════ */
-footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:20px;background:rgba(4,6,11,.55)}
-.foot-main{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:34px}
+/* 页脚 */
+footer{border-top:1px solid var(--line);padding:52px 0 36px;margin-top:16px;background:#05070d}
+.foot-main{display:grid;grid-template-columns:1.2fr .8fr .8fr;gap:30px}
 .foot-brand p{margin:14px 0 0;color:var(--muted);font-size:13px;line-height:1.85;max-width:28em}
-.foot-col h4{margin:0 0 12px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);font-weight:500}
+.foot-col h4{margin:0 0 10px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);font-weight:500}
 .foot-col a{display:block;font-size:13.5px;color:var(--ink-2);margin:8px 0}
-.foot-col a:hover{color:var(--cyan)}
-.foot-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+.foot-col a:hover{color:var(--accent)}
+.foot-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
 .foot-bottom .sp{margin-left:auto}
 .compat-toggle{margin-left:10px;appearance:none;cursor:pointer;font:inherit;font-size:12px;color:var(--ink-2);background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:999px;padding:4px 11px;transition:color .2s,background .2s,border-color .2s}
 .compat-toggle:hover{color:var(--ink);border-color:var(--line-strong);background:rgba(255,255,255,.08)}
-html.lite .compat-toggle{background:rgba(255,255,255,.06)}
-.foot-note{margin-top:18px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.024);font-size:12px;color:var(--dim);line-height:1.85}
+.foot-note{margin-top:16px;padding:15px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.022);font-size:12px;color:var(--dim);line-height:1.85}
 .foot-note b{color:var(--ink-2);font-weight:500}
-.credits{margin-top:26px;padding:18px 18px 16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.024)}
+.credits{margin-top:24px;padding:18px 16px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.022)}
 .credits h4{margin:0 0 6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);font-weight:500}
-.credits .credit-note{margin:0 0 14px;font-size:12.5px;color:var(--dim);line-height:1.75}
+.credits .credit-note{margin:0 0 12px;font-size:12.5px;color:var(--dim);line-height:1.75}
 .credit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
-.credit-grid a{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02);color:var(--ink-2);font-size:12.5px;line-height:1.35;text-decoration:none}
-.credit-grid a:hover{border-color:rgba(143,227,255,.35);color:var(--cyan)}
+.credit-grid a{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.018);color:var(--ink-2);font-size:12.5px;line-height:1.35}
+.credit-grid a:hover{border-color:rgba(124,200,255,.3);color:var(--accent)}
 .credit-grid a b{font-weight:500;color:var(--ink)}
 .credit-grid a span{font-family:var(--mono);font-size:10px;color:var(--dim)}
 @media(min-width:900px){.credit-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* ═══════════════ 真机实拍图（不再用手绘界面假图） ═══════════════ */
-.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0;visibility:hidden;
-  transform:scale(1.015);transition:opacity .38s var(--ease),transform .38s var(--ease),visibility .38s;pointer-events:none}
-.shot.on{opacity:1;visibility:visible;transform:none}
-.shot-frame{position:relative;width:168px;height:205px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
-  background:#070b14;box-shadow:0 24px 50px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.12);flex:none}
-.shot-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.shot-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(118deg,rgba(255,255,255,.09),transparent 24%,transparent 80%,rgba(255,255,255,.03))}
-.face-shot.real{height:255px;padding:16px;align-items:center;background:
-  radial-gradient(160px 130px at 20% 10%,rgba(84,178,255,.20),transparent 70%),
-  radial-gradient(180px 150px at 85% 90%,rgba(154,128,255,.20),transparent 70%),#070b14}
-.shot-label{position:absolute;left:14px;bottom:12px;z-index:3;font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.82);
-  padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(8,12,22,.55);
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.face-card.real .face-body{padding-top:16px}
-
-/* ═══════════════ 青音网页运行时演示台 ═══════════════ */
-.qg-lab{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:470px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;
-  border:1px solid var(--line);box-shadow:var(--shadow);background:#080c17;isolation:isolate}
-#labScene{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
-.qg-lab > *:not(canvas){position:relative;z-index:2}
-.lab-tag{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.72);letter-spacing:.06em}
-.lab-stack{position:relative;z-index:2;display:grid;gap:12px;margin:auto 0;width:100%}
-.lab-card{border-radius:24px;padding:18px 20px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between;
-  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#fff}
-.lab-card .top{display:flex;justify-content:space-between;align-items:flex-start}
-.lab-card .top span{font-size:11px;font-family:var(--mono);color:rgba(255,255,255,.8)}
-.lab-card svg{width:28px;height:28px}
-.lab-card strong{font-size:20px;font-weight:700;line-height:1.2;margin-top:12px;display:block}
-.lab-card small{font-size:11.5px;color:rgba(255,255,255,.78)}
-.lab-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
-.lab-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.2);
-  background:rgba(255,255,255,.1);color:#fff;font-size:13.5px;font-weight:600;cursor:pointer}
-.lab-btn svg{width:16px;height:16px}
-.lab-slider{flex:1;min-width:150px;height:46px;border-radius:999px;padding:0 14px;display:flex;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
-.lab-slider input{width:100%;accent-color:#fff}
-.lab-switch{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.82)}
-.lab-switch input{width:42px;height:24px;accent-color:#fff}
-.lab-caption{position:relative;z-index:2;display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:rgba(255,255,255,.74)}
-.lab-caption b{color:#fff;font-weight:500}
-html.lite .qg-lab{background:linear-gradient(150deg,#111a2d,#080c17)}
-html.lite #labScene{display:none}
-html.lite .lab-card,html.lite .lab-btn,html.lite .lab-slider{background:rgba(16,22,37,.94)!important}
-
-/* ═══════════════ 响应式 ═══════════════ */
+/* 响应式 */
 @media (max-width:1020px){
-  .hero-grid{gap:32px}
-  .hero{padding-top:126px}
-  .stage{min-height:560px}
-  .glass-layout{grid-template-columns:1fr}
-  .glass-lab{min-height:430px}
-  .b-card.c1,.b-card.c2,.b-card.c4,.b-card.c6,.b-card.c7,.b-card.c8,.b-card.c9{grid-column:span 6}
+  .hero{padding-top:124px}
+  .feature-grid{grid-template-columns:1fr}
+  .feature-card.wide{grid-column:auto}
+  .shot-grid,.layer-grid{grid-template-columns:1fr}
   .install-grid{grid-template-columns:1fr}
-  .navlinks a:nth-child(5),.navlinks a:nth-child(6){display:none}
+  .navlinks a:nth-child(4),.navlinks a:nth-child(5){display:none}
 }
 @media (max-width:760px){
   .wrap{width:min(100% - 28px,1180px)}
-  .navbar{gap:10px;padding:0 8px 0 14px}
+  .navbar{gap:10px;padding:0 8px 0 12px}
   .brand small{display:none}
   .navlinks{display:none}
   .nav-cta{margin-left:auto;height:36px;padding:0 14px}
-  .hero{padding:112px 0 54px}
-  .section{padding:74px 0}
-  .glass-copy{padding:26px}
-  .glass-lab{min-height:390px;padding:18px}
-  .lab-slab strong{font-size:16px}
-  .bento{grid-template-columns:1fr}
-  .b-card.c1,.b-card.c2,.b-card.c4,.b-card.c6,.b-card.c7,.b-card.c8,.b-card.c9{grid-column:1/-1}
-  .b-card{min-height:0}
-  .faces,.values{grid-template-columns:1fr}
+  .hero{padding:106px 0 48px}
+  .section{padding:68px 0}
+  .shot-thumb{height:240px}
+  .shot-thumb img{width:152px}
   .log-row{grid-template-columns:1fr;gap:8px}
-  .foot-main{grid-template-columns:1fr;gap:24px}
-  .install-grid{gap:16px}
-  .stage{min-height:510px}
-  .preview-caption{font-size:11px}
+  .foot-main{grid-template-columns:1fr;gap:22px}
 }
 @media (max-width:380px){
   .watch-zone{border-radius:22px}
-  .stage{min-height:460px}
 }
 
-/* ═══════════════ 轻量 / 兼容模式 ═══════════════ */
+/* 轻量 / 兼容模式 */
 html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-html.lite .sky i{filter:none;opacity:.16}
-html.lite .sky::after{display:none}
-html.lite .glass,html.lite .navbar,html.lite .b-card,html.lite .face-card,html.lite .v-card,html.lite .log-row,
-html.lite .faq details,html.lite .step,html.lite .glass-copy,html.lite .download-panel,html.lite .lab-chip,
-html.lite .lab-slab,html.lite .lab-slider,html.lite .cc-tile,html.lite .cc-slider,html.lite .dock,html.lite .notif-card{
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,22,37,.94)!important}
-html.lite .stage-glow{display:none}
-html.lite .watch-zone{box-shadow:none!important}
+html.lite .site-bg::after{display:none}
 html.lite .reveal{opacity:1!important;transform:none!important}
-html.lite .clear-pill,html.lite .preview-tabs,html.lite .btn-ghost{background:rgba(16,22,37,.94)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html.lite .compat-bar{background:rgba(16,22,37,.94)!important;border-color:rgba(255,255,255,.16)!important}
+html.lite .watch-zone{box-shadow:none!important}
+html.lite .navbar,html.lite .feature-card,html.lite .shot-card,html.lite .layer-card,html.lite .step,
+html.lite .code-card,html.lite .download-panel,html.lite .log-row,html.lite .faq details,
+html.lite .preview-tabs,html.lite .btn-ghost{background:#101624!important}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1!important;transform:none!important}
-  .sky i{filter:blur(80px)}
 }
 html.maint-lock,body.maint-lock{overflow:hidden!important}
 
-/* ═══════════════ 维护页 ═══════════════ */
+/* 维护页 */
 .maint-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:22px;overflow:hidden;isolation:isolate;
   background:radial-gradient(900px 620px at 72% 12%,rgba(73,120,255,.22),transparent 62%),radial-gradient(700px 520px at 16% 86%,rgba(124,215,255,.14),transparent 66%),#05070d}
 .maint-gate[hidden]{display:none!important}
-.maint-gate::before{content:"";position:absolute;width:420px;height:420px;right:-120px;top:-140px;border-radius:50%;background:radial-gradient(circle,rgba(112,131,255,.34),transparent 68%);filter:blur(30px);pointer-events:none}
-.maint-gate::after{content:"";position:absolute;width:360px;height:360px;left:-140px;bottom:-120px;border-radius:50%;background:radial-gradient(circle,rgba(124,215,255,.22),transparent 68%);filter:blur(34px);pointer-events:none}
-.maint-card{position:relative;width:min(520px,100%);padding:38px 30px 34px;border-radius:28px;text-align:center;overflow:hidden;
-  background:linear-gradient(150deg,rgba(255,255,255,.105),rgba(255,255,255,.032) 46%,rgba(255,255,255,.06));
-  border:1px solid rgba(255,255,255,.17);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 34px 90px -34px rgba(0,0,0,.92),0 0 80px -40px rgba(124,215,255,.35);
-  -webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
-.maint-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.09),transparent 28%)}
+.maint-card{position:relative;width:min(520px,100%);padding:38px 30px 34px;border-radius:26px;text-align:center;overflow:hidden;
+  background:linear-gradient(150deg,#141b2c,#0b101c 52%,#0e1524);border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 34px 90px -34px rgba(0,0,0,.92)}
 .maint-kicker{position:relative;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
 .maint-orb{position:relative;width:68px;height:68px;margin:20px auto 18px;border-radius:50%;display:grid;place-items:center;color:#eef7ff;
-  background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.45),rgba(124,215,255,.18) 42%,rgba(143,144,255,.12) 74%,rgba(255,255,255,.04));
-  border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 34px -16px rgba(0,0,0,.7)}
-.maint-title{position:relative;display:inline-block;margin:0;padding:2px 6px;border-radius:10px;font-size:clamp(27px,7vw,38px);line-height:1.25;letter-spacing:-.02em;font-weight:700;color:#f5f7ff;
-  cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  background:radial-gradient(circle at 32% 26%,#2a3754,#131c30 72%);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.maint-title{position:relative;display:inline-block;margin:0;padding:2px 6px;border-radius:10px;font-size:clamp(27px,7vw,38px);line-height:1.25;letter-spacing:-.02em;font-weight:700;color:#f5f7ff;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .maint-title.pressing{background:rgba(255,255,255,.06)}
 .maint-sub{position:relative;max-width:360px;margin:12px auto 0;color:var(--ink-2);font-size:13.5px;line-height:1.85}
 .maint-foot{position:relative;margin-top:22px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--dim)}
-.maint-modal{position:fixed;inset:0;z-index:100010;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,4,9,.66);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.maint-modal{position:fixed;inset:0;z-index:100010;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,4,9,.82)}
 .maint-modal[hidden]{display:none!important}
-.maint-dialog{width:min(390px,100%);padding:24px 20px 18px;border-radius:24px;text-align:center;background:linear-gradient(155deg,rgba(28,37,57,.92),rgba(12,17,28,.9));border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 80px -28px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.15)}
+.maint-dialog{width:min(390px,100%);padding:24px 20px 18px;border-radius:22px;text-align:center;background:linear-gradient(155deg,#1b2438,#0d1320);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 80px -28px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.12)}
 .maint-dialog h3{margin:0;font-size:17px;font-weight:600}
 .maint-dialog p{margin:10px 0 0;font-size:13.5px;color:var(--ink-2);line-height:1.7}
 .maint-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
@@ -564,8 +287,8 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
 .maint-link{flex:none;padding:4px 6px;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
 .maint-pin{width:min(190px,74%);margin:15px auto 13px;padding:0 4px}
 .maint-pin-mask{height:22px;display:flex;align-items:center;justify-content:center;gap:9px;color:#e4f2ff;font:600 17px/1 var(--sans);letter-spacing:0}
-.maint-pin-mask i{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#9be4ff,#a9b4ff);box-shadow:0 0 10px rgba(124,215,255,.5)}
-.maint-pin-line{height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(190,228,255,.72),rgba(255,255,255,.14));box-shadow:0 0 14px rgba(124,215,255,.16)}
+.maint-pin-mask i{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#9be4ff,#a9b4ff)}
+.maint-pin-line{height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(190,228,255,.72),rgba(255,255,255,.14))}
 .maint-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:2px}
 .maint-key{height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.055);color:var(--ink);font:600 16px/1 var(--mono);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .maint-key:active{background:rgba(255,255,255,.14)}
@@ -866,25 +589,15 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
   <symbol id="i-island" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M7 12h4"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4.5A4.5 4.5 0 0 0 21 7.5C21 5 16.9 3 12 3z"/><circle cx="7.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="6.5" r="1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
   <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 9l3 3-3 3M12.5 15H17"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.8-3.2 7.9-8 9-4.8-1.1-8-4.2-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></symbol>
-  <symbol id="i-glass" viewBox="0 0 24 24"><path d="M12 3C8.2 7.1 7 10 7 13.2A5 5 0 0 0 17 13.2C17 10 15.8 7.1 12 3z"/><path d="M10 14.5a2.2 2.2 0 0 0 2 2"/></symbol>
-  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 8.5a14 14 0 0 1 18 0M6.5 12a9 9 0 0 1 11 0M10 15.5a4 4 0 0 1 4 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7V5z"/></symbol>
-  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
-  <symbol id="i-watch" viewBox="0 0 24 24"><rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3"/></symbol>
 </svg>
 
-<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="site-bg" aria-hidden="true"></div>
 
 <header class="topbar" id="topbar">
   <div class="wrap">
@@ -895,11 +608,10 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       </a>
       <div class="navlinks" id="navlinks">
         <a href="#features">能力</a>
-        <a href="#faces">截图</a>
-        <a href="#craft">增强</a>
+        <a href="#shots">实拍</a>
+        <a href="#layers">结构</a>
         <a href="#install">安装</a>
         <a href="#faq">问答</a>
-        <a href="#glass">实验</a>
       </div>
       <a class="nav-cta" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
         <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg>下载
@@ -910,13 +622,13 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
 
 <main id="top">
 
-  <!-- ══════════ 头屏 ══════════ -->
+  <!-- ══════════ 首屏 ══════════ -->
   <section class="hero">
-    <div class="wrap hero-grid">
+    <div class="wrap hero-inner">
       <div class="hero-copy">
         <span class="pill"><span class="dot"></span>MIMU UI · Android 8.1 · Beta3.2.1</span>
         <h1><span>把锁死的手表系统，</span><span class="grad-text">重新打开。</span></h1>
-        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>系统增强套件</b>。以运行时注入的方式，把灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等系统级能力装进 368×448 的腕上屏幕。</p>
+        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>系统增强套件</b>。通过运行时注入，把灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等系统级能力，装进 368×448 的腕上屏幕。</p>
         <div class="cta-row">
           <a class="btn btn-main" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
             <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg><span id="dlLabel">下载 Beta3.2.1</span>
@@ -925,30 +637,21 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         </div>
       </div>
 
-      <div class="stage" id="stage">
-        <div class="stage-glow" aria-hidden="true"></div>
+      <div class="hero-stage" id="stage">
         <div class="watch-zone" id="watchZone" aria-label="MIMU Pro 真机实拍">
-          <img class="shot on" data-view="control" src="assets/shots/qs.png" alt="真机实拍：青音液态玻璃控制中心">
-          <img class="shot" data-view="mimux" src="assets/shots/app.png" alt="真机实拍：MIMU Pro 界面">
-          <img class="shot" data-view="notify" src="assets/shots/notify.png" alt="真机实拍：青音液态玻璃通知栏">
+          <img class="shot on" data-view="app" src="assets/shots/app.png" alt="真机实拍：MIMU Pro 系统增强主页">
+          <img class="shot" data-view="notify" src="assets/shots/notify.png" alt="真机实拍：系统通知栏">
+          <img class="shot" data-view="home" src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛">
         </div>
         <div class="preview-tabs" role="tablist" aria-label="手表界面预览切换">
-          <button role="tab" aria-selected="true" data-target="control">控制中心</button>
-          <button role="tab" aria-selected="false" data-target="mimux">应用</button>
-          <button role="tab" aria-selected="false" data-target="notify">通知</button>
+          <button role="tab" aria-selected="true" data-target="app">应用</button>
+          <button role="tab" aria-selected="false" data-target="notify">通知栏</button>
+          <button role="tab" aria-selected="false" data-target="home">桌面 / 灵动岛</button>
         </div>
-        <div class="preview-caption" id="previewCaption">真机实拍 · 青音液态玻璃控制中心</div>
+        <div class="preview-caption" id="previewCaption">真机实拍 · MIMUX 系统增强主页</div>
       </div>
     </div>
   </section>
-
-  <!-- ══════════ 关键词带 ══════════ -->
-  <div class="ticker" aria-hidden="true">
-    <div class="ticker-track">
-      <span>系统增强</span><span>灵动岛</span><span>系统界面增强</span><span>设置搜索</span><span>设置捷径</span><span>性能与快充</span><span>368×448 重排</span>
-      <span>系统增强</span><span>灵动岛</span><span>系统界面增强</span><span>设置搜索</span><span>设置捷径</span><span>性能与快充</span><span>368×448 重排</span>
-    </div>
-  </div>
 
   <!-- ══════════ 01 系统增强能力 ══════════ -->
   <section class="section" id="features">
@@ -959,102 +662,102 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <p>围绕系统增强展开：SystemUI 界面、通知与灵动岛、系统设置入口、性能与充电、更新与公告，每一项都有独立开关。</p>
       </div>
 
-      <div class="bento">
-        <article class="b-card glass c1 reveal" style="--i:0">
-          <div class="b-icon"><svg class="ico"><use href="#i-island"/></svg></div>
+      <div class="feature-grid">
+        <article class="feature-card reveal" style="--i:0">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-island"/></svg></div><span class="f-num">01 / ISLAND</span></div>
           <h3>灵动岛</h3>
-          <p>通知、媒体、充电与相机状态统一接管。支持对应应用前台隐藏、应用排除列表、浅色主题与可选青音液态玻璃；充电与充满 3 秒自动收起，应用内开启快充加速后按快充显示，展开卡片标注「非系统快充」。</p>
-          <div class="mini-tags"><span>实时模糊</span><span>相机指示</span><span>应用排除</span><span>浅色 / 可选玻璃</span></div>
+          <p>通知、媒体、充电与相机状态统一接管；支持对应应用前台隐藏、应用排除列表、浅色主题与可选玻璃材质。充电与充满 3 秒自动收起，开启应用内快充加速后显示快充，展开卡片标注「非系统快充」。</p>
+          <div class="mini-tags"><span>通知 / 媒体</span><span>相机指示</span><span>应用排除</span><span>3 秒自动收起</span></div>
         </article>
 
-        <article class="b-card glass c2 reveal" style="--i:1">
-          <div class="b-icon"><svg class="ico"><use href="#i-sliders"/></svg></div>
+        <article class="feature-card reveal" style="--i:1">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-sliders"/></svg></div><span class="f-num">02 / SYSTEMUI</span></div>
           <h3>系统界面增强</h3>
-          <p>把青音液态玻璃接入 SystemUI 的通知栏、控制中心与系统弹层，重做通知卡片、亮度与音量控件；下拉、滚动时实时取样背景，玻璃通透不发灰。</p>
+          <p>重做 SystemUI 的通知栏、控制中心与系统弹层：大圆角通知卡片、亮度与音量控件，下拉与滚动时实时取样背景，玻璃通透不发灰。</p>
           <div class="mini-tags"><span>通知栏</span><span>控制中心</span><span>亮度 / 音量</span><span>实时背景</span></div>
         </article>
 
-        <article class="b-card glass c4 reveal" style="--i:0">
-          <div class="b-icon"><svg class="ico"><use href="#i-search"/></svg></div>
+        <article class="feature-card reveal" style="--i:0">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-search"/></svg></div><span class="f-num">03 / SEARCH</span></div>
           <h3>系统设置搜索</h3>
-          <p>系统设置首页悬浮搜索入口，超过 3 秒未操作自动显现，下滑和接近底部时隐藏，不遮挡原生设置项；搜索结果改为独立搜索页直达，可在系统增强中单独关闭。</p>
+          <p>系统设置首页悬浮搜索入口，超过 3 秒未操作自动显现，下滑和接近底部时隐藏，不遮挡原生设置项；搜索结果在独立搜索页展示，可在系统增强中单独关闭。</p>
           <div class="mini-tags"><span>悬浮入口</span><span>独立搜索页</span><span>防遮挡</span></div>
         </article>
 
-        <article class="b-card glass c6 reveal" style="--i:1">
-          <div class="b-icon"><svg class="ico"><use href="#i-bolt"/></svg></div>
+        <article class="feature-card reveal" style="--i:1">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-bolt"/></svg></div><span class="f-num">04 / POWER</span></div>
           <h3>性能与快充</h3>
           <p>节能 / 均衡 / 高性能三档调度按需切换；快充加速直写充电节点；激进模式连续检测电流与电压波动，满 5 秒才弹出「设备可能即将故障」提醒，可关闭并带确认。</p>
           <div class="mini-tags"><span>三档性能</span><span>快充加速</span><span>激进模式</span></div>
         </article>
 
-        <article class="b-card glass c7 reveal" style="--i:2">
-          <div class="b-icon"><svg class="ico"><use href="#i-grid"/></svg></div>
+        <article class="feature-card reveal" style="--i:0">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-grid"/></svg></div><span class="f-num">05 / SHORTCUTS</span></div>
           <h3>设置捷径与侧边栏</h3>
           <p>设置捷径把常用应用放到系统设置首页，直达不绕路；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内搜索并连接设备。</p>
           <div class="mini-tags"><span>设置捷径</span><span>侧边栏</span><span>无线投屏</span></div>
         </article>
 
-        <article class="b-card glass c8 reveal" style="--i:0">
-          <div class="b-icon"><svg class="ico"><use href="#i-terminal"/></svg></div>
+        <article class="feature-card reveal" style="--i:1">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-terminal"/></svg></div><span class="f-num">06 / TOOLS</span></div>
           <h3>系统工具与实验性</h3>
-          <p>命令行查看 Root 授权并执行系统命令；护眼模式降低蓝光。主题中心、主题制作器、市场与步数同步收进「实验性」并加密码门，按需开启。</p>
+          <p>命令行查看 Root 授权并执行系统命令；护眼模式降低蓝光。主题中心、主题制作器与市场等收进「实验性」卡片，按需展开，未完善功能会明确提示待完善。</p>
           <div class="mini-tags"><span>命令行</span><span>护眼模式</span><span>实验性</span></div>
         </article>
 
-        <article class="b-card glass c9 reveal" style="--i:1">
-          <div class="b-icon"><svg class="ico"><use href="#i-spark"/></svg></div>
+        <article class="feature-card wide reveal" style="--i:0">
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-spark"/></svg></div><span class="f-num">07 / CLOUD</span></div>
           <h3>云端公告与更新</h3>
-          <p>公告由云端官方地址实时下发，每次启动弹出，可查看历史公告与链接；关于页点击版本号检查更新，启动时自动检查，无可用 Wi‑Fi 会提示并在网络恢复后补查，紧急更新全量比对版本号、内部版本号与发布日期。</p>
-          <div class="mini-tags"><span>云端公告</span><span>自动更新检查</span><span>紧急更新</span></div>
+          <p>公告由官方地址实时下发，每次启动弹出，可选择不再提醒，并可查看历史公告、链接与图片；关于页点击版本号即可检查更新。应用启动时自动检查更新，无可用 Wi‑Fi 时提示并在网络恢复后补查；紧急更新全量比对版本号、内部版本号与发布日期。</p>
+          <div class="mini-tags"><span>云端公告</span><span>启动自动检查</span><span>紧急更新</span><span>版本号 + 内部版本号</span></div>
         </article>
       </div>
     </div>
   </section>
 
   <!-- ══════════ 02 真机截图 ══════════ -->
-  <section class="section" id="faces">
+  <section class="section" id="shots">
     <div class="wrap">
       <div class="sec-head reveal">
         <span class="kicker">02 / REAL SCREENSHOTS</span>
         <h2>真机实拍，<br>不画示意图。</h2>
-        <p>以下来自 368×448 真机直接截屏：青音液态玻璃通知栏、MIMUX 应用界面，以及桌面与灵动岛。</p>
+        <p>以下截图均来自 368×448 真机截屏：系统通知栏、MIMUX 系统增强主页，以及桌面与灵动岛。</p>
       </div>
 
-      <div class="faces">
-        <article class="face-card glass real reveal" style="--i:0">
-          <div class="face-shot real">
-            <div class="shot-frame"><img src="assets/shots/notify.png" alt="真机实拍：青音液态玻璃通知栏"></div>
-            <span class="shot-label">真机实拍 · 通知栏</span>
+      <div class="shot-grid">
+        <article class="shot-card reveal" style="--i:0">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 通知栏</span>
+            <img src="assets/shots/notify.png" alt="真机实拍：系统通知栏">
           </div>
-          <div class="face-body">
+          <div class="shot-copy">
             <h3>系统界面增强</h3>
-            <p>通知卡片采用大圆角青音玻璃，背景实时取样、模糊与折射；下拉与滚动时跟随更新，玻璃通透不发灰。</p>
-            <div class="face-meta">SYSTEMUI · LIQUID GLASS · LIVE CAPTURE</div>
+            <p>大圆角半透明通知卡片与清晰的「全部清除」入口；下拉和滚动时背景实时更新，通知列表保持通透、不发灰。</p>
+            <div class="shot-meta">SYSTEMUI · NOTIFICATION SHADE · LIVE CAPTURE</div>
           </div>
         </article>
 
-        <article class="face-card glass real reveal" style="--i:1">
-          <div class="face-shot real">
-            <div class="shot-frame"><img src="assets/shots/app.png" alt="真机实拍：MIMUX 应用界面"></div>
-            <span class="shot-label">真机实拍 · MIMUX 界面</span>
+        <article class="shot-card reveal" style="--i:1">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 应用</span>
+            <img src="assets/shots/app.png" alt="真机实拍：MIMUX 系统增强主页">
           </div>
-          <div class="face-body">
-            <h3>MIMUX 应用界面</h3>
+          <div class="shot-copy">
+            <h3>MIMUX 系统增强主页</h3>
             <p>灵动岛、系统设置搜索、设置捷径、性能与快充、云端公告与更新等系统增强模块集中管理，常用操作一屏直达。</p>
-            <div class="face-meta">MIMUX · SYSTEM ENHANCEMENT</div>
+            <div class="shot-meta">MIMUX · SYSTEM ENHANCEMENT</div>
           </div>
         </article>
 
-        <article class="face-card glass real reveal" style="--i:2">
-          <div class="face-shot real">
-            <div class="shot-frame"><img src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛"></div>
-            <span class="shot-label">真机实拍 · 桌面与灵动岛</span>
+        <article class="shot-card reveal" style="--i:2">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 桌面与灵动岛</span>
+            <img src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛">
           </div>
-          <div class="face-body">
+          <div class="shot-copy">
             <h3>桌面与灵动岛</h3>
-            <p>通知、媒体、充电与相机状态收进顶部灵动岛；支持对应应用内隐藏、应用排除、浅色主题与可选青音液态玻璃，充电与充满 3 秒自动收起。</p>
-            <div class="face-meta">DYNAMIC ISLAND · 368 × 448</div>
+            <p>通知、媒体、充电与相机状态收进顶部灵动岛；支持对应应用内隐藏、应用排除、浅色主题与可选玻璃材质，充电与充满 3 秒自动收起。</p>
+            <div class="shot-meta">DYNAMIC ISLAND · 368 × 448</div>
           </div>
         </article>
       </div>
@@ -1062,25 +765,25 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   </section>
 
   <!-- ══════════ 03 系统增强层级 ══════════ -->
-  <section class="section" id="craft">
+  <section class="section" id="layers">
     <div class="wrap">
       <div class="sec-head reveal">
         <span class="kicker">03 / SYSTEM ENHANCEMENT</span>
         <h2>从 SystemUI 到系统设置，<br>把系统能力连成一套。</h2>
-        <p>不是换一张皮，而是围绕系统增强展开：界面层、入口层与性能层各自独立，又能在同一套设置里统一管理。</p>
+        <p>不是换一张皮，而是围绕系统增强展开：界面层、入口层与性能层各自独立，又在同一套设置里统一管理。</p>
       </div>
-      <div class="values">
-        <article class="v-card glass reveal" style="--i:0">
+      <div class="layer-grid">
+        <article class="layer-card reveal" style="--i:0">
           <span class="num">01 / SYSTEMUI LAYER</span>
           <h3>系统界面增强</h3>
-          <p>通过模块框架注入 SystemUI，接管通知栏、控制中心、亮度与音量弹层、关机等系统界面；青音液态玻璃与灵动岛在这一层生效。</p>
+          <p>通过模块框架注入 SystemUI，接管通知栏、控制中心、亮度与音量弹层、关机等系统界面；灵动岛、实时背景材质与系统弹窗都在这一层生效。</p>
         </article>
-        <article class="v-card glass reveal" style="--i:1">
+        <article class="layer-card reveal" style="--i:1">
           <span class="num">02 / ENTRY LAYER</span>
           <h3>系统入口增强</h3>
           <p>系统设置首页悬浮搜索入口、独立搜索页与设置捷径；侧边栏提供右缘双列快捷入口，无线投屏在应用内完成设备搜索与连接。</p>
         </article>
-        <article class="v-card glass reveal" style="--i:2">
+        <article class="layer-card reveal" style="--i:2">
           <span class="num">03 / PERFORMANCE LAYER</span>
           <h3>性能与电源</h3>
           <p>三档性能调度与快充加速直接写入系统节点；激进模式监测电流与电压突变，连续 5 秒才触发故障提醒，并可由灵动岛或全屏弹窗接管提示。</p>
@@ -1101,12 +804,12 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="install-grid">
         <div class="steps">
           <div class="step reveal" style="--i:0"><span class="n">01</span><div><h3>下载并安装 APK</h3><p>从 GitHub Releases 获取最新版本，要求 Android 8.1（API 27）及以上。</p></div></div>
-          <div class="step reveal" style="--i:1"><span class="n">02</span><div><h3>首次打开，完成授权</h3><p>启动时检测 Root；通过后跟随设置向导完成权限、界面与侧边栏引导，并授予通知使用权与悬浮窗。</p></div></div>
+          <div class="step reveal" style="--i:1"><span class="n">02</span><div><h3>首次打开，完成授权</h3><p>启动时检测 Root；通过后跟随设置向导 v2 完成权限、界面与侧边栏引导，并授予通知使用权与悬浮窗。</p></div></div>
           <div class="step reveal" style="--i:2"><span class="n">03</span><div><h3>在模块框架中启用</h3><p>作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。</p></div></div>
-          <div class="step reveal" style="--i:3"><span class="n">04</span><div><h3>重启设备，开启系统增强</h3><p>重启后系统进程加载 Hook。进入「系统增强」按需开启灵动岛、系统设置搜索、设置捷径等功能；青音液态玻璃属于实验性能力，可在系统增强中按需启用。</p></div></div>
+          <div class="step reveal" style="--i:3"><span class="n">04</span><div><h3>重启设备，开启系统增强</h3><p>重启后系统进程加载 Hook。进入「系统增强」按需开启灵动岛、系统设置搜索、设置捷径等功能。</p></div></div>
         </div>
 
-        <div class="code-card glass reveal" style="--i:1">
+        <div class="code-card reveal" style="--i:1">
           <div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span>检查注入是否成功</span></div>
 <pre><span class="cm"># 出现 MIMUPro 的行 = 已注入</span>
 adb shell logcat -d | grep MIMUPro
@@ -1115,11 +818,10 @@ adb shell logcat -d | grep MIMUPro
 <span class="cy">MIMUPro</span>: engine=..., entry=...
 <span class="gr">MIMUPro/SettingsList</span> installed
 <span class="gr">MIMUPro/WalkSteps</span> installed
-<span class="gr">MIMUPro/Glass</span> tiles overlay attached
-<span class="gr">MIMUPro/Glass</span> qyin HIGH lens draw</pre>
+<span class="gr">MIMUPro/Glass</span> attached</pre>
         </div>
 
-        <div class="download-panel glass reveal" style="--i:0">
+        <div class="download-panel reveal" style="--i:0">
           <div>
             <h3>准备好给你的手表系统增强了吗？</h3>
             <p id="dlInfo">最新版本 Beta3.2.1 · versionCode 47 · 需要 Root 与模块框架</p>
@@ -1151,7 +853,7 @@ adb shell logcat -d | grep MIMUPro
           <div class="log-meta"><span class="ver">Beta3.2.0</span><time>2027-01-01</time></div>
           <div class="log-body">
             <h3>🎉 元旦快乐！Beta3.2.0 更新</h3>
-            <p>🎉 元旦快乐！市场全部功能移入「设置 → 实验性」并加密码门，删除生效范围；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新并全量比对紧急更新；设置向导 v2 重做；系统设置搜索与设置捷径移入系统增强，搜索框悬浮并接入真实青音玻璃；删除毛玻璃、无障碍保活、动态壁纸和减少动态效果；恢复 Beta 标识，所有未带 Beta 标识的旧版本均已撤下。</p>
+            <p>🎉 元旦快乐！市场全部功能移入「设置 → 实验性」并加密码门，删除生效范围；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新并全量比对紧急更新；设置向导 v2 重做；系统设置搜索与设置捷径移入系统增强，搜索框悬浮并接入真实背景材质；删除毛玻璃、无障碍保活、动态壁纸和减少动态效果；恢复 Beta 标识，所有未带 Beta 标识的旧版本均已撤下。</p>
           </div>
         </article>
       </div>
@@ -1170,80 +872,32 @@ adb shell logcat -d | grep MIMUPro
       <div class="faq reveal">
         <details open>
           <summary><span class="q">Q1</span>系统增强具体包含哪些能力？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">核心是 SystemUI 与系统入口增强：灵动岛、青音液态玻璃系统界面、系统设置搜索、设置捷径、侧边栏、无线投屏、性能与快充、命令行、护眼模式，以及云端公告与更新检查。所有增强项集中在系统增强与设置中管理，每项可独立开关。</div>
+          <div class="faq-body">核心是 SystemUI 与系统入口增强：灵动岛、圆角通知卡片与系统界面增强、系统设置搜索、设置捷径、侧边栏、无线投屏、性能与快充、命令行、护眼模式，以及云端公告与更新检查。所有增强项集中在系统增强与设置中管理，每项可独立开关。</div>
         </details>
         <details>
-          <summary><span class="q">Q2</span>灵动岛的显示与隐藏规则是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">通知、媒体、充电与相机状态进入灵动岛。正在使用某个应用时，对应应用自己的通知、媒体与外部卡片默认不在灵动岛重复显示；可在「灵动岛 → 应用排除」勾选永不显示的应用。还支持浅色主题、独立开关的青音液态玻璃（默认关闭），以及侧滑删除与普通通知自动消失。</div>
+          <summary><span class="q">Q2</span>灵动岛的触发与隐藏规则是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">通知、媒体、充电与相机状态进入灵动岛。正在使用某个应用时，对应应用自己的通知、媒体与外部卡片默认不在灵动岛重复显示；可在「灵动岛 → 应用排除」勾选永不显示的应用。还支持浅色主题、独立开关的玻璃材质（默认关闭），以及侧滑删除与普通通知自动消失。</div>
         </details>
         <details>
           <summary><span class="q">Q3</span>快充与充电灵动岛如何判定？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
           <div class="faq-body">只要在 MIMU Pro 内开启快充加速，灵动岛充电卡片就按快充显示，展开后标注「非系统快充」；不再依赖系统快充声明或 4W 实测功率。充电与充满提示弹出 3 秒后自动收起，即使展开也会自动收回。</div>
         </details>
         <details>
-          <summary><span class="q">Q4</span>青音液态玻璃在系统增强中如何工作？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">青音液态玻璃是实验性能力，按需接入 SystemUI 的通知栏、控制中心与系统弹层，实时读取背景并做模糊与折射。应用内液态外观已收进开发者选项，悬浮底栏不接入液态玻璃。材质的开源许可为 MIT，项目仓库为 <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">Qyin24/qyin-liquid-glass</a>。</div>
+          <summary><span class="q">Q4</span>青音液态玻璃在应用里是什么定位？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">青音液态玻璃是应用内的实验性能力，按需接入 SystemUI 的通知栏、控制中心与系统弹层，实时读取背景并做模糊与折射；官网页面本身不使用该材质进行设计。应用内液态外观已收进开发者选项，悬浮底栏不接入液态玻璃。材质以 MIT 许可开源，项目仓库为 <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">Qyin24/qyin-liquid-glass</a>。</div>
         </details>
         <details>
           <summary><span class="q">Q5</span>系统设置搜索和设置捷径怎么工作？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">系统设置首页使用悬浮搜索入口：超过 3 秒未操作自动显现，下滑或接近底部时隐藏，避免遮挡「关于手表」等原生设置项；搜索结果在独立搜索页展示并支持直达。系统设置搜索的青音液态玻璃可在系统增强中单独关闭。设置捷径把常用应用放到系统设置首页，减少进入路径。</div>
+          <div class="faq-body">系统设置首页使用悬浮搜索入口：超过 3 秒未操作自动显现，下滑或接近底部时隐藏，避免遮挡「关于手表」等原生设置项；搜索结果在独立搜索页展示并支持直达。系统设置搜索的玻璃材质可在系统增强中单独关闭。设置捷径把常用应用放到系统设置首页，减少进入路径。</div>
         </details>
         <details>
           <summary><span class="q">Q6</span>更新检查与云端公告如何处理？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">在「关于」页点击版本号即可检查更新，应用启动时也会自动检查。没有可用 Wi‑Fi 时会弹出提示，待网络恢复后自动补查；有新版则弹出更新弹窗。紧急更新会全量比对云端所有紧急版本的版本号、内部版本号与发布日期。云端公告由官方地址实时下发，每次启动弹出，可在公告中心查看历史公告，并支持链接与图片。</div>
+          <div class="faq-body">在「关于」页点击版本号即可检查更新，应用启动时也会自动检查。没有可用 Wi‑Fi 时会弹出提示，待网络恢复后自动补查；有新版则弹出更新弹窗。紧急更新会全量比对云端所有紧急版本的版本号、内部版本号与发布日期。云端公告由官方地址实时下发，每次启动弹出并支持不再提醒，可在公告中心查看历史公告、链接与图片。</div>
         </details>
         <details>
           <summary><span class="q">Q7</span>安装环境、作用域与恢复方式是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
           <div class="faq-body">需要 Root 与模块框架（如 LSPosed），面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，优先适配 368×448。作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。增强在运行时注入，不改写系统分区；关闭对应开关即可停用，卸载模块并重启后恢复系统原生表现。</div>
         </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- ══════════ 07 实验性 · 青音液态玻璃 ══════════ -->
-  <section class="section glass-sec" id="glass">
-    <div class="wrap">
-      <div class="sec-head reveal">
-        <span class="kicker">07 / EXPERIMENTAL · QYIN LIQUID GLASS</span>
-        <h2>实验性 · 青音液态玻璃</h2>
-        <p>青音液态玻璃属于<b>实验性能力</b>，不是默认开启项。系统界面增强中的玻璃层基于 <b>青音液态玻璃 3.0.1</b>：背景保持原样，玻璃负责实时取样、模糊与折射。</p>
-      </div>
-
-      <div class="glass-layout">
-        <div class="glass-copy glass reveal" style="--i:0">
-          <div>
-            <span class="badge">EXPERIMENTAL · Qyin Liquid Glass 3.0.1</span>
-            <h3>不是描一圈白边，<br>而是让背景真的透过来。</h3>
-            <p>玻璃层按需接入 SystemUI 的通知栏、控制中心与系统弹层；是否启用由系统增强里的开关决定。应用内液态外观已收进开发者选项，悬浮底栏不接入液态玻璃。</p>
-            <ul class="glass-points">
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>SystemUI 控制中心磁贴、亮度与音量滑杆统一青音玻璃材质（实验性）</span></li>
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>通知卡片改为大圆角玻璃，状态栏图标收进青音玻璃胶囊</span></li>
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>真实背景取样与实时模糊，去掉旧版假高光与外圈亮边</span></li>
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>独立开关按需启用；灵动岛的青音液态玻璃也是可选选项，默认关闭</span></li>
-            </ul>
-          </div>
-          <div class="credit-line">
-            <span>材质来自青音液态玻璃 · MIT</span>
-            <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">github.com/Qyin24/qyin-liquid-glass</a>
-          </div>
-        </div>
-
-        <div class="qg-lab reveal" id="glassLab" style="--i:1" aria-label="青音液态玻璃网页运行时演示">
-          <canvas id="labScene" aria-hidden="true"></canvas>
-          <div class="lab-tag"><span>QYIN WEB RUNTIME / LIVE REFRACTION</span><span>3.0.1 · EXPERIMENTAL</span></div>
-          <div class="lab-stack">
-            <div class="lab-card" id="labCard">
-              <div class="top"><div><span>实验性 / LIQUID GLASS</span><strong>按需开启的玻璃材质</strong></div><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><use href="#i-glass"/></svg></div>
-              <small>本站直接运行青音液态玻璃 3.0.1 网页运行时：真实画布取样、折射与按压形变。</small>
-            </div>
-            <div class="lab-controls">
-              <button class="lab-btn" id="labBtn" type="button"><svg class="ico" viewBox="0 0 24 24"><use href="#i-glass"/></svg>按压玻璃</button>
-              <div class="lab-slider"><input id="labRange" type="range" min="0" max="100" value="68" aria-label="亮度"></div>
-              <label class="lab-switch"><input id="labSwitch" type="checkbox" checked> 玻璃演示</label>
-            </div>
-          </div>
-          <div class="lab-caption"><span><b>玻璃只改变光的路径</b><br>画布背景持续流动，镜片取样实时刷新</span><span style="text-align:right;font-family:var(--mono)">QYIN 3.0.1 · MIT<br>ANDROID 8.1 / 368 × 448</span></div>
-        </div>
       </div>
     </div>
   </section>
@@ -1268,10 +922,10 @@ adb shell logcat -d | grep MIMUPro
         <a href="https://github.com/Criwoma" target="_blank" rel="noopener">作者主页</a>
       </div>
       <div class="foot-col">
-        <h4>GLASS &amp; LICENSE</h4>
+        <h4>RESOURCES</h4>
         <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">青音液态玻璃 · Qyin24</a>
         <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/LICENSE" target="_blank" rel="noopener">GPL v3 + AI 使用限制</a>
-        <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">青音液态玻璃 · MIT 原仓库</a>
+        <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/AI-RESTRICTION.md" target="_blank" rel="noopener">AI 使用限制说明</a>
       </div>
     </div>
     <div class="credits">
@@ -1296,7 +950,7 @@ adb shell logcat -d | grep MIMUPro
         <a href="https://github.com/infiniteflux/Flux_Mirror" target="_blank" rel="noopener"><b>Flux Mirror</b><span>GPL-3.0</span></a>
       </div>
     </div>
-    <div class="foot-note"><b>青音液态玻璃致谢：</b>青音液态玻璃（Qyin Liquid Glass）由 Qyin24 独立开发并以 MIT 许可开源；MIMU Pro 在其公开版本基础上完成 Android SystemUI 与 Compose 端的接入与适配，谨向原作者致谢。</div>
+    <div class="foot-note"><b>青音液态玻璃致谢：</b>青音液态玻璃（Qyin Liquid Glass）由 Qyin24 独立开发并以 MIT 许可开源；MIMU Pro 在其公开版本基础上完成 Android 端接入与适配，谨向原作者致以诚挚谢意。</div>
     <div class="foot-note"><b>许可与风险提示：</b>本项目以 GNU GPL v3 为基础并附加 AI 使用限制（基于 MITNC），具体以仓库 LICENSE 与 AI-RESTRICTION.md 为准。模块会注入系统进程，请自行评估风险；反馈时附上设备型号与版本号有助于更快定位。</div>
     <div class="foot-bottom">
       <span>© <span id="year">2026</span> MIMU Pro Contributors</span>
@@ -1307,13 +961,6 @@ adb shell logcat -d | grep MIMUPro
   </div>
 </footer>
 
-<script src="assets/qyin/core.js"></script>
-<script src="assets/qyin/optics.js"></script>
-<script src="assets/qyin/surface.js"></script>
-<script src="assets/qyin/button.js"></script>
-<script src="assets/qyin/track.js"></script>
-<script src="assets/qyin/slider.js"></script>
-<script src="assets/qyin/switch.js"></script>
 <script>
 (function () {
   var lite = window.MIMU_LITE;
@@ -1386,123 +1033,25 @@ adb shell logcat -d | grep MIMUPro
     }
   }
 
-  /* 真机实拍切换 + 自动轮播 */
+  /* 真机实拍切换（手动切换，不自动轮播） */
   var tabs = Array.prototype.slice.call(d.querySelectorAll('.preview-tabs button'));
   var views = Array.prototype.slice.call(d.querySelectorAll('.shot'));
   var caption = d.getElementById('previewCaption');
   var captions = {
-    control: '真机实拍 · 青音液态玻璃控制中心',
-    mimux: '真机实拍 · MIMUX 应用界面',
-    notify: '真机实拍 · 24dp 圆角玻璃通知栏'
+    app: '真机实拍 · MIMUX 系统增强主页',
+    notify: '真机实拍 · 大圆角通知栏',
+    home: '真机实拍 · 桌面与灵动岛'
   };
-  var cur = 0, timer = null;
-  function setView(i, fromUser) {
-    cur = (i + tabs.length) % tabs.length;
+  function setView(i) {
+    var cur = (i + tabs.length) % tabs.length;
     var key = tabs[cur].getAttribute('data-target');
     tabs.forEach(function (t, n) { t.setAttribute('aria-selected', n === cur ? 'true' : 'false'); });
     views.forEach(function (v) { v.classList.toggle('on', v.getAttribute('data-view') === key); });
     if (caption && captions[key]) caption.textContent = captions[key];
-    if (fromUser) stopAuto();
   }
-  function stopAuto() { if (timer) { clearInterval(timer); timer = null; } }
   tabs.forEach(function (t, i) {
-    t.addEventListener('click', function () { setView(i, true); });
+    t.addEventListener('click', function () { setView(i); });
   });
-  if (!lite && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-    var stage = d.getElementById('stage');
-    timer = setInterval(function () { setView(cur + 1, false); }, 4600);
-    if (stage) stage.addEventListener('pointerenter', stopAuto);
-  }
-
-  /* 手表轻微 3D 跟随已移除：官网直接展示真机截图，不再套用手表外壳动效 */
-
-  /* 青音液态玻璃网页运行时演示台（真实 Qyin 3.0.1：画布取样 + 折射 + 按压） */
-  (function initQyinLab() {
-    var cv = d.getElementById('labScene'), lab = d.getElementById('glassLab');
-    if (!cv || !lab) return;
-    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function drawScene(t) {
-      var w = lab.clientWidth || 520, h = lab.clientHeight || 470;
-      var dpr = Math.min(2, window.devicePixelRatio || 1);
-      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
-      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-      var c = cv.getContext('2d');
-      if (!c) return;
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c.clearRect(0, 0, w, h);
-      var g = c.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#18315e'); g.addColorStop(.5, '#0c1938'); g.addColorStop(1, '#281445');
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-      var orbs = [
-        [.18 + .03 * Math.sin(t * .6), .24, '#45d4ff', .46],
-        [.82 + .04 * Math.cos(t * .45), .30, '#ff8b58', .44],
-        [.64, .86, '#b184ff', .46],
-        [.22, .82, '#ff6fae', .42],
-        [.50 + .03 * Math.sin(t * .3), .52, '#ffe28a', .36]
-      ];
-      for (var i = 0; i < orbs.length; i++) {
-        var o = orbs[i], x = o[0] * w, y = o[1] * h, r = o[3] * Math.min(w, h);
-        var rg = c.createRadialGradient(x, y, 0, x, y, r);
-        rg.addColorStop(0, o[2]); rg.addColorStop(.55, o[2] + '99'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-        c.globalAlpha = .88; c.fillStyle = rg; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill();
-      }
-      c.globalAlpha = .5; c.save(); c.translate(w * .5, h * .46); c.rotate(-.52 + Math.sin(t * .2) * .05);
-      for (var j = -5; j <= 5; j++) {
-        var yy = j * 46 + ((t * 24) % 46);
-        c.fillStyle = j % 2 ? 'rgba(255,255,255,.48)' : 'rgba(42,124,255,.52)';
-        c.fillRect(-w, yy, w * 2, 13);
-      }
-      c.restore(); c.globalAlpha = 1;
-      var vg = c.createLinearGradient(0, 0, 0, h);
-      vg.addColorStop(0, 'rgba(5,9,20,.08)'); vg.addColorStop(1, 'rgba(5,9,20,.55)');
-      c.fillStyle = vg; c.fillRect(0, 0, w, h);
-    }
-    drawScene(0);
-    if (lite || !window.QyinGlass) return;
-    var q = window.QyinGlass;
-    try {
-      q.configure({
-        reflection: 'soft', appearance: 'persistent', theme: 'dark', quality: 'standard', backdrop: cv,
-        material: .35, frost: .8, clarity: .16, thickness: 1.7, refraction: 1.8, shine: .45, glint: false
-      });
-      q.surface('#labCard', { material: .36, frost: .8, clarity: .14, thickness: 1.8, refraction: 1.8, reflection: 'soft', glint: false, quality: 'standard' });
-      q.button('#labBtn', { play: true, material: .12, reflection: 'soft', shine: .65, glint: false, quality: 'standard' });
-      q.slider('#labRange', { material: .12, reflection: 'soft', glint: false, quality: 'standard' });
-      q.switch('#labSwitch', { material: .12, reflection: 'soft', glint: false, quality: 'standard' });
-    } catch (err) { if (window.console) console.warn('QyinGlass init:', err); }
-    if (reduced) return;
-    /* 静止时零重绘省电；悬停或轻触时演示 5 秒实时折射 */
-    var animUntil = 0, raf = 0, last = 0;
-    function loop(ts) {
-      if (Date.now() > animUntil) { raf = 0; return; }
-      if (ts - last > 140) {
-        last = ts;
-        drawScene(ts / 1000);
-        try { q.refresh(); } catch (err) {}
-      }
-      raf = window.requestAnimationFrame(loop);
-    }
-    function kick(ms) {
-      animUntil = Math.max(animUntil, Date.now() + ms);
-      if (!raf) raf = window.requestAnimationFrame(loop);
-    }
-    lab.addEventListener('pointerenter', function () { kick(5000); });
-    lab.addEventListener('pointerdown', function () { kick(5000); });
-    lab.addEventListener('touchstart', function () { kick(5000); }, { passive: true });
-    window.addEventListener('resize', function () { drawScene(0); try { q.refresh(); } catch (err) {} });
-  })();
-
-  /* 展开更早日志 */
-  var moreBtn = d.getElementById('moreLogs');
-  if (moreBtn) {
-    moreBtn.addEventListener('click', function () {
-      var hidden = Array.prototype.slice.call(d.querySelectorAll('.log-row.hidden'));
-      if (hidden.length) {
-        hidden.forEach(function (row) { row.classList.remove('hidden'); row.classList.add('in'); });
-        moreBtn.style.display = 'none';
-      }
-    });
-  }
 
   /* GitHub Releases 实时信息 */
   var ver = d.getElementById('navVer'), dlLabel = d.getElementById('dlLabel'), relNote = d.getElementById('relNote');
