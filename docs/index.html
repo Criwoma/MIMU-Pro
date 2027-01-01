@@ -319,330 +319,15 @@ html.lite .scenario-card,html.lite .spec-card,html.lite .check-card,html.lite .u
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1!important;transform:none!important}
 }
-html.maint-lock,body.maint-lock{overflow:hidden!important}
-
-/* 维护页 */
-.maint-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:22px;overflow:hidden;isolation:isolate;
-  background:radial-gradient(900px 620px at 72% 12%,rgba(147,197,253,.32),transparent 62%),radial-gradient(700px 520px at 16% 86%,rgba(199,210,254,.26),transparent 66%),#f6f8fc}
-.maint-gate[hidden]{display:none!important}
-.maint-card{position:relative;width:min(520px,100%);padding:38px 30px 34px;border-radius:26px;text-align:center;overflow:hidden;
-  background:#ffffff;border:1px solid #e2e8f0;
-  box-shadow:0 30px 70px -36px rgba(15,23,42,.28),inset 0 1px 0 #ffffff}
-.maint-kicker{position:relative;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
-.maint-orb{position:relative;width:68px;height:68px;margin:20px auto 18px;border-radius:50%;display:grid;place-items:center;color:#1d4ed8;
-  background:linear-gradient(145deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;box-shadow:inset 0 1px 0 #ffffff,0 12px 26px -16px rgba(37,99,235,.35)}
-.maint-title{position:relative;display:inline-block;margin:0;padding:2px 6px;border-radius:10px;font-size:clamp(27px,7vw,38px);line-height:1.25;letter-spacing:-.02em;font-weight:700;color:#0f172a;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-.maint-title.pressing{background:rgba(37,99,235,.08)}
-.maint-sub{position:relative;max-width:360px;margin:12px auto 0;color:var(--ink-2);font-size:13.5px;line-height:1.85}
-.maint-foot{position:relative;margin-top:22px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--dim)}
-.maint-modal{position:fixed;inset:0;z-index:100010;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(15,23,42,.35)}
-.maint-modal[hidden]{display:none!important}
-.maint-dialog{width:min(390px,100%);padding:24px 20px 18px;border-radius:22px;text-align:center;background:#ffffff;border:1px solid #e2e8f0;box-shadow:0 30px 70px -28px rgba(15,23,42,.32),inset 0 1px 0 #ffffff}
-.maint-dialog h3{margin:0;font-size:17px;font-weight:600;color:#0f172a}
-.maint-dialog p{margin:10px 0 0;font-size:13.5px;color:var(--ink-2);line-height:1.7}
-.maint-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
-.maint-dialog-head h3{flex:1;text-align:center}
-.maint-link{flex:none;padding:4px 6px;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
-.maint-pin{width:min(190px,74%);margin:15px auto 13px;padding:0 4px}
-.maint-pin-mask{height:22px;display:flex;align-items:center;justify-content:center;gap:9px;color:#1d4ed8;font:600 17px/1 var(--sans);letter-spacing:0}
-.maint-pin-mask i{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#60a5fa,#818cf8)}
-.maint-pin-line{height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(37,99,235,.14),rgba(37,99,235,.65),rgba(37,99,235,.14))}
-.maint-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:2px}
-.maint-key{height:38px;border-radius:12px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font:600 16px/1 var(--mono);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.maint-key:active{background:#e2e8f0}
-.maint-key.wide{grid-column:span 2}
-.maint-err{min-height:18px;margin:8px 0 0;font-size:11.5px;color:#dc2626}
-.maint-actions{display:flex;gap:10px;margin-top:16px}
-.maint-btn{flex:1;height:42px;border-radius:14px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:14px;font-weight:500;cursor:pointer}
-.maint-btn.primary{border-color:#2563eb;background:#2563eb;color:#ffffff}
-.maint-dialog.shake{animation:maintShake .32s ease}
-@keyframes maintShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
-@media(max-height:520px){
-  .maint-dialog{padding:16px 14px 13px;border-radius:20px}
-  .maint-dialog p{margin-top:6px;font-size:12.5px}
-  .maint-pin{margin:11px auto 10px}
-  .maint-pad{gap:6px}
-  .maint-key{height:35px}
-  .maint-err{margin-top:6px}
-}
 </style>
 </head>
 <body>
-
-<!-- ══════════ 网站维护遮罩（每次打开都会显示） ══════════ -->
-<div class="maint-gate" id="maintGate" role="dialog" aria-modal="true" aria-labelledby="maintTitle">
-  <div class="maint-card">
-    <div class="maint-kicker">MIMU PRO · MAINTENANCE</div>
-    <div class="maint-orb" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="3.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
-    </div>
-    <h1 class="maint-title" id="maintTitle">网站正在维护中</h1>
-    <p class="maint-sub">官网正在调整与整理内容，暂时无法访问，请稍后再来。</p>
-    <div class="maint-foot">MIMU PRO · SYSTEM ENHANCEMENT</div>
-  </div>
-
-  <div class="maint-modal" id="maintCodeModal" role="dialog" aria-modal="true" aria-labelledby="maintCodeTitle" hidden>
-    <div class="maint-dialog" id="maintCodeDialog">
-      <div class="maint-dialog-head">
-        <button type="button" class="maint-link" id="maintCodeCancel">取消</button>
-        <h3 id="maintCodeTitle">访问验证</h3>
-        <span style="width:34px" aria-hidden="true"></span>
-      </div>
-      <p>输入维护口令</p>
-      <div class="maint-pin" id="maintPin" aria-label="维护口令">
-        <div class="maint-pin-mask" id="maintPinMask" aria-hidden="true"></div>
-        <div class="maint-pin-line" aria-hidden="true"></div>
-      </div>
-      <div class="maint-pad" id="maintPad">
-        <button type="button" class="maint-key" data-digit="1">1</button>
-        <button type="button" class="maint-key" data-digit="2">2</button>
-        <button type="button" class="maint-key" data-digit="3">3</button>
-        <button type="button" class="maint-key" data-digit="4">4</button>
-        <button type="button" class="maint-key" data-digit="5">5</button>
-        <button type="button" class="maint-key" data-digit="6">6</button>
-        <button type="button" class="maint-key" data-digit="7">7</button>
-        <button type="button" class="maint-key" data-digit="8">8</button>
-        <button type="button" class="maint-key" data-digit="9">9</button>
-        <button type="button" class="maint-key wide" data-digit="0">0</button>
-        <button type="button" class="maint-key" data-act="back" aria-label="删除">⌫</button>
-      </div>
-      <div class="maint-err" id="maintCodeErr"></div>
-    </div>
-  </div>
-
-  <div class="maint-modal" id="maintConfirmModal" role="alertdialog" aria-modal="true" aria-labelledby="maintConfirmTitle" hidden>
-    <div class="maint-dialog">
-      <h3 id="maintConfirmTitle">提示</h3>
-      <p>网站还未开发完整，是否进入？</p>
-      <div class="maint-err" id="maintConfirmErr"></div>
-      <div class="maint-actions">
-        <button type="button" class="maint-btn" id="maintConfirmCancel">取消</button>
-        <button type="button" class="maint-btn primary" id="maintConfirmOk">确认</button>
-      </div>
-    </div>
-  </div>
-</div>
-<script src="assets/pq/gate-guard.js"></script>
-<script>
-(function () {
-  var d = document;
-  var gate = d.getElementById('maintGate');
-  if (!gate) return;
-  var title = d.getElementById('maintTitle');
-  var codeModal = d.getElementById('maintCodeModal');
-  var confirmModal = d.getElementById('maintConfirmModal');
-  var codeDialog = d.getElementById('maintCodeDialog');
-  var codeErr = d.getElementById('maintCodeErr');
-  var confirmErr = d.getElementById('maintConfirmErr');
-  var pad = d.getElementById('maintPad');
-  var pinMask = d.getElementById('maintPinMask');
-  var PIN_MAX = 10;
-  var pressTimer = null, pressing = false, startX = 0, startY = 0;
-  var sealedInput = null, pinLen = 0, unlockEnvelope = null;
-  var lockUntil = 0, wrongAttempts = 0;
-
-  try { if (window.MimuPQ) unlockEnvelope = window.MimuPQ.createUnlock(); } catch (e) {}
-
-  function lock(on) {
-    d.documentElement.classList.toggle('maint-lock', on);
-    d.body.classList.toggle('maint-lock', on);
-  }
-  lock(true);
-
-  function paintPin() {
-    pinMask.textContent = '';
-    for (var i = 0; i < pinLen; i++) {
-      var dot = d.createElement('i');
-      pinMask.appendChild(dot);
-    }
-  }
-  function currentPin() {
-    if (!sealedInput || !window.MimuPQ) return '';
-    try { return window.MimuPQ.openInput(sealedInput); } catch (e) { return ''; }
-  }
-  function commitPin(value) {
-    var v = String(value || '');
-    pinLen = v.length;
-    if (window.MimuPQ) {
-      try { sealedInput = window.MimuPQ.sealInput(v); } catch (e) { sealedInput = null; }
-    } else {
-      sealedInput = null;
-    }
-    v = '';
-    paintPin();
-  }
-  function resetPin() {
-    sealedInput = null;
-    pinLen = 0;
-    paintPin();
-  }
-  function shake() {
-    codeDialog.classList.remove('shake');
-    void codeDialog.offsetWidth;
-    codeDialog.classList.add('shake');
-  }
-  function fail(msg) {
-    wrongAttempts++;
-    lockUntil = Date.now() + Math.min(3000, 500 + wrongAttempts * 400);
-    codeErr.textContent = msg || '口令不正确，请重试';
-    resetPin();
-    shake();
-  }
-  function openConfirm() {
-    wrongAttempts = 0;
-    lockUntil = 0;
-    closeCode();
-    confirmErr.textContent = '';
-    confirmModal.hidden = false;
-    try { d.getElementById('maintConfirmOk').focus(); } catch (e) {}
-  }
-  function checkPin() {
-    codeErr.textContent = '';
-    if (!window.MimuPQ) {
-      codeErr.textContent = '安全模块未加载，请刷新页面重试';
-      resetPin();
-      return;
-    }
-    var pin = currentPin();
-    var ok = false;
-    if (pin) {
-      try { ok = window.MimuPQ.verifyPIN(pin); } catch (e) { ok = false; }
-    }
-    pin = '';
-    if (ok) openConfirm();
-    else if (pinLen >= PIN_MAX) fail();
-  }
-  function pushDigit(digit) {
-    if (codeModal.hidden || pinLen >= PIN_MAX) return;
-    if (Date.now() < lockUntil) return;
-    var cur = currentPin();
-    commitPin(cur + digit);
-    cur = '';
-    checkPin();
-  }
-  function backspace() {
-    if (codeModal.hidden || pinLen <= 0) return;
-    var cur = currentPin();
-    commitPin(cur.slice(0, -1));
-    cur = '';
-    if (pinLen > 0) checkPin();
-    else codeErr.textContent = '';
-  }
-  function openCode() {
-    codeErr.textContent = '';
-    confirmErr.textContent = '';
-    lockUntil = 0;
-    wrongAttempts = 0;
-    resetPin();
-    codeModal.hidden = false;
-  }
-  function closeCode() {
-    codeModal.hidden = true;
-    resetPin();
-    codeErr.textContent = '';
-  }
-  function cancelPress() {
-    pressing = false;
-    title.classList.remove('pressing');
-    if (pressTimer) { window.clearTimeout(pressTimer); pressTimer = null; }
-  }
-  function startPress(e) {
-    if (e && e.type === 'pointerdown' && e.button !== undefined && e.button !== 0) return;
-    if (!codeModal.hidden || !confirmModal.hidden) return;
-    cancelPress();
-    pressing = true;
-    var p = (e && e.touches && e.touches[0]) || e || {};
-    startX = p.clientX || 0;
-    startY = p.clientY || 0;
-    title.classList.add('pressing');
-    pressTimer = window.setTimeout(function () {
-      pressTimer = null;
-      pressing = false;
-      title.classList.remove('pressing');
-      openCode();
-    }, 700);
-  }
-  function movePress(e) {
-    if (!pressing) return;
-    var p = (e && e.touches && e.touches[0]) || e || {};
-    if (Math.abs((p.clientX || 0) - startX) > 14 || Math.abs((p.clientY || 0) - startY) > 14) cancelPress();
-  }
-
-  if (window.PointerEvent) {
-    title.addEventListener('pointerdown', startPress);
-    title.addEventListener('pointermove', movePress);
-    title.addEventListener('pointerup', cancelPress);
-    title.addEventListener('pointercancel', cancelPress);
-    title.addEventListener('pointerleave', cancelPress);
-  } else {
-    title.addEventListener('mousedown', startPress);
-    title.addEventListener('mousemove', movePress);
-    title.addEventListener('mouseup', cancelPress);
-    title.addEventListener('mouseleave', cancelPress);
-    title.addEventListener('touchstart', startPress, { passive: true });
-    title.addEventListener('touchmove', movePress, { passive: true });
-    title.addEventListener('touchend', cancelPress);
-    title.addEventListener('touchcancel', cancelPress);
-  }
-  title.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-
-  pad.addEventListener('click', function (e) {
-    var el = e.target;
-    while (el && el !== pad && el.tagName !== 'BUTTON') el = el.parentNode;
-    if (!el || el === pad) return;
-    if (el.getAttribute('data-digit') !== null) pushDigit(el.getAttribute('data-digit'));
-    else if (el.getAttribute('data-act') === 'back') backspace();
-  });
-  d.getElementById('maintCodeCancel').addEventListener('click', closeCode);
-  d.getElementById('maintConfirmCancel').addEventListener('click', function () {
-    confirmModal.hidden = true;
-    confirmErr.textContent = '';
-  });
-  d.getElementById('maintConfirmOk').addEventListener('click', function () {
-    confirmErr.textContent = '';
-    if (!window.MimuPQ || !unlockEnvelope) {
-      confirmErr.textContent = '解锁模块未就绪，请刷新页面重试';
-      return;
-    }
-    var ok = false;
-    try { ok = window.MimuPQ.unlock(unlockEnvelope); } catch (e) { ok = false; }
-    if (!ok) {
-      confirmErr.textContent = '校验失败，请重试';
-      return;
-    }
-    unlockEnvelope = null;
-    confirmModal.hidden = true;
-    codeModal.hidden = true;
-    gate.hidden = true;
-    lock(false);
-  });
-  [codeModal, confirmModal].forEach(function (m) {
-    m.addEventListener('click', function (e) {
-      if (e.target !== m) return;
-      if (m === codeModal) closeCode();
-      else { confirmModal.hidden = true; confirmErr.textContent = ''; }
-    });
-  });
-  d.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-      if (!codeModal.hidden) closeCode();
-      if (!confirmModal.hidden) { confirmModal.hidden = true; confirmErr.textContent = ''; }
-      return;
-    }
-    if (!codeModal.hidden) {
-      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pushDigit(e.key); }
-      else if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
-      else if (e.key === 'Enter') { e.preventDefault(); }
-    }
-  });
-})();
-</script>
 
 <!-- 内联图标 -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/></symbol>
-  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.2-6-2.7m12 5.2v-3.3c0-.9.1-1.3-.4-1.8 2.6-.3 5.4-1.3 5.4-5.8a4.5 4.5 0 0 0-1.2-3.1 4.1 4.1 0 0 0-.1-3.1s-1-.3-3.3 1.2a11.4 11.4 0 0 0-6 0C7 1.1 6 1.4 6 1.4a4.1 4.1 0 0 0-.1 3.1A4.5 4.5 0 0 0 4.7 7.7c0 4.5 2.8 5.5 5.4 5.8-.5.5-.5 1-.4 1.8v3.3"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
@@ -1097,11 +782,43 @@ adb shell logcat -d | grep MIMUPro
     </div>
   </section>
 
-  <!-- ══════════ 08 FAQ ══════════ -->
+  <!-- ══════════ 08 开源致谢 ══════════ -->
+  <section class="section" id="credits">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="kicker">08 / OPEN SOURCE</span>
+        <h2>开源致谢</h2>
+        <p>MIMU Pro 的实现与参考离不开以下开源项目。各项目版权归原作者所有，许可协议以各自仓库为准；完整清单与应用内「关于 · 开源致谢」保持一致。</p>
+      </div>
+      <div class="credits reveal">
+        <div class="credit-grid">
+          <a href="https://github.com/miuix-kotlin-multiplatform/miuix" target="_blank" rel="noopener"><b>miuix for Compose</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX AppCompat</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener"><b>青音液态玻璃 Qyin Liquid Glass</b><span>MIT</span></a>
+          <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>Jetpack Compose</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX Activity</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX Lifecycle · SavedState</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/google/material-design-icons" target="_blank" rel="noopener"><b>Material Icons Extended</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/JetBrains/kotlin" target="_blank" rel="noopener"><b>Kotlin Standard Library</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/Kotlin/kotlinx.coroutines" target="_blank" rel="noopener"><b>kotlinx-coroutines</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>Wear Compose</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/HighCapable/YukiHookAPI" target="_blank" rel="noopener"><b>YukiHookAPI</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/rovo89/XposedBridge" target="_blank" rel="noopener"><b>XposedBridge API</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/libxposed/api" target="_blank" rel="noopener"><b>libxposed API</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/aosp-mirror/platform_frameworks_base" target="_blank" rel="noopener"><b>AOSP · Android 8.1 framework</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/aosp-mirror/platform_frameworks_av" target="_blank" rel="noopener"><b>AOSP · frameworks/av/wifi-display</b><span>Apache-2.0</span></a>
+          <a href="https://github.com/infiniteflux/Flux_Mirror" target="_blank" rel="noopener"><b>Flux Mirror</b><span>GPL-3.0</span></a>
+        </div>
+      </div>
+      <div class="foot-note reveal" style="margin-top:16px"><b>青音液态玻璃致谢：</b>青音液态玻璃（Qyin Liquid Glass）由 Qyin24 独立开发并以 MIT 许可开源；MIMU Pro 在其公开版本基础上完成 Android 端接入与适配，谨向原作者致以诚挚谢意。</div>
+    </div>
+  </section>
+
+  <!-- ══════════ 09 FAQ ══════════ -->
   <section class="section" id="faq">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">08 / FAQ</span>
+        <span class="kicker">09 / FAQ</span>
         <h2>常见问题</h2>
         <p>更多问题可前往 GitHub Issues 反馈，附上设备型号与版本号能更快定位。</p>
       </div>
@@ -1177,29 +894,6 @@ adb shell logcat -d | grep MIMUPro
         <a href="https://github.com/Criwoma/MIMU-Pro/blob/main/AI-RESTRICTION.md" target="_blank" rel="noopener">AI 使用限制说明</a>
       </div>
     </div>
-    <div class="credits">
-      <h4>OPEN SOURCE CREDITS · 开源致谢</h4>
-      <p class="credit-note">MIMU Pro 的实现与参考离不开以下开源项目。各项目版权归原作者所有，许可协议以各自仓库为准；完整清单与应用内「关于 · 开源致谢」保持一致。</p>
-      <div class="credit-grid">
-        <a href="https://github.com/miuix-kotlin-multiplatform/miuix" target="_blank" rel="noopener"><b>miuix for Compose</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX AppCompat</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener"><b>青音液态玻璃 Qyin Liquid Glass</b><span>MIT</span></a>
-        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>Jetpack Compose</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX Activity</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>AndroidX Lifecycle · SavedState</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/google/material-design-icons" target="_blank" rel="noopener"><b>Material Icons Extended</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/JetBrains/kotlin" target="_blank" rel="noopener"><b>Kotlin Standard Library</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/Kotlin/kotlinx.coroutines" target="_blank" rel="noopener"><b>kotlinx-coroutines</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/androidx/androidx" target="_blank" rel="noopener"><b>Wear Compose</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/HighCapable/YukiHookAPI" target="_blank" rel="noopener"><b>YukiHookAPI</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/rovo89/XposedBridge" target="_blank" rel="noopener"><b>XposedBridge API</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/libxposed/api" target="_blank" rel="noopener"><b>libxposed API</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/aosp-mirror/platform_frameworks_base" target="_blank" rel="noopener"><b>AOSP · Android 8.1 framework</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/aosp-mirror/platform_frameworks_av" target="_blank" rel="noopener"><b>AOSP · frameworks/av/wifi-display</b><span>Apache-2.0</span></a>
-        <a href="https://github.com/infiniteflux/Flux_Mirror" target="_blank" rel="noopener"><b>Flux Mirror</b><span>GPL-3.0</span></a>
-      </div>
-    </div>
-    <div class="foot-note"><b>青音液态玻璃致谢：</b>青音液态玻璃（Qyin Liquid Glass）由 Qyin24 独立开发并以 MIT 许可开源；MIMU Pro 在其公开版本基础上完成 Android 端接入与适配，谨向原作者致以诚挚谢意。</div>
     <div class="foot-note"><b>许可与风险提示：</b>本项目以 GNU GPL v3 为基础并附加 AI 使用限制（基于 MITNC），具体以仓库 LICENSE 与 AI-RESTRICTION.md 为准。模块会注入系统进程，请自行评估风险；反馈时附上设备型号与版本号有助于更快定位。</div>
     <div class="foot-bottom">
       <span>© <span id="year">2026</span> MIMU Pro Contributors</span>
