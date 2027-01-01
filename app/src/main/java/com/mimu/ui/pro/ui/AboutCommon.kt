@@ -45,9 +45,6 @@ object AboutData {
     /** 编译与目标 SDK。 */
     const val SDK = "minSdk 25 / targetSdk 36"
 
-    /** 生效范围（与 scope.list 一致）。 */
-    const val SCOPE = "系统界面、设置、电话、系统服务"
-
     /** 版本号一行（三套界面的「版本条」都显示这个）。 */
     val versionLine: String get() = BuildConfig.VERSION_NAME
 

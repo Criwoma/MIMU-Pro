@@ -1,9 +1,10 @@
 package com.mimu.ui.pro.ui
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,6 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,36 +35,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimu.ui.pro.center.ThemeCenter
-import com.mimu.ui.pro.hook.glass.AppGlass
 
 /**
  * ExperimentalScreen —— 设置里的「实验性」合集页（2026-12-18）。
  *
- * ★ 为什么单独成页：
- *   使用者要求把不成熟的实验能力（当前是计步步数改写）从设置列表里收进
- *   「实验性」入口，并在设置里该选项下方标注「实验性选项通常不能正常使用，
- *   开发者正在努力排查」。单独成页的另一个好处是：以后新增实验项只往这里加，
- *   不必再往设置主列表里塞一堆「（实验）」字样。
- *
- * ★ 版式与 ScopeScreen / 权限窗 一致：取 ThemeCenter 当前主题，
- *   三套界面（手表适配版 / AI 自绘版 / MIMUX）都能直接复用这一份实现。
+ * 2027-01-01：
+ *   · 应用内市场选项卡删除，市场 / 提交到市场 / 我的投稿 三个入口全部收进本页；
+ *   · 打开任意一个市场入口前必须输入特定密码（与开发者选项同一把密码锁）；
+ *   · 版式取 ThemeCenter 当前主题，三套界面共用同一份实现。
  */
 @Composable
 fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
     val themeId = ThemeCenter.currentId(a)
     val themeVersion = ThemeCenter.version
     val theme = remember(themeId, themeVersion) { ThemeCenter.current(a) }
+    var gateTarget by remember { mutableStateOf<String?>(null) }
 
     Box(
         Modifier
             .fillMaxSize()
+            .background(theme.background)
     ) {
         Column(
             Modifier
@@ -77,40 +81,14 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
                 onClick = { onOpen(ROUTE_SYSTEMUI_ENHANCE) }
             )
 
-            // ★ 2026-12-20：液态玻璃 2.0（应用内真实 GLSL 模糊 + 折射）
-            //   与上面的 1.0（SystemUI 系统保留）成对放在实验性页，开关立即生效。
-            // 液态玻璃 2.0 入口已紧急隐藏（开启后底栏位置异常）
-            if (false) {
-            var appGlassOn by remember {
-                mutableStateOf(
-                    a.getSharedPreferences("mimu_settings", 0)
-                        .getBoolean(AppGlass.KEY_LIQUID, false)
-                )
-            }
-            ExpToggleItem(
-                title = "液态玻璃 2.0",
-                summary = if (appGlassOn) {
-                    "已开启 · 应用内页面、卡片与弹层使用真实模糊与折射玻璃（2.0 · 实验性）"
-                } else {
-                    "已关闭 · 应用内保持原有磨砂 / 实色样式"
-                },
-                checked = appGlassOn,
-                theme = theme
-            ) {
-                val next = !appGlassOn
-                appGlassOn = next
-                AppGlass.setLiquidOn(a, next)
-                GlassState.version++
-            }
-            }
-
-            // ★ 2026-12-20：主题中心从外观页收进「实验性」。
+            // 主题中心
             ExpItem(
                 title = "主题中心",
                 summary = "选一套皮 · 全局换色与背景",
                 theme = theme,
                 onClick = { onOpen("theme-center") }
             )
+
             // 计步步数改写
             ExpItem(
                 title = "步数改写",
@@ -119,8 +97,222 @@ fun ExperimentalScreen(a: Context, onOpen: (String) -> Unit) {
                 onClick = { onOpen("walk-steps") }
             )
 
+            // ── 市场功能区（全部需要密码） ──
+            BasicText(
+                text = "市场（需要密码）",
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = theme.onSurface.copy(alpha = 0.55f)
+                )
+            )
+            ExpItem(
+                title = "市场",
+                summary = "应用 · 主题 · 用户上传 · 输入密码后打开",
+                theme = theme,
+                onClick = { gateTarget = "market" }
+            )
+            ExpItem(
+                title = "提交到市场",
+                summary = "把你的作品提交审核 · 输入密码后打开",
+                theme = theme,
+                onClick = { gateTarget = MARKET_SUBMIT_ROUTE }
+            )
+            ExpItem(
+                title = "我的投稿",
+                summary = "查看投稿审核进度 · 输入密码后打开",
+                theme = theme,
+                onClick = { gateTarget = MARKET_MINE_ROUTE }
+            )
+
             Spacer(Modifier.height(72.dp))
         }
+
+        val target = gateTarget
+        if (target != null) {
+            MarketPasswordGate(
+                theme = theme,
+                target = target,
+                onCancel = { gateTarget = null },
+                onUnlocked = {
+                    gateTarget = null
+                    onOpen(target)
+                }
+            )
+        }
+    }
+}
+
+/**
+ * 实验性市场入口的密码门：输入正确密码才放行到目标页面。
+ * 密码校验复用开发者选项的 SHA256 密码，不在界面或日志里展示明文。
+ */
+@Composable
+private fun MarketPasswordGate(
+    theme: ThemeCenter.Theme,
+    target: String,
+    onCancel: () -> Unit,
+    onUnlocked: () -> Unit
+) {
+    var pwd by remember(target) { mutableStateOf("") }
+    var err by remember(target) { mutableStateOf("") }
+
+    fun submit() {
+        if (isDevPassword(pwd)) {
+            onUnlocked()
+        } else {
+            err = "密码不正确，请重试"
+        }
+    }
+
+    val title = when (target) {
+        "market" -> "打开市场"
+        MARKET_SUBMIT_ROUTE -> "提交到市场"
+        MARKET_MINE_ROUTE -> "我的投稿"
+        else -> "需要密码"
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(theme.background)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(theme.surface.copy(alpha = 1f))
+                .border(1.dp, theme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+        ) {
+            BasicText(
+                text = "需要密码",
+                style = TextStyle(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = theme.onSurface
+                )
+            )
+            Spacer(Modifier.height(3.dp))
+            BasicText(
+                text = "$title · 需要输入特定密码",
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    color = theme.onSurface.copy(alpha = 0.58f)
+                )
+            )
+            Spacer(Modifier.height(10.dp))
+
+            BasicTextField(
+                value = pwd,
+                onValueChange = {
+                    pwd = it
+                    err = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = TextStyle(
+                    fontSize = 14.sp,
+                    color = theme.onSurface
+                ),
+                cursorBrush = SolidColor(theme.primary),
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                decorationBox = { inner ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(theme.background)
+                            .border(1.dp, theme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (pwd.isEmpty()) {
+                            BasicText(
+                                text = "输入密码",
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    color = theme.onSurface.copy(alpha = 0.35f)
+                                )
+                            )
+                        }
+                        inner()
+                    }
+                }
+            )
+
+            if (err.isNotEmpty()) {
+                Spacer(Modifier.height(5.dp))
+                BasicText(
+                    text = err,
+                    style = TextStyle(fontSize = 10.5.sp, color = theme.primary)
+                )
+            }
+            Spacer(Modifier.height(11.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GateButton(
+                    text = "取消",
+                    primary = false,
+                    theme = theme,
+                    modifier = Modifier.weight(0.8f),
+                    onClick = onCancel
+                )
+                GateButton(
+                    text = "确认",
+                    primary = true,
+                    theme = theme,
+                    modifier = Modifier.weight(1f),
+                    onClick = { submit() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GateButton(
+    text: String,
+    primary: Boolean,
+    theme: ThemeCenter.Theme,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) com.mimu.ui.pro.core.MotionSpec.PRESS_SCALE else 1f,
+        animationSpec = UiMotion.press(),
+        label = "gateButtonPress"
+    )
+    Box(
+        modifier
+            .height(36.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (primary) theme.primary else theme.onSurface.copy(alpha = 0.08f))
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        BasicText(
+            text = text,
+            style = TextStyle(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (primary) androidx.compose.ui.graphics.Color.White else theme.onSurface
+            )
+        )
     }
 }
 
@@ -210,7 +402,7 @@ private fun ExpToggleItem(
     }
 }
 
-/** 一枚实验项卡片（与 ScopeScreen 的卡片样式一致，跟随主题）。 */
+/** 一枚实验项卡片（跟随主题）。 */
 @Composable
 private fun ExpItem(
     title: String,

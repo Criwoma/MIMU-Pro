@@ -99,7 +99,6 @@ import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.ExperimentalScreen
 import com.mimu.ui.pro.ui.SystemUiEnhanceScreen
 import com.mimu.ui.pro.ui.ROUTE_SYSTEMUI_ENHANCE
-import com.mimu.ui.pro.ui.ScopeScreen
 import com.mimu.ui.pro.ui.SafetyScreen
 import com.mimu.ui.pro.ui.MarketMineScreen
 import com.mimu.ui.pro.ui.MarketSubmitScreen
@@ -206,7 +205,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             //   挂着的后果是深链点进去看到"这个界面还没做"，反而更像残缺。
                             r == "theme-center" -> WThemeCenter(a, back) { navigation.open(it) }
                             r == "theme-maker" -> WThemeMaker(a, back)
-                            r == "scope" -> ScopeScreen(a)
                             // ★ 2026-12-20：安全性 → SystemUI 异常监控与三级保底
                             r == "safety" -> SafetyScreen(a)
                             // ★ 2026-12-18：设置 → 实验性 合集页（内含步数改写）
@@ -558,8 +556,7 @@ private fun WHome(a: MainActivity, go: (String) -> Unit) {
         Catalog.groups.forEachIndexed { i, g ->
             enter(i) {
                 WNav(i, g.title, g.summary, g.icon) {
-                    // 有 direct 的分类（市场）直接落到页面本身，不再进一层列表
-                    go(g.direct ?: Catalog.catRoute(g.key))
+                    go(Catalog.catRoute(g.key))
                 }
             }
         }

@@ -84,7 +84,6 @@ import com.mimu.ui.pro.ui.WalkStepsScreen
 import com.mimu.ui.pro.ui.ExperimentalScreen
 import com.mimu.ui.pro.ui.SystemUiEnhanceScreen
 import com.mimu.ui.pro.ui.ROUTE_SYSTEMUI_ENHANCE
-import com.mimu.ui.pro.ui.ScopeScreen
 import com.mimu.ui.pro.ui.SafetyScreen
 import com.mimu.ui.pro.ui.UiTransitions
 import com.mimu.ui.pro.ui.FeatureGroup
@@ -178,9 +177,8 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
             if (key.startsWith("tab:")) {
                  val contentTab = key.removePrefix("tab:").toIntOrNull() ?: 0
                  val cur = groups[contentTab.coerceIn(0, groups.lastIndex)]
-                // 有 direct 的分类直接渲染目标页（市场），外观分类直接进入完整外观页
-                if (cur.direct == "market") AMarket(a, back) { navigation.open(it) }
-                else if (cur.key == "look") WAppearance(a, {}) { navigation.open(it) }
+                // 外观分类直接进入完整外观页；其他分类按功能清单渲染
+                if (cur.key == "look") WAppearance(a, {}) { navigation.open(it) }
                 else AiCatPage(a, cur, showBadges = contentTab == 0) { navigation.open(it) }
             } else {
                 when (key) {
@@ -222,7 +220,6 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     //   看起来像"这个界面还没做"。
                     "theme-center" -> AThemeCenter(a, back) { navigation.open(it) }
                     "theme-maker" -> AThemeMaker(a, back)
-                    "scope" -> ScopeScreen(a)
                     // ★ 2026-12-20：安全性 → SystemUI 异常监控与三级保底
                     "safety" -> SafetyScreen(a)
                     // ★ 2026-12-18：设置 → 实验性 合集页（内含步数改写）

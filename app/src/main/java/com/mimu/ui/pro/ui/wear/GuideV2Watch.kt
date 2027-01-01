@@ -1,5 +1,14 @@
 package com.mimu.ui.pro.ui.wear
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +60,12 @@ fun GuideV2WatchScreen(a: MainActivity, onDone: () -> Unit) {
     LaunchedEffect(step) { GuideV2EnsurePermissions(a, step) }
     val accentColor = WM3.accent
     val trackColor = WM3.cardHigh
+    val progress by animateFloatAsState(
+        targetValue = (step + 1f) / GUIDE_V2_STEPS.size,
+        animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
+        label = "watchGuideProgress"
+    )
+    val ringSweep = 360f * progress
 
     Column(
         Modifier
@@ -98,35 +113,60 @@ fun GuideV2WatchScreen(a: MainActivity, onDone: () -> Unit) {
                     drawArc(
                         color = accentColor,
                         startAngle = -90f,
-                        sweepAngle = 360f * (step + 1) / GUIDE_V2_STEPS.size,
+                        sweepAngle = ringSweep,
                         useCenter = false,
                         style = Stroke(width = sw, cap = StrokeCap.Round),
                         topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
                         size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
                     )
                 }
-                Text(
-                    text = "${step + 1}/${GUIDE_V2_STEPS.size}",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WM3.title
-                )
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(130))
+                    },
+                    label = "watchGuideCount"
+                ) { s ->
+                    Text(
+                        text = "${s + 1}/${GUIDE_V2_STEPS.size}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WM3.title
+                    )
+                }
             }
             Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = cur.eyebrow,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = WM3.accent
-                )
-                Text(
-                    text = cur.title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WM3.title,
-                    maxLines = 1
-                )
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (
+                        slideInHorizontally(tween(240)) { w -> if (forward) w / 4 else -w / 4 } +
+                            fadeIn(tween(220))
+                    ) togetherWith (
+                        slideOutHorizontally(tween(150)) { w -> if (forward) -w / 4 else w / 4 } +
+                            fadeOut(tween(130))
+                    )
+                },
+                label = "watchGuideTitle"
+            ) { s ->
+                val item = GUIDE_V2_STEPS[s]
+                Column {
+                    Text(
+                        text = item.eyebrow,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = WM3.accent
+                    )
+                    Text(
+                        text = item.title,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WM3.title,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
@@ -135,27 +175,44 @@ fun GuideV2WatchScreen(a: MainActivity, onDone: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 10.dp),
             colors = CardDefaults.cardColors(containerColor = WM3.card, contentColor = WM3.title)
         ) {
-            Column(Modifier.fillMaxSize()) {
-                Text(
-                    text = cur.desc,
-                    fontSize = 12.sp,
-                    lineHeight = 16.5.sp,
-                    color = WM3.sub
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(WM3.accent.copy(alpha = 0.16f))
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = cur.target,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = WM3.accent,
-                        textAlign = TextAlign.Center
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (
+                        slideInHorizontally(tween(240)) { w -> if (forward) w / 5 else -w / 5 } +
+                            fadeIn(tween(220))
+                    ) togetherWith (
+                        slideOutHorizontally(tween(150)) { w -> if (forward) -w / 5 else w / 5 } +
+                            fadeOut(tween(130))
                     )
+                },
+                label = "watchGuideCard"
+            ) { s ->
+                val item = GUIDE_V2_STEPS[s]
+                Column(Modifier.fillMaxSize()) {
+                    Text(
+                        text = item.desc,
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                        color = WM3.sub
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(WM3.accent.copy(alpha = 0.16f))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = item.target,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = WM3.accent,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }

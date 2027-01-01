@@ -34,7 +34,7 @@ internal val GUIDE_V2_STEPS = listOf(
     GuideV2Step(
         eyebrow = "初始化",
         title = "权限与模块",
-        desc = "进入本步会自动检测并申请必要权限；模块作用域可在「设置 → 生效范围」前往框架管理器勾选。",
+        desc = "进入本步会自动检测并申请必要权限；模块作用范围可在框架管理器中勾选。",
         target = "系统权限"
     ),
     GuideV2Step(

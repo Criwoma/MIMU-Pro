@@ -105,8 +105,12 @@ internal const val DEV_UNLOCKED = "dev_unlocked"
  *
  * 对应明文由项目维护者保管，不写进代码。
  */
-private const val DEV_PASSWORD_SHA256 =
+internal const val DEV_PASSWORD_SHA256 =
     "829f00a11ddfdebb51b67a913981eddb7937c3f8f01f4140415a24ff1cc29609"
+
+/** 校验密码是否为开发者/实验性市场入口的特定密码。 */
+internal fun isDevPassword(input: String): Boolean =
+    input.isNotEmpty() && sha256Hex(input.trim()) == DEV_PASSWORD_SHA256
 
 /** 计算字符串的 SHA256 十六进制（小写），用于开发者密码校验。 */
 internal fun sha256Hex(input: String): String = try {
@@ -263,7 +267,7 @@ private fun DevGateContent(onUnlock: () -> Unit) {
     var err by remember { mutableStateOf("") }
 
     fun tryUnlock() {
-        if (sha256Hex(state.text.toString().trim()) == DEV_PASSWORD_SHA256) {
+        if (isDevPassword(state.text.toString())) {
             err = ""
             onUnlock()
         } else {

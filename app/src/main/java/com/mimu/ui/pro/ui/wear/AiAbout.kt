@@ -84,8 +84,6 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
             AAiKv("界面风格", a.uiStyleState.value.label)
             WDivider()
             AAiKv("Root", rootText(rootOk))
-            WDivider()
-            AAiKv("生效范围", AboutData.SCOPE)
         }
         WHint("本应用需要 Root 权限才能使用：启动时会自动检测，未获取或未授权时会弹窗拦截，请先在 Root 管理器中为 MIMU Pro 授权。")
 
@@ -246,7 +244,7 @@ private fun AAiKv(k: String, v: String) {
         BasicText(
             text = v,
             style = TextStyle(fontSize = 12.sp, color = WC.sub),
-            // 值右对齐：长值（生效范围那行）会换行，靠右对齐才不会和键挤在一起
+            // 值右对齐：长值会换行，靠右对齐才不会和键挤在一起
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 2
         )

@@ -182,8 +182,7 @@ const val R_WALK_STEPS = "walk-steps"
 /** 权限窗（2026-12-12）。权限确认页改为本应用的无障碍服务接管，这里是开启入口。 */
 const val R_PERM = "perm-sheet"
 
-/** 作用域说明与一键前往（2026-12-06）。 */
-const val R_SCOPE = "scope"
+/** 作用域说明页面已按需求整体删除。 */
 
 /**
  * 「界面风格」的跳转路由（2026-12-04 补）。
@@ -243,14 +242,12 @@ private fun routeTitle(r: String): String = when (r) {
     MARKET_MINE_ROUTE -> "我的投稿"
     R_THEME -> "主题中心"
     R_THEME_MAKER -> "主题制作器"
-    R_THEME -> "主题中心"
     R_SETTINGS_SEARCH -> "系统设置搜索"
     R_GUIDE -> "设置向导"
     R_EXPERIMENTAL -> "实验性"
     ROUTE_SYSTEMUI_ENHANCE -> "SystemUI 增强"
     R_WALK_STEPS -> "步数改写"
     R_PERM -> "权限窗"
-    R_SCOPE -> "生效范围"
     R_SAFETY -> "安全性"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
@@ -491,7 +488,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_THEME_MAKER -> ThemeMakerScreen(a) { navigation.root() }
                         // ★ 2026-12-06：使用向导。直接嵌在 MIMUX 的路由里，
                         //   首次启动由 MainActivity 用初始路由打开，之后从「设置」进。
-                        R_SCOPE -> ScopeScreen(a)
                         R_SAFETY -> SafetyScreen(a)
                         // ★ 2026-12-18：设置 → 实验性 的落点页；里面再进步数改写等实验项。
                         R_EXPERIMENTAL -> ExperimentalScreen(a) { navTo(it) }
@@ -540,9 +536,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                                 },
                                 go = { navTo(it) }
                             )
-                        } else if (cur.direct == "market") {
-                            // 市场这一格没有列表，点进来就是市场页本身
-                            MarketScreen(a, ::navTo)
                         } else if (cur.key == "settings") {
                             SettingsScreen(
                                 a = a,

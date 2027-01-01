@@ -1,5 +1,13 @@
 package com.mimu.ui.pro.ui.wear
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,6 +86,31 @@ fun GuideV2AiScreen(a: MainActivity, onDone: () -> Unit) {
             }
         }
 
+        // 细进度条：随步骤平滑换色
+        Row(
+            Modifier.fillMaxWidth().height(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            GUIDE_V2_STEPS.indices.forEach { i ->
+                val segColor by animateColorAsState(
+                    targetValue = when {
+                        i == step -> WC.accent
+                        i < step -> WC.accent.copy(alpha = 0.50f)
+                        else -> WC.cardHi
+                    },
+                    animationSpec = tween(240),
+                    label = "aiGuideSeg$i"
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(segColor)
+                )
+            }
+        }
+
         val shape = RoundedCornerShape(18.dp)
         Row(
             Modifier
@@ -93,66 +126,82 @@ fun GuideV2AiScreen(a: MainActivity, onDone: () -> Unit) {
                     .fillMaxHeight()
                     .background(Brush.verticalGradient(listOf(WC.purple, WC.accent)))
             )
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (
+                        slideInHorizontally(tween(240)) { w -> if (forward) w / 5 else -w / 5 } +
+                            fadeIn(tween(220))
+                    ) togetherWith (
+                        slideOutHorizontally(tween(150)) { w -> if (forward) -w / 5 else w / 5 } +
+                            fadeOut(tween(130))
+                    )
+                },
+                label = "aiGuideCard"
+            ) { s ->
+                val item = GUIDE_V2_STEPS[s]
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        BasicText(
+                            text = item.eyebrow,
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = WC.accent
+                            )
+                        )
+                        Spacer(Modifier.weight(1f))
+                        BasicText(
+                            text = "0${s + 1}",
+                            style = TextStyle(
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WC.accent.copy(alpha = 0.22f)
+                            )
+                        )
+                    }
                     BasicText(
-                        text = cur.eyebrow,
+                        text = item.title,
+                        maxLines = 1,
                         style = TextStyle(
-                            fontSize = 10.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = WC.accent
+                            color = WC.text
+                        )
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    BasicText(
+                        text = item.desc,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(
+                            fontSize = 10.5.sp,
+                            lineHeight = 14.5.sp,
+                            color = WC.sub
                         )
                     )
                     Spacer(Modifier.weight(1f))
-                    BasicText(
-                        text = "0${step + 1}",
-                        style = TextStyle(
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WC.accent.copy(alpha = 0.22f)
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(WC.accent.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                    ) {
+                        BasicText(
+                            text = item.target,
+                            style = TextStyle(
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = WC.accent
+                            )
                         )
-                    )
-                }
-                BasicText(
-                    text = cur.title,
-                    maxLines = 1,
-                    style = TextStyle(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = WC.text
-                    )
-                )
-                Spacer(Modifier.height(3.dp))
-                BasicText(
-                    text = cur.desc,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        fontSize = 10.5.sp,
-                        lineHeight = 14.5.sp,
-                        color = WC.sub
-                    )
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(WC.accent.copy(alpha = 0.14f))
-                        .padding(horizontal = 8.dp, vertical = 2.5.dp)
-                ) {
-                    BasicText(
-                        text = cur.target,
-                        style = TextStyle(
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = WC.accent
-                        )
-                    )
+                    }
                 }
             }
         }

@@ -1,5 +1,13 @@
 package com.mimu.ui.pro.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,59 +100,79 @@ fun GuideV2MimuxScreen(a: MainActivity, onDone: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             GUIDE_V2_STEPS.indices.forEach { i ->
+                val segColor by animateColorAsState(
+                    targetValue = when {
+                        i == step -> c.primary
+                        i < step -> c.primary.copy(alpha = 0.55f)
+                        else -> c.onSurface.copy(alpha = 0.12f)
+                    },
+                    animationSpec = tween(240),
+                    label = "mimuxSegColor$i"
+                )
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            when {
-                                i == step -> c.primary
-                                i < step -> c.primary.copy(alpha = 0.55f)
-                                else -> c.onSurface.copy(alpha = 0.12f)
-                            }
-                        )
+                        .background(segColor)
                 )
             }
         }
 
         LiquidCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = cur.eyebrow,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.primary
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = cur.title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = c.onSurface
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = cur.desc,
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = c.onSurfaceVariantSummary
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.primary.copy(alpha = 0.12f))
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (
+                        slideInHorizontally(tween(240)) { w -> if (forward) w / 5 else -w / 5 } +
+                            fadeIn(tween(220))
+                    ) togetherWith (
+                        slideOutHorizontally(tween(160)) { w -> if (forward) -w / 5 else w / 5 } +
+                            fadeOut(tween(140))
+                    )
+                },
+                label = "mimuxGuideStep"
+            ) { s ->
+                val item = GUIDE_V2_STEPS[s]
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     Text(
-                        text = cur.target,
-                        fontSize = 10.sp,
+                        text = item.eyebrow,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = c.primary
                     )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = item.title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.onSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = item.desc,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = c.onSurfaceVariantSummary
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(c.primary.copy(alpha = 0.12f))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = item.target,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.primary
+                        )
+                    }
                 }
             }
         }

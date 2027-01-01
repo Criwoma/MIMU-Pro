@@ -79,8 +79,7 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
             AboutKvCard(
                 listOf(
                     "界面风格" to a.uiStyleState.value.label,
-                    "Root" to rootText(rootOk),
-                    "生效范围" to AboutData.SCOPE
+                    "Root" to rootText(rootOk)
                 )
             )
         }

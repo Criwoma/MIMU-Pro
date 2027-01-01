@@ -6,7 +6,6 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
@@ -48,14 +47,6 @@ data class FeatureGroup(
     /** 分类页 / 分组标题下的一句话说明。 */
     val summary: String,
     val icon: ImageVector,
-    /**
-     * 这一格"点进去直接是什么页面"。
-     *
-     * ★ 市场只有一个入口，以前是"标签 → 一行「市场」→ 再点一次"两层，
-     *   等于让人多点一次；把页面直接挂在这一格上，标签本身就是入口。
-     *   为空的分类照旧走「分类页 → 功能列表」。
-     */
-    val direct: String? = null,
     val items: List<Feature>
 )
 
@@ -136,51 +127,29 @@ object Catalog {
     //      进去以后用可折叠的分类承载（默认全收起，点开哪类看哪类）；
     //   ③ 设置页本身 = 运行环境 + 外观 + 底栏 + 启动 + 关于，
     //      由 ui/AppRoot.kt 里的 SettingsScreen 直接渲染，不走 CategoryScreen。
-    /**
-     * 市场：底栏第五格（2026-11-29）。
-     *
-     * 为什么单独一格：「市场 / 主题」是两个会持续生长的东西，
-     * 塞进「系统增强」里会被日常设置淹没。底栏多一格换来的直达，划算。
-     */
-    /**
-     * 市场：底栏单独一格，点进去就是市场页本身（不是"一行入口再点一次"）。
-     */
-    private val MARKET = FeatureGroup(
-        key = "market",
-        title = "市场",
-        short = "市场",
-        summary = "应用 · 主题 · 用户上传",
-        icon = Icons.Rounded.Link,
-        direct = "market",
-        items = emptyList()
-    )
-
     private val SETTINGS = FeatureGroup(
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置向导 · 生效范围 · 更新 · 实验性",
+        summary = "关于 · 设置向导 · 更新 · 实验性",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
             Feature("about", "关于", "版本 · 运行状态 · 致谢", Icons.Rounded.Info),
             // 2026-12-31 重做：设置向导v2，对外仍显示「设置向导」
             Feature("guide", "设置向导", "四步完成初始化与权限检查", Icons.Rounded.Info),
-            // 2026-12-06：作用域说明（模块要进哪些进程、为什么）
-            Feature("scope", "生效范围", "需要启用的系统组件 · 一键前往", Icons.Rounded.Info),
             // 2026-11-20 新增：GitHub Releases 更新检查
             Feature("update", "应用更新", "检查并安装最新版本", Icons.Rounded.Refresh),
             // ★ 2026-12-18：实验性功能收进独立入口 —— 步数改写从设置组挪进「实验性」子页。
             // ★ 2026-12-20：主题中心、动态壁纸一并收进「实验性」。
+            // ★ 2027-01-01：市场整组功能也移入「实验性」，并需要密码才能打开。
             Feature("experimental", "实验性", "尚未完善，可能不稳定", Icons.Rounded.Build),
         )
     )
 
-    // ★ 2026-12-04：APPS 组已删（WebView 锁定 / 系统伪装移除，投屏并入系统增强）。
-    // ★ 2026-12-06：市场保留独立一格，但那一格里不再放"市场"这个条目 ——
-    //   点标签直接进市场页（见 FeatureGroup.direct），少一次跳转。
-    //   底栏仍是四格：系统 / 外观 / 市场 / 设置。
-    val groups: List<FeatureGroup> = listOf(SYSTEM, LOOK, MARKET, SETTINGS)
+    // ★ 2027-01-01：市场底栏已移除，市场的全部入口（市场 / 提交到市场 / 我的投稿）
+    //   统一收进「设置 → 实验性」，打开前需要输入密码；底栏只保留 系统 / 外观 / 设置 三格。
+    val groups: List<FeatureGroup> = listOf(SYSTEM, LOOK, SETTINGS)
 
     /** 扁平的全部功能项（AI 版网格 / 搜索用）。 */
     val all: List<Feature> = groups.flatMap { it.items }
@@ -202,7 +171,10 @@ object Catalog {
         "theme-maker" to "主题制作器",
         // ★ 2026-12-18：实验性及其内部的步数改写不在首页分组里，这里补上顶栏标题。
         "experimental" to "实验性",
-        "walk-steps" to "步数同步"
+        "walk-steps" to "步数同步",
+        "market" to "市场",
+        "market-submit" to "提交到市场",
+        "market-mine" to "我的投稿"
     )
 
     /** 顶栏标题：分类页用分类名，功能页用功能名，二级页用 [SUB_TITLES]。 */

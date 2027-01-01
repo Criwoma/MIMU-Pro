@@ -182,8 +182,6 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         KvRow("界面风格", a.uiStyleState.value.label)
         HxDivider()
         KvRow("Root", rootText(rootOk))
-        HxDivider()
-        KvRow("生效范围", AboutData.SCOPE)
     }
     // ── ③' 链接：个人主页、项目地址 ──
     Spacer(Modifier.height(14.dp))
