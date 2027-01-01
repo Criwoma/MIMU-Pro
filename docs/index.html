@@ -144,7 +144,7 @@ html.anim .reveal.in{opacity:1;transform:none}
 .mini-tags span{font-family:var(--mono);font-size:10.5px;color:#475569;padding:3px 8px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc}
 
 /* 截图 */
-.shot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.shot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .shot-card{border-radius:var(--r-lg);padding:20px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow),var(--inset);display:flex;flex-direction:column}
 .shot-thumb{height:270px;border-radius:18px;border:1px solid #e2e8f0;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .shot-thumb img{width:168px;aspect-ratio:368/448;height:auto;border-radius:20px;border:1px solid #cbd5e1;object-fit:cover;display:block;box-shadow:0 16px 32px -22px rgba(15,23,42,.32)}
@@ -641,12 +641,10 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="hero-stage" id="stage">
         <div class="watch-zone" id="watchZone" aria-label="MIMU Pro 真机实拍">
           <img class="shot on" data-view="app" src="assets/shots/app.png" alt="真机实拍：MIMU Pro 系统增强主页">
-          <img class="shot" data-view="notify" src="assets/shots/notify.png" alt="真机实拍：系统通知栏">
           <img class="shot" data-view="home" src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛">
         </div>
         <div class="preview-tabs" role="tablist" aria-label="手表界面预览切换">
           <button role="tab" aria-selected="true" data-target="app">应用</button>
-          <button role="tab" aria-selected="false" data-target="notify">通知栏</button>
           <button role="tab" aria-selected="false" data-target="home">桌面 / 灵动岛</button>
         </div>
         <div class="preview-caption" id="previewCaption">真机实拍 · MIMUX 系统增强主页</div>
@@ -722,23 +720,11 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="sec-head reveal">
         <span class="kicker">02 / REAL SCREENSHOTS</span>
         <h2>真机实拍，<br>不画示意图。</h2>
-        <p>以下截图均来自 368×448 真机截屏：系统通知栏、MIMUX 系统增强主页，以及桌面与灵动岛。</p>
+        <p>以下截图均来自 368×448 真机截屏：MIMUX 系统增强主页，以及桌面与灵动岛。</p>
       </div>
 
       <div class="shot-grid">
         <article class="shot-card reveal" style="--i:0">
-          <div class="shot-thumb">
-            <span class="shot-tag">真机实拍 · 通知栏</span>
-            <img src="assets/shots/notify.png" alt="真机实拍：系统通知栏">
-          </div>
-          <div class="shot-copy">
-            <h3>系统界面增强</h3>
-            <p>大圆角半透明通知卡片与清晰的「全部清除」入口；下拉和滚动时背景实时更新，通知列表保持通透、不发灰。</p>
-            <div class="shot-meta">SYSTEMUI · NOTIFICATION SHADE · LIVE CAPTURE</div>
-          </div>
-        </article>
-
-        <article class="shot-card reveal" style="--i:1">
           <div class="shot-thumb">
             <span class="shot-tag">真机实拍 · 应用</span>
             <img src="assets/shots/app.png" alt="真机实拍：MIMUX 系统增强主页">
@@ -750,7 +736,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
           </div>
         </article>
 
-        <article class="shot-card reveal" style="--i:2">
+        <article class="shot-card reveal" style="--i:1">
           <div class="shot-thumb">
             <span class="shot-tag">真机实拍 · 桌面与灵动岛</span>
             <img src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛">
@@ -851,6 +837,13 @@ adb shell logcat -d | grep MIMUPro
 
       <div class="logs" id="logList">
         <article class="log-row reveal" style="--i:0">
+          <div class="log-meta"><span class="ver">Beta3.2.1</span><time>2027-01-01</time></div>
+          <div class="log-body">
+            <h3>🎉 元旦快乐！Beta3.2.1 更新</h3>
+            <p>🎉 元旦快乐！灵动岛快充判定简化：应用内开启快充加速即按快充显示，展开标注「非系统快充」；新增对应应用前台隐藏、应用排除、浅色主题与可选玻璃材质；修复应用内测试通知被隐藏、浅色模式灵动岛闪退与原生岛抢占；外观支持自动与手表、AI、MIMUX 三个原版应用图标切换；官网整体改为白色浅色设计，不再使用青音液态玻璃网页运行时。</p>
+          </div>
+        </article>
+        <article class="log-row reveal" style="--i:1">
           <div class="log-meta"><span class="ver">Beta3.2.0</span><time>2027-01-01</time></div>
           <div class="log-body">
             <h3>🎉 元旦快乐！Beta3.2.0 更新</h3>
@@ -1040,7 +1033,6 @@ adb shell logcat -d | grep MIMUPro
   var caption = d.getElementById('previewCaption');
   var captions = {
     app: '真机实拍 · MIMUX 系统增强主页',
-    notify: '真机实拍 · 大圆角通知栏',
     home: '真机实拍 · 桌面与灵动岛'
   };
   function setView(i) {
