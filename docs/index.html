@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MIMU Pro — 把锁死的手表系统重新打开</title>
-<meta name="description" content="MIMU Pro 3.1.2 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的本地增强套件：青音液态玻璃 3.0.1、灵动岛、系统界面增强、主题中心与三套可切换界面。">
+<meta name="description" content="MIMU Pro Beta3.2.1 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的系统增强套件：青音液态玻璃、灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等。">
 <meta name="theme-color" content="#05070d">
 <meta property="og:title" content="MIMU Pro — 把锁死的手表系统重新打开">
-<meta property="og:description" content="面向 MIMU UI 智能手表的本地增强套件。青音液态玻璃 3.0.1、灵动岛、系统界面增强与三套界面。">
+<meta property="og:description" content="面向 MIMU UI 智能手表的系统增强套件。青音液态玻璃、灵动岛、系统界面增强、系统设置搜索与性能快充。">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="assets/mimux-icon.png">
 <link rel="apple-touch-icon" href="assets/mimux-icon.png">
@@ -15,20 +15,28 @@
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/qyin/glass.css">
 <script>
-/* 低版本内核 / ?compat=1 进入轻量模式：关闭重模糊、动画与跟随效果，保留完整内容 */
+/* 兼容模式：?compat=1 强制轻量模式，?compat=0 强制标准模式；不指定时按内核自动判断 */
 (function () {
-  var d = document.documentElement, ua = navigator.userAgent || '', q = '';
-  try { q = String(location.search || ''); } catch (e) {}
-  var force = /[?&]compat=1\b/.test(q), old = false, m;
+  var d = document.documentElement, ua = navigator.userAgent || '', q = '', rawCompat = '';
+  try {
+    q = String(location.search || '');
+    if (window.URLSearchParams) rawCompat = String(new URLSearchParams(q).get('compat') || '');
+    else { var cm = /[?&]compat=([^&]*)/.exec(q); rawCompat = cm ? decodeURIComponent(cm[1]) : ''; }
+  } catch (e) { q = ''; rawCompat = ''; }
+  rawCompat = rawCompat.toLowerCase();
+  var forceOn = /^(1|on|true|lite|yes)$/.test(rawCompat);
+  var forceOff = /^(0|off|false|full|no)$/.test(rawCompat);
+  var old = false, m;
   if (/MSIE |Trident\//.test(ua)) old = true;
   else if ((m = /Edg\/(\d+)/.exec(ua)) && +m[1] < 80) old = true;
   else if ((m = /OPR\/(\d+)/.exec(ua)) && +m[1] < 67) old = true;
   else if ((m = /(?:Chrome|CriOS)\/(\d+)/.exec(ua)) && +m[1] < 80) old = true;
   else if ((m = /Firefox\/(\d+)/.exec(ua)) && +m[1] < 78) old = true;
   else if (!('IntersectionObserver' in window) || !window.requestAnimationFrame) old = true;
-  var lite = force || old;
+  var lite = forceOn ? true : (forceOff ? false : old);
   d.className = lite ? 'lite' : 'js anim';
   window.MIMU_LITE = lite;
+  window.MIMU_COMPAT_FORCED = forceOn || forceOff;
 })();
 </script>
 <style>
@@ -139,37 +147,17 @@ html.anim .sky i:nth-child(3){animation:drift 27s ease-in-out infinite alternate
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .btn-ghost:hover{background:rgba(255,255,255,.085)}
 .release-note{font-family:var(--mono);font-size:12px;color:var(--dim)}
-.hero-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:38px;max-width:590px;
-  border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--line)}
-.hero-facts div{padding:14px 14px 13px;background:rgba(8,12,21,.74);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-.hero-facts b{display:block;font-family:var(--mono);font-size:17px;font-weight:600;letter-spacing:-.02em}
-.hero-facts span{font-size:11.5px;color:var(--muted)}
 
 /* ═══════════════ 手表预览 ═══════════════ */
-.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:620px;width:100%;
-  perspective:1100px}
-.stage-glow{position:absolute;width:440px;height:440px;border-radius:50%;filter:blur(80px);opacity:.66;
+.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:560px;width:100%}
+.stage-glow{position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(80px);opacity:.52;
   background:conic-gradient(from 210deg,rgba(103,221,255,.7),rgba(129,130,255,.75),rgba(220,148,255,.58),rgba(103,221,255,.7));
   animation:spinGlow 18s linear infinite}
 @keyframes spinGlow{to{transform:rotate(360deg)}}
-.watch-zone{position:relative;transform-style:preserve-3d;transition:transform .25s var(--ease);will-change:transform}
-.strap{position:absolute;left:50%;width:116px;height:130px;transform:translateX(-50%);z-index:0;
-  background:linear-gradient(180deg,rgba(38,46,64,.86),rgba(15,19,30,.94));
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
-.strap.top{top:-112px;border-radius:36px 36px 12px 12px}
-.strap.bottom{bottom:-112px;border-radius:12px 12px 36px 36px}
-.strap::after{content:"";position:absolute;inset:18px 20px;border-radius:22px;border:1px solid rgba(255,255,255,.065)}
-.watch{position:relative;z-index:2;width:286px;height:360px;padding:11px;border-radius:56px;
-  background:linear-gradient(145deg,#3a4254,#121724 38%,#1a2030 68%,#070a11);
-  box-shadow:0 42px 90px -34px rgba(0,0,0,.95),inset 0 1px 1px rgba(255,255,255,.36),inset 0 -2px 4px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.12)}
-.crown{position:absolute;right:-8px;top:96px;width:9px;height:48px;border-radius:6px;
-  background:linear-gradient(180deg,#586279,#222a3b 48%,#0a0d15);
-  box-shadow:inset -1px 0 2px rgba(255,255,255,.28),0 4px 10px rgba(0,0,0,.5)}
-.crown::before{content:"";position:absolute;left:1px;right:1px;top:44%;height:1px;background:rgba(0,0,0,.45);box-shadow:0 5px 0 rgba(0,0,0,.45),0 -5px 0 rgba(0,0,0,.45)}
-.screen{position:relative;width:100%;height:100%;border-radius:45px;overflow:hidden;background:#070b14;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 0 28px rgba(0,0,0,.65);font-size:11px}
-.screen::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(118deg,rgba(255,255,255,.10) 0%,transparent 22%,transparent 78%,rgba(255,255,255,.035) 100%)}
+/* 不再套用自绘手表外壳：直接展示 368×448 真机截图 */
+.watch-zone{position:relative;z-index:2;width:min(330px,calc(100vw - 72px));aspect-ratio:368/448;border-radius:28px;overflow:hidden;
+  background:#070b14;border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 30px 70px -34px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.12)}
 .view{position:absolute;inset:0;padding:25px 14px 14px;opacity:0;visibility:hidden;transform:scale(.985);
   transition:opacity .38s var(--ease),transform .38s var(--ease),visibility .38s;overflow:hidden}
 .view.on{opacity:1;visibility:visible;transform:none}
@@ -358,40 +346,18 @@ html.anim .reveal.in{opacity:1;transform:none}
 .b-card .mini-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:16px}
 .mini-tags span{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
 
-/* ═══════════════ 三套界面 ═══════════════ */
+/* ═══════════════ 真机截图 ═══════════════ */
 .faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .face-card{border-radius:var(--r-lg);overflow:hidden;padding:22px;display:flex;flex-direction:column;transition:transform .3s var(--ease),border-color .3s}
 .face-card:hover{transform:translateY(-5px);border-color:var(--line-strong)}
 .face-shot{height:255px;border-radius:20px;border:1px solid rgba(255,255,255,.09);overflow:hidden;background:#070b14;position:relative;display:flex;justify-content:center;align-items:flex-start;padding:16px}
 .face-shot::after{content:"";position:absolute;inset:auto 0 0;height:50px;background:linear-gradient(180deg,transparent,rgba(7,11,20,.85));pointer-events:none}
-.f-screen{width:172px;border-radius:26px;padding:18px 13px 14px;min-height:245px;background:#080c15;border:1px solid rgba(255,255,255,.11);
-  box-shadow:0 24px 50px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.10);font-size:9px;position:relative;overflow:hidden}
-.f-screen .fh{display:flex;justify-content:space-between;font-family:var(--mono);font-size:7px;color:var(--dim);margin-bottom:15px}
-.f-screen .ft{font-size:12px;font-weight:700;margin-bottom:10px}
-.f-line{height:7px;border-radius:7px;background:rgba(255,255,255,.10);margin-bottom:7px}
-.f-line.w60{width:60%}.f-line.w45{width:45%}.f-line.w75{width:75%}
-.f-row{display:flex;align-items:center;justify-content:space-between;border-radius:14px;padding:9px 10px;margin-bottom:7px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.075)}
-.f-row i{width:17px;height:17px;border-radius:6px;background:linear-gradient(135deg,rgba(124,215,255,.5),rgba(143,144,255,.35));display:block;flex:none}
-.f-row span{font-size:8px;color:var(--ink-2)}
-.f-toggle{width:24px;height:13px;border-radius:13px;background:rgba(124,215,255,.72);position:relative;flex:none}
-.f-toggle::after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#07101d}
-.f-screen.light{background:linear-gradient(180deg,#f5f7fc,#e8edf7);border-color:rgba(255,255,255,.5);color:#131a28}
-.f-screen.light .fh,.f-screen.light .f-row span{color:#5a657a}
-.f-screen.light .f-row{background:rgba(255,255,255,.84);border-color:rgba(20,35,60,.08);box-shadow:0 6px 16px -12px rgba(20,40,80,.35)}
-.f-screen.light .f-line{background:rgba(20,35,60,.10)}
-.f-screen.watchface{background:linear-gradient(180deg,#0b101d,#060810);padding-top:24px}
-.f-ring{width:92px;height:92px;border-radius:50%;margin:4px auto 14px;background:conic-gradient(var(--cyan) 0 66%,rgba(255,255,255,.10) 66% 100%);
-  display:grid;place-items:center;position:relative}
-.f-ring::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#080c15}
-.f-ring b{position:relative;z-index:1;font-family:var(--mono);font-size:15px}
-.f-ring small{position:relative;z-index:1;display:block;text-align:center;font-size:6.5px;color:var(--dim);font-weight:400;margin-top:1px}
-.f-pill{display:inline-flex;align-items:center;gap:5px;margin-bottom:9px;padding:4px 9px;border-radius:999px;background:rgba(124,215,255,.16);border:1px solid rgba(124,215,255,.3);color:var(--cyan);font-size:8px}
 .face-body{padding:20px 4px 2px}
 .face-body h3{margin:0 0 7px;font-size:18px;font-weight:700}
 .face-body p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.85}
 .face-meta{margin-top:14px;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.04em}
 
-/* ═══════════════ 原则 / 数据带 ═══════════════ */
+/* ═══════════════ 系统增强层级 ═══════════════ */
 .values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .v-card{border-radius:var(--r);padding:28px}
 .v-card .num{font-family:var(--mono);font-size:11.5px;color:var(--dim);letter-spacing:.08em}
@@ -450,6 +416,9 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:20px;back
 .foot-col a:hover{color:var(--cyan)}
 .foot-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
 .foot-bottom .sp{margin-left:auto}
+.compat-toggle{margin-left:10px;appearance:none;cursor:pointer;font:inherit;font-size:12px;color:var(--ink-2);background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:999px;padding:4px 11px;transition:color .2s,background .2s,border-color .2s}
+.compat-toggle:hover{color:var(--ink);border-color:var(--line-strong);background:rgba(255,255,255,.08)}
+html.lite .compat-toggle{background:rgba(255,255,255,.06)}
 .foot-note{margin-top:18px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.024);font-size:12px;color:var(--dim);line-height:1.85}
 .foot-note b{color:var(--ink-2);font-weight:500}
 .credits{margin-top:26px;padding:18px 18px 16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.024)}
@@ -525,7 +494,6 @@ html.lite .lab-card,html.lite .lab-btn,html.lite .lab-slider{background:rgba(16,
   .navlinks{display:none}
   .nav-cta{margin-left:auto;height:36px;padding:0 14px}
   .hero{padding:112px 0 54px}
-  .hero-facts{grid-template-columns:repeat(2,1fr)}
   .section{padding:74px 0}
   .glass-copy{padding:26px}
   .glass-lab{min-height:390px;padding:18px}
@@ -541,9 +509,8 @@ html.lite .lab-card,html.lite .lab-btn,html.lite .lab-slider{background:rgba(16,
   .preview-caption{font-size:11px}
 }
 @media (max-width:380px){
-  .watch{width:264px;height:334px}
-  .screen{border-radius:40px}
-  .stage{min-height:480px}
+  .watch-zone{border-radius:22px}
+  .stage{min-height:460px}
 }
 
 /* ═══════════════ 轻量 / 兼容模式 ═══════════════ */
@@ -555,9 +522,10 @@ html.lite .faq details,html.lite .step,html.lite .glass-copy,html.lite .download
 html.lite .lab-slab,html.lite .lab-slider,html.lite .cc-tile,html.lite .cc-slider,html.lite .dock,html.lite .notif-card{
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,22,37,.94)!important}
 html.lite .stage-glow{display:none}
-html.lite .watch-zone{transform:none!important}
+html.lite .watch-zone{box-shadow:none!important}
 html.lite .reveal{opacity:1!important;transform:none!important}
 html.lite .clear-pill,html.lite .preview-tabs,html.lite .btn-ghost{background:rgba(16,22,37,.94)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite .compat-bar{background:rgba(16,22,37,.94)!important;border-color:rgba(255,255,255,.16)!important}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1!important;transform:none!important}
@@ -923,15 +891,15 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     <nav class="navbar" aria-label="主导航">
       <a class="brand" href="#top" aria-label="MIMU Pro 首页">
         <img class="brand-icon" src="assets/mimux-icon.png" alt="" width="30" height="30">
-        <span>MIMU Pro</span><small id="navVer">3.1.2</small>
+        <span>MIMU Pro</span><small id="navVer">Beta3.2.1</small>
       </a>
       <div class="navlinks" id="navlinks">
-        <a href="#glass">液态玻璃</a>
         <a href="#features">能力</a>
-        <a href="#faces">界面</a>
-        <a href="#craft">原则</a>
+        <a href="#faces">截图</a>
+        <a href="#craft">增强</a>
         <a href="#install">安装</a>
         <a href="#faq">问答</a>
+        <a href="#glass">实验</a>
       </div>
       <a class="nav-cta" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
         <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg>下载
@@ -946,43 +914,27 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <span class="pill"><span class="dot"></span>MIMU UI · Android 8.1 · 3.1.2</span>
+        <span class="pill"><span class="dot"></span>MIMU UI · Android 8.1 · Beta3.2.1</span>
         <h1><span>把锁死的手表系统，</span><span class="grad-text">重新打开。</span></h1>
-        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>本地增强套件</b>。在 368×448 的腕上屏幕里，接入青音液态玻璃、灵动岛、系统增强与三套可切换界面。</p>
+        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>系统增强套件</b>。以运行时注入的方式，把灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等系统级能力装进 368×448 的腕上屏幕。</p>
         <div class="cta-row">
           <a class="btn btn-main" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
-            <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg><span id="dlLabel">下载 3.1.2</span>
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg><span id="dlLabel">下载 Beta3.2.1</span>
           </a>
-          <a class="btn btn-ghost" href="https://github.com/Criwoma/MIMU-Pro" target="_blank" rel="noopener">
-            <svg class="ico" viewBox="0 0 24 24"><use href="#i-github"/></svg>查看源代码
-          </a>
-          <span class="release-note" id="relNote">GPLv3 + AI 限制 · 约 3.2 MB</span>
-        </div>
-        <div class="hero-facts">
-          <div><b>3</b><span>套界面</span></div>
-          <div><b>HIGH</b><span>青音液态玻璃</span></div>
-          <div><b>0</b><span>统计 SDK</span></div>
-          <div><b>43</b><span>versionCode</span></div>
+          <span class="release-note" id="relNote">GPLv3 + AI 限制 · 约 3.4 MB</span>
         </div>
       </div>
 
       <div class="stage" id="stage">
         <div class="stage-glow" aria-hidden="true"></div>
-        <div class="watch-zone" id="watchZone">
-          <div class="strap top" aria-hidden="true"></div>
-          <div class="strap bottom" aria-hidden="true"></div>
-          <div class="watch" aria-label="MIMU Pro 真机实拍">
-            <div class="crown" aria-hidden="true"></div>
-            <div class="screen">
-              <img class="shot on" data-view="control" src="assets/shots/qs.png" alt="真机实拍：青音液态玻璃控制中心">
-              <img class="shot" data-view="mimux" src="assets/shots/app-liquid.png" alt="真机实拍：MIMU Pro 液态外观">
-              <img class="shot" data-view="notify" src="assets/shots/notify.png" alt="真机实拍：青音液态玻璃通知栏">
-            </div>
-          </div>
+        <div class="watch-zone" id="watchZone" aria-label="MIMU Pro 真机实拍">
+          <img class="shot on" data-view="control" src="assets/shots/qs.png" alt="真机实拍：青音液态玻璃控制中心">
+          <img class="shot" data-view="mimux" src="assets/shots/app.png" alt="真机实拍：MIMU Pro 界面">
+          <img class="shot" data-view="notify" src="assets/shots/notify.png" alt="真机实拍：青音液态玻璃通知栏">
         </div>
         <div class="preview-tabs" role="tablist" aria-label="手表界面预览切换">
           <button role="tab" aria-selected="true" data-target="control">控制中心</button>
-          <button role="tab" aria-selected="false" data-target="mimux">MIMUX</button>
+          <button role="tab" aria-selected="false" data-target="mimux">应用</button>
           <button role="tab" aria-selected="false" data-target="notify">通知</button>
         </div>
         <div class="preview-caption" id="previewCaption">真机实拍 · 青音液态玻璃控制中心</div>
@@ -993,152 +945,104 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   <!-- ══════════ 关键词带 ══════════ -->
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      <span>青音液态玻璃 3.0.1</span><span>灵动岛</span><span>系统界面增强</span><span>主题中心</span><span>设置注入与搜索</span><span>三套界面</span><span>368×448 重排</span>
-      <span>青音液态玻璃 3.0.1</span><span>灵动岛</span><span>系统界面增强</span><span>主题中心</span><span>设置注入与搜索</span><span>三套界面</span><span>368×448 重排</span>
+      <span>系统增强</span><span>灵动岛</span><span>系统界面增强</span><span>设置搜索</span><span>设置捷径</span><span>性能与快充</span><span>368×448 重排</span>
+      <span>系统增强</span><span>灵动岛</span><span>系统界面增强</span><span>设置搜索</span><span>设置捷径</span><span>性能与快充</span><span>368×448 重排</span>
     </div>
   </div>
 
-  <!-- ══════════ 01 青音液态玻璃 ══════════ -->
-  <section class="section glass-sec" id="glass">
-    <div class="wrap">
-      <div class="sec-head reveal">
-        <span class="kicker">01 / QYIN LIQUID GLASS</span>
-        <h2>这一次，把真的液态玻璃<br>装进整块手表。</h2>
-        <p>基于 <b>青音液态玻璃 3.0.1</b> 重写整套玻璃层。控制中心、通知栏与应用内「液态外观」共享同一种材质语言：背景保持原样，玻璃只负责折射、模糊与悬浮。</p>
-      </div>
-
-      <div class="glass-layout">
-        <div class="glass-copy glass reveal" style="--i:0">
-          <div>
-            <span class="badge">Qyin Liquid Glass 3.0.1 · HIGH</span>
-            <h3>不是描一圈白边，<br>而是让背景真的透过来。</h3>
-            <p>旧版毛玻璃已整体移除。新玻璃实时读取屏幕背景，随控制中心滚动与内容变化更新折射；应用内开启「液态外观」后，底栏自动切为悬浮态，按钮、卡片与搜索一起变成液态。</p>
-            <ul class="glass-points">
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>控制中心磁贴、亮度与音量滑杆统一青音玻璃材质</span></li>
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>通知卡片改为 24dp 大圆角玻璃，状态栏图标收进一颗青音玻璃胶囊</span></li>
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>去掉旧版假高光与外圈亮边；最高档画质、实时背景采样</span></li>
-              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>应用外观新增「液态外观」开关，悬浮底栏由青音玻璃重做</span></li>
-            </ul>
-          </div>
-          <div class="credit-line">
-            <span>材质来自青音液态玻璃 · MIT</span>
-            <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">github.com/Qyin24/qyin-liquid-glass</a>
-          </div>
-        </div>
-
-        <div class="qg-lab reveal" id="glassLab" style="--i:1" aria-label="青音液态玻璃网页运行时演示">
-          <canvas id="labScene" aria-hidden="true"></canvas>
-          <div class="lab-tag"><span>QYIN WEB RUNTIME / LIVE REFRACTION</span><span>3.0.1 · STANDARD</span></div>
-          <div class="lab-stack">
-            <div class="lab-card" id="labCard">
-              <div class="top"><div><span>液态外观 / APPEARANCE</span><strong>悬浮底栏已开启</strong></div><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><use href="#i-glass"/></svg></div>
-              <small>本站直接运行青音液态玻璃 3.0.1 网页运行时：真实画布取样、折射与按压形变。</small>
-            </div>
-            <div class="lab-controls">
-              <button class="lab-btn" id="labBtn" type="button"><svg class="ico" viewBox="0 0 24 24"><use href="#i-glass"/></svg>按压玻璃</button>
-              <div class="lab-slider"><input id="labRange" type="range" min="0" max="100" value="68" aria-label="亮度"></div>
-              <label class="lab-switch"><input id="labSwitch" type="checkbox" checked> 液态外观</label>
-            </div>
-          </div>
-          <div class="lab-caption"><span><b>玻璃只改变光的路径</b><br>画布背景持续流动，镜片取样实时刷新</span><span style="text-align:right;font-family:var(--mono)">QYIN 3.0.1 · MIT<br>ANDROID 8.1 / 368 × 448</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ══════════ 02 能力 ══════════ -->
+  <!-- ══════════ 01 系统增强能力 ══════════ -->
   <section class="section" id="features">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">02 / CAPABILITIES</span>
+        <span class="kicker">01 / SYSTEM CAPABILITIES</span>
         <h2>把分散的系统能力，<br>收进腕上的一个入口。</h2>
-        <p>从性能调度到灵动岛，从设置注入到主题工作台。每一项都有独立开关，关闭即停止注入；全部在本机完成。</p>
+        <p>围绕系统增强展开：SystemUI 界面、通知与灵动岛、系统设置入口、性能与充电、更新与公告，每一项都有独立开关。</p>
       </div>
 
       <div class="bento">
         <article class="b-card glass c1 reveal" style="--i:0">
           <div class="b-icon"><svg class="ico"><use href="#i-island"/></svg></div>
           <h3>灵动岛</h3>
-          <p>苹果灵动岛形态的自绘胶囊，通知、媒体、充电与相机统一接管。按 ID 智能去重，充电与充满各有过渡动画；相机调用时亮起黄点，退出立即收回。</p>
-          <div class="mini-tags"><span>实时模糊</span><span>相机黄点</span><span>ID 去重</span></div>
+          <p>通知、媒体、充电与相机状态统一接管。支持对应应用前台隐藏、应用排除列表、浅色主题与可选青音液态玻璃；充电与充满 3 秒自动收起，应用内开启快充加速后按快充显示，展开卡片标注「非系统快充」。</p>
+          <div class="mini-tags"><span>实时模糊</span><span>相机指示</span><span>应用排除</span><span>浅色 / 可选玻璃</span></div>
         </article>
 
         <article class="b-card glass c2 reveal" style="--i:1">
           <div class="b-icon"><svg class="ico"><use href="#i-sliders"/></svg></div>
           <h3>系统界面增强</h3>
-          <p>重做亮度与音量滑杆、圆角通知样式，并把青音液态玻璃接入控制中心与通知栏。控制中心状态栏图标收进一颗青音玻璃胶囊，通知栏的时间与电量各有一颗独立胶囊；下拉、滚动时背景折射实时跟随。</p>
-          <div class="mini-tags"><span>控制中心</span><span>通知栏</span><span>亮度 / 音量</span></div>
+          <p>把青音液态玻璃接入 SystemUI 的通知栏、控制中心与系统弹层，重做通知卡片、亮度与音量控件；下拉、滚动时实时取样背景，玻璃通透不发灰。</p>
+          <div class="mini-tags"><span>通知栏</span><span>控制中心</span><span>亮度 / 音量</span><span>实时背景</span></div>
         </article>
 
         <article class="b-card glass c4 reveal" style="--i:0">
-          <div class="b-icon"><svg class="ico"><use href="#i-layers"/></svg></div>
-          <h3>三套界面</h3>
-          <p>MIMUX、手表适配版与 AI 风格共用一份功能清单，随时切换、不缺功能。</p>
-          <div class="mini-tags"><span>MIMUX</span><span>手表适配</span><span>AI 风格</span></div>
+          <div class="b-icon"><svg class="ico"><use href="#i-search"/></svg></div>
+          <h3>系统设置搜索</h3>
+          <p>系统设置首页悬浮搜索入口，超过 3 秒未操作自动显现，下滑和接近底部时隐藏，不遮挡原生设置项；搜索结果改为独立搜索页直达，可在系统增强中单独关闭。</p>
+          <div class="mini-tags"><span>悬浮入口</span><span>独立搜索页</span><span>防遮挡</span></div>
         </article>
 
         <article class="b-card glass c6 reveal" style="--i:1">
           <div class="b-icon"><svg class="ico"><use href="#i-bolt"/></svg></div>
-          <h3>性能与充电</h3>
-          <p>节能 / 均衡 / 高性能三档按负载自适应；快充节点四档可调，支持激进模式电流突变提醒。</p>
-          <div class="mini-tags"><span>三档性能</span><span>快充</span></div>
+          <h3>性能与快充</h3>
+          <p>节能 / 均衡 / 高性能三档调度按需切换；快充加速直写充电节点；激进模式连续检测电流与电压波动，满 5 秒才弹出「设备可能即将故障」提醒，可关闭并带确认。</p>
+          <div class="mini-tags"><span>三档性能</span><span>快充加速</span><span>激进模式</span></div>
         </article>
 
         <article class="b-card glass c7 reveal" style="--i:2">
-          <div class="b-icon"><svg class="ico"><use href="#i-palette"/></svg></div>
-          <h3>主题工作台</h3>
-          <p>12 套内置主题、自由调色的主题制作器、<code>.mimu-theme</code> 导入导出与动态壁纸，深色浅色一键切换。</p>
-          <div class="mini-tags"><span>12 套主题</span><span>主题包</span><span>动态壁纸</span></div>
+          <div class="b-icon"><svg class="ico"><use href="#i-grid"/></svg></div>
+          <h3>设置捷径与侧边栏</h3>
+          <p>设置捷径把常用应用放到系统设置首页，直达不绕路；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内搜索并连接设备。</p>
+          <div class="mini-tags"><span>设置捷径</span><span>侧边栏</span><span>无线投屏</span></div>
         </article>
 
         <article class="b-card glass c8 reveal" style="--i:0">
-          <div class="b-icon"><svg class="ico"><use href="#i-search"/></svg></div>
-          <h3>设置注入与搜索</h3>
-          <p>在系统设置中注入 MIMU Pro 入口与独立搜索页入口，搜索设置项后可直达对应设置页。</p>
-          <div class="mini-tags"><span>系统设置</span><span>独立搜索页</span></div>
+          <div class="b-icon"><svg class="ico"><use href="#i-terminal"/></svg></div>
+          <h3>系统工具与实验性</h3>
+          <p>命令行查看 Root 授权并执行系统命令；护眼模式降低蓝光。主题中心、主题制作器、市场与步数同步收进「实验性」并加密码门，按需开启。</p>
+          <div class="mini-tags"><span>命令行</span><span>护眼模式</span><span>实验性</span></div>
         </article>
 
         <article class="b-card glass c9 reveal" style="--i:1">
-          <div class="b-icon"><svg class="ico"><use href="#i-terminal"/></svg></div>
-          <h3>Root 工具箱</h3>
-          <p>Root 控制台、文件浏览器、权限自动检查与使用向导，一次配齐。</p>
-          <div class="mini-tags"><span>Shell</span><span>文件</span></div>
+          <div class="b-icon"><svg class="ico"><use href="#i-spark"/></svg></div>
+          <h3>云端公告与更新</h3>
+          <p>公告由云端官方地址实时下发，每次启动弹出，可查看历史公告与链接；关于页点击版本号检查更新，启动时自动检查，无可用 Wi‑Fi 会提示并在网络恢复后补查，紧急更新全量比对版本号、内部版本号与发布日期。</p>
+          <div class="mini-tags"><span>云端公告</span><span>自动更新检查</span><span>紧急更新</span></div>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ══════════ 03 界面 ══════════ -->
+  <!-- ══════════ 02 真机截图 ══════════ -->
   <section class="section" id="faces">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">03 / REAL SCREENSHOTS</span>
+        <span class="kicker">02 / REAL SCREENSHOTS</span>
         <h2>真机实拍，<br>不画示意图。</h2>
-        <p>以下全部来自 368×448 真机直接截屏：青音液态玻璃控制中心、开启「液态外观」后的应用界面，以及桌面与灵动岛。</p>
+        <p>以下来自 368×448 真机直接截屏：青音液态玻璃通知栏、MIMUX 应用界面，以及桌面与灵动岛。</p>
       </div>
 
       <div class="faces">
         <article class="face-card glass real reveal" style="--i:0">
           <div class="face-shot real">
-            <div class="shot-frame"><img src="assets/shots/qs.png" alt="真机实拍：青音液态玻璃控制中心"></div>
-            <span class="shot-label">真机实拍 · 控制中心</span>
+            <div class="shot-frame"><img src="assets/shots/notify.png" alt="真机实拍：青音液态玻璃通知栏"></div>
+            <span class="shot-label">真机实拍 · 通知栏</span>
           </div>
           <div class="face-body">
-            <h3>青音液态玻璃</h3>
-            <p>控制中心磁贴实时取样桌面层：内部磨砂、边缘折射，无白圈、无假高光；背景滚动时跟着重算。</p>
-            <div class="face-meta">QYIN 3.0.1 · HIGH · LIVE CAPTURE</div>
+            <h3>系统界面增强</h3>
+            <p>通知卡片采用大圆角青音玻璃，背景实时取样、模糊与折射；下拉与滚动时跟随更新，玻璃通透不发灰。</p>
+            <div class="face-meta">SYSTEMUI · LIQUID GLASS · LIVE CAPTURE</div>
           </div>
         </article>
 
         <article class="face-card glass real reveal" style="--i:1">
           <div class="face-shot real">
-            <div class="shot-frame"><img src="assets/shots/app-liquid.png" alt="真机实拍：MIMU Pro 液态外观"></div>
-            <span class="shot-label">真机实拍 · 液态外观</span>
+            <div class="shot-frame"><img src="assets/shots/app.png" alt="真机实拍：MIMUX 应用界面"></div>
+            <span class="shot-label">真机实拍 · MIMUX 界面</span>
           </div>
           <div class="face-body">
-            <h3>应用内液态外观</h3>
-            <p>外观页开启「液态外观」后，卡片、按钮与悬浮底栏统一切换为青音玻璃；底栏自动悬浮，不再压平在屏幕底边。</p>
-            <div class="face-meta">MIMUX · LIQUID LOOK · FLOATING DOCK</div>
+            <h3>MIMUX 应用界面</h3>
+            <p>灵动岛、系统设置搜索、设置捷径、性能与快充、云端公告与更新等系统增强模块集中管理，常用操作一屏直达。</p>
+            <div class="face-meta">MIMUX · SYSTEM ENHANCEMENT</div>
           </div>
         </article>
 
@@ -1149,7 +1053,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
           </div>
           <div class="face-body">
             <h3>桌面与灵动岛</h3>
-            <p>充电、通知与相机状态收进顶部灵动岛；充电胶囊独立 ID 去重，充满与断电之间有收放动画。</p>
+            <p>通知、媒体、充电与相机状态收进顶部灵动岛；支持对应应用内隐藏、应用排除、浅色主题与可选青音液态玻璃，充电与充满 3 秒自动收起。</p>
             <div class="face-meta">DYNAMIC ISLAND · 368 × 448</div>
           </div>
         </article>
@@ -1157,39 +1061,39 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     </div>
   </section>
 
-  <!-- ══════════ 04 原则 ══════════ -->
+  <!-- ══════════ 03 系统增强层级 ══════════ -->
   <section class="section" id="craft">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">04 / PRINCIPLES</span>
-        <h2>改动只发生在运行时，<br>决定权留在你手里。</h2>
-        <p>所有能力都运行在设备本地。没有账号体系，没有行为采集，也不触碰系统分区。</p>
+        <span class="kicker">03 / SYSTEM ENHANCEMENT</span>
+        <h2>从 SystemUI 到系统设置，<br>把系统能力连成一套。</h2>
+        <p>不是换一张皮，而是围绕系统增强展开：界面层、入口层与性能层各自独立，又能在同一套设置里统一管理。</p>
       </div>
       <div class="values">
         <article class="v-card glass reveal" style="--i:0">
-          <span class="num">01 / LOCAL FIRST</span>
-          <h3>不采集数据</h3>
-          <p>未集成统计或崩溃上报 SDK。联网只用于版本检查与主题清单；其余功能完全离线可用。</p>
+          <span class="num">01 / SYSTEMUI LAYER</span>
+          <h3>系统界面增强</h3>
+          <p>通过模块框架注入 SystemUI，接管通知栏、控制中心、亮度与音量弹层、关机等系统界面；青音液态玻璃与灵动岛在这一层生效。</p>
         </article>
         <article class="v-card glass reveal" style="--i:1">
-          <span class="num">02 / RUNTIME ONLY</span>
-          <h3>不修改系统分区</h3>
-          <p>全部注入在运行时生效，不改写 system 分区。卸载模块或重启即可回到系统原始状态。</p>
+          <span class="num">02 / ENTRY LAYER</span>
+          <h3>系统入口增强</h3>
+          <p>系统设置首页悬浮搜索入口、独立搜索页与设置捷径；侧边栏提供右缘双列快捷入口，无线投屏在应用内完成设备搜索与连接。</p>
         </article>
         <article class="v-card glass reveal" style="--i:2">
-          <span class="num">03 / YOU DECIDE</span>
-          <h3>可随时关闭</h3>
-          <p>每项能力都有独立开关。关闭后进程内不再安装对应钩子，液态玻璃、灵动岛与界面风格也可一键回退。</p>
+          <span class="num">03 / PERFORMANCE LAYER</span>
+          <h3>性能与电源</h3>
+          <p>三档性能调度与快充加速直接写入系统节点；激进模式监测电流与电压突变，连续 5 秒才触发故障提醒，并可由灵动岛或全屏弹窗接管提示。</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ══════════ 05 安装 ══════════ -->
+  <!-- ══════════ 04 安装 ══════════ -->
   <section class="section" id="install">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">05 / INSTALL</span>
+        <span class="kicker">04 / INSTALL</span>
         <h2>四步装进手表，<br>重启一次生效。</h2>
         <p>需要设备已获取 Root 并安装模块框架（如 LSPosed）。MIMU Pro 会在启动时检查 Root 与关键权限。</p>
       </div>
@@ -1197,9 +1101,9 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="install-grid">
         <div class="steps">
           <div class="step reveal" style="--i:0"><span class="n">01</span><div><h3>下载并安装 APK</h3><p>从 GitHub Releases 获取最新版本，要求 Android 8.1（API 27）及以上。</p></div></div>
-          <div class="step reveal" style="--i:1"><span class="n">02</span><div><h3>首次打开，完成授权</h3><p>启动时检测 Root；通过后跟随浮空助手向导完成界面、权限与侧边栏引导，并授予通知使用权与悬浮窗。</p></div></div>
-          <div class="step reveal" style="--i:2"><span class="n">03</span><div><h3>在模块框架中启用</h3><p>作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>，也可在应用「作用域」页查看完整清单。</p></div></div>
-          <div class="step reveal" style="--i:3"><span class="n">04</span><div><h3>重启设备，开启系统增强</h3><p>重启后系统进程加载 Hook。进入「系统增强」开启液态玻璃，在「外观」里按需打开液态外观。</p></div></div>
+          <div class="step reveal" style="--i:1"><span class="n">02</span><div><h3>首次打开，完成授权</h3><p>启动时检测 Root；通过后跟随设置向导完成权限、界面与侧边栏引导，并授予通知使用权与悬浮窗。</p></div></div>
+          <div class="step reveal" style="--i:2"><span class="n">03</span><div><h3>在模块框架中启用</h3><p>作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。</p></div></div>
+          <div class="step reveal" style="--i:3"><span class="n">04</span><div><h3>重启设备，开启系统增强</h3><p>重启后系统进程加载 Hook。进入「系统增强」按需开启灵动岛、系统设置搜索、设置捷径等功能；青音液态玻璃属于实验性能力，可在系统增强中按需启用。</p></div></div>
         </div>
 
         <div class="code-card glass reveal" style="--i:1">
@@ -1218,7 +1122,7 @@ adb shell logcat -d | grep MIMUPro
         <div class="download-panel glass reveal" style="--i:0">
           <div>
             <h3>准备好给你的手表系统增强了吗？</h3>
-            <p id="dlInfo">最新版本 Beta3.2.0 · versionCode 45 · 需要 Root 与模块框架</p>
+            <p id="dlInfo">最新版本 Beta3.2.1 · versionCode 47 · 需要 Root 与模块框架</p>
           </div>
           <div class="download-actions">
             <a class="btn btn-main" id="dlBottom" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
@@ -1233,11 +1137,11 @@ adb shell logcat -d | grep MIMUPro
     </div>
   </section>
 
-  <!-- ══════════ 06 更新记录 ══════════ -->
+  <!-- ══════════ 05 更新记录 ══════════ -->
   <section class="section" id="logs">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">06 / CHANGELOG</span>
+        <span class="kicker">05 / CHANGELOG</span>
         <h2>更新记录</h2>
         <p>顶部版本与下载链接会从 GitHub Releases 实时获取；下方保留关键版本摘要。</p>
       </div>
@@ -1247,54 +1151,103 @@ adb shell logcat -d | grep MIMUPro
           <div class="log-meta"><span class="ver">Beta3.2.0</span><time>2027-01-01</time></div>
           <div class="log-body">
             <h3>🎉 元旦快乐！Beta3.2.0 更新</h3>
-            <p>🎉 元旦快乐！市场全部功能移入「设置 → 实验性」并加密码门，删除生效范围；三套设置向导动画优化，设置向导 v2 重做；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新并全量比对紧急更新；应用更新新增版本判断器与版本不匹配确认；灵动岛充电提示 3 秒自动收起，快充按实际功率 ≥4W 判定；三套风格完整接入外观与动效，AI 风格接入液态玻璃并修复问号乱码；系统设置搜索与设置捷径移入系统增强，搜索框悬浮接入真实青音玻璃；删除毛玻璃、无障碍保活、动态壁纸和减少动态效果；恢复 Beta 标识，所有未带 Beta 标识的旧版本均已撤下。</p>
+            <p>🎉 元旦快乐！市场全部功能移入「设置 → 实验性」并加密码门，删除生效范围；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新并全量比对紧急更新；设置向导 v2 重做；系统设置搜索与设置捷径移入系统增强，搜索框悬浮并接入真实青音玻璃；删除毛玻璃、无障碍保活、动态壁纸和减少动态效果；恢复 Beta 标识，所有未带 Beta 标识的旧版本均已撤下。</p>
           </div>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ══════════ 07 FAQ ══════════ -->
+  <!-- ══════════ 06 FAQ ══════════ -->
   <section class="section" id="faq">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">07 / FAQ</span>
+        <span class="kicker">06 / FAQ</span>
         <h2>常见问题</h2>
         <p>更多问题可前往 GitHub Issues 反馈，附上设备型号与版本号能更快定位。</p>
       </div>
 
       <div class="faq reveal">
         <details open>
-          <summary><span class="q">Q1</span>必须要有 Root 吗？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">是。应用启动时会自动检测 Root，未授权会直接弹窗拦截；系统设置注入、SystemUI 液态玻璃与灵动岛还需要设备已安装并启用模块框架。</div>
+          <summary><span class="q">Q1</span>系统增强具体包含哪些能力？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">核心是 SystemUI 与系统入口增强：灵动岛、青音液态玻璃系统界面、系统设置搜索、设置捷径、侧边栏、无线投屏、性能与快充、命令行、护眼模式，以及云端公告与更新检查。所有增强项集中在系统增强与设置中管理，每项可独立开关。</div>
         </details>
         <details>
-          <summary><span class="q">Q2</span>青音液态玻璃会影响性能吗？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">控制中心玻璃会在拖动时暂停抓帧，松开后恢复；背景只按需采样，并做了像素指纹去重与自适应网格。若设备负载偏高，可在「系统增强」里直接关闭液态玻璃总开关，系统会回退到原生样式。</div>
+          <summary><span class="q">Q2</span>灵动岛的显示与隐藏规则是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">通知、媒体、充电与相机状态进入灵动岛。正在使用某个应用时，对应应用自己的通知、媒体与外部卡片默认不在灵动岛重复显示；可在「灵动岛 → 应用排除」勾选永不显示的应用。还支持浅色主题、独立开关的青音液态玻璃（默认关闭），以及侧滑删除与普通通知自动消失。</div>
         </details>
         <details>
-          <summary><span class="q">Q3</span>怎么恢复系统原来的界面？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">在「系统增强」中关闭玻璃开关，或在应用外观中关闭「液态外观」，即可回退到原生控制中心、通知栏与普通底栏；模块本身不修改系统分区，卸载并重启后完全恢复。</div>
+          <summary><span class="q">Q3</span>快充与充电灵动岛如何判定？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">只要在 MIMU Pro 内开启快充加速，灵动岛充电卡片就按快充显示，展开后标注「非系统快充」；不再依赖系统快充声明或 4W 实测功率。充电与充满提示弹出 3 秒后自动收起，即使展开也会自动收回。</div>
         </details>
         <details>
-          <summary><span class="q">Q4</span>支持哪些设备与系统？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">面向搭载 MIMU UI 的 Android 8.1（API 27）插卡智能手表，优先适配 368×448 分辨率。不同机型对充电、亮度等系统节点支持不同，不可写的功能会在界面中明确置灰。</div>
+          <summary><span class="q">Q4</span>青音液态玻璃在系统增强中如何工作？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">青音液态玻璃是实验性能力，按需接入 SystemUI 的通知栏、控制中心与系统弹层，实时读取背景并做模糊与折射。应用内液态外观已收进开发者选项，悬浮底栏不接入液态玻璃。材质的开源许可为 MIT，项目仓库为 <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">Qyin24/qyin-liquid-glass</a>。</div>
         </details>
         <details>
-          <summary><span class="q">Q5</span>三套界面可以随时切换吗？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">可以。三套界面共用同一份功能清单与页面实现，切换即时生效，不会出现某一套缺少功能的情况；液态外观独立于界面风格，可分别开启。</div>
+          <summary><span class="q">Q5</span>系统设置搜索和设置捷径怎么工作？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">系统设置首页使用悬浮搜索入口：超过 3 秒未操作自动显现，下滑或接近底部时隐藏，避免遮挡「关于手表」等原生设置项；搜索结果在独立搜索页展示并支持直达。系统设置搜索的青音液态玻璃可在系统增强中单独关闭。设置捷径把常用应用放到系统设置首页，减少进入路径。</div>
         </details>
         <details>
-          <summary><span class="q">Q6</span>青音液态玻璃是什么协议？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">青音液态玻璃采用 MIT 许可，项目仓库是 <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">Qyin24/qyin-liquid-glass</a>。MIMU Pro 在其 3.0.1 版本基础上接入 Android SystemUI 与 Compose 界面，并在应用内开源致谢中标注。</div>
+          <summary><span class="q">Q6</span>更新检查与云端公告如何处理？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">在「关于」页点击版本号即可检查更新，应用启动时也会自动检查。没有可用 Wi‑Fi 时会弹出提示，待网络恢复后自动补查；有新版则弹出更新弹窗。紧急更新会全量比对云端所有紧急版本的版本号、内部版本号与发布日期。云端公告由官方地址实时下发，每次启动弹出，可在公告中心查看历史公告，并支持链接与图片。</div>
         </details>
         <details>
-          <summary><span class="q">Q7</span>官网兼容模式是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">页面会检测浏览器内核；过旧内核会自动进入轻量模式，关闭重模糊、动画与跟随效果，保留完整内容与下载入口。也可在地址后追加 <code>?compat=1</code> 强制开启，或 <code>?compat=0</code> 关闭。</div>
+          <summary><span class="q">Q7</span>安装环境、作用域与恢复方式是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">需要 Root 与模块框架（如 LSPosed），面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，优先适配 368×448。作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。增强在运行时注入，不改写系统分区；关闭对应开关即可停用，卸载模块并重启后恢复系统原生表现。</div>
         </details>
       </div>
     </div>
   </section>
+
+  <!-- ══════════ 07 实验性 · 青音液态玻璃 ══════════ -->
+  <section class="section glass-sec" id="glass">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="kicker">07 / EXPERIMENTAL · QYIN LIQUID GLASS</span>
+        <h2>实验性 · 青音液态玻璃</h2>
+        <p>青音液态玻璃属于<b>实验性能力</b>，不是默认开启项。系统界面增强中的玻璃层基于 <b>青音液态玻璃 3.0.1</b>：背景保持原样，玻璃负责实时取样、模糊与折射。</p>
+      </div>
+
+      <div class="glass-layout">
+        <div class="glass-copy glass reveal" style="--i:0">
+          <div>
+            <span class="badge">EXPERIMENTAL · Qyin Liquid Glass 3.0.1</span>
+            <h3>不是描一圈白边，<br>而是让背景真的透过来。</h3>
+            <p>玻璃层按需接入 SystemUI 的通知栏、控制中心与系统弹层；是否启用由系统增强里的开关决定。应用内液态外观已收进开发者选项，悬浮底栏不接入液态玻璃。</p>
+            <ul class="glass-points">
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>SystemUI 控制中心磁贴、亮度与音量滑杆统一青音玻璃材质（实验性）</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>通知卡片改为大圆角玻璃，状态栏图标收进青音玻璃胶囊</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>真实背景取样与实时模糊，去掉旧版假高光与外圈亮边</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>独立开关按需启用；灵动岛的青音液态玻璃也是可选选项，默认关闭</span></li>
+            </ul>
+          </div>
+          <div class="credit-line">
+            <span>材质来自青音液态玻璃 · MIT</span>
+            <a href="https://github.com/Qyin24/qyin-liquid-glass" target="_blank" rel="noopener">github.com/Qyin24/qyin-liquid-glass</a>
+          </div>
+        </div>
+
+        <div class="qg-lab reveal" id="glassLab" style="--i:1" aria-label="青音液态玻璃网页运行时演示">
+          <canvas id="labScene" aria-hidden="true"></canvas>
+          <div class="lab-tag"><span>QYIN WEB RUNTIME / LIVE REFRACTION</span><span>3.0.1 · EXPERIMENTAL</span></div>
+          <div class="lab-stack">
+            <div class="lab-card" id="labCard">
+              <div class="top"><div><span>实验性 / LIQUID GLASS</span><strong>按需开启的玻璃材质</strong></div><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><use href="#i-glass"/></svg></div>
+              <small>本站直接运行青音液态玻璃 3.0.1 网页运行时：真实画布取样、折射与按压形变。</small>
+            </div>
+            <div class="lab-controls">
+              <button class="lab-btn" id="labBtn" type="button"><svg class="ico" viewBox="0 0 24 24"><use href="#i-glass"/></svg>按压玻璃</button>
+              <div class="lab-slider"><input id="labRange" type="range" min="0" max="100" value="68" aria-label="亮度"></div>
+              <label class="lab-switch"><input id="labSwitch" type="checkbox" checked> 玻璃演示</label>
+            </div>
+          </div>
+          <div class="lab-caption"><span><b>玻璃只改变光的路径</b><br>画布背景持续流动，镜片取样实时刷新</span><span style="text-align:right;font-family:var(--mono)">QYIN 3.0.1 · MIT<br>ANDROID 8.1 / 368 × 448</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer>
@@ -1305,7 +1258,7 @@ adb shell logcat -d | grep MIMUPro
           <img class="brand-icon" src="assets/mimux-icon.png" alt="" width="30" height="30">
           <span>MIMU Pro</span>
         </a>
-        <p>面向 MIMU UI 智能手表的本地增强套件。<br>把系统能力交还给腕上的小屏幕。</p>
+        <p>面向 MIMU UI 智能手表的系统增强套件。<br>把系统能力交还给腕上的小屏幕。</p>
       </div>
       <div class="foot-col">
         <h4>PROJECT</h4>
@@ -1349,6 +1302,7 @@ adb shell logcat -d | grep MIMUPro
       <span>© <span id="year">2026</span> MIMU Pro Contributors</span>
       <span>以 GPL v3 + AI 使用限制开源 · 感谢所有开源作者</span>
       <span class="sp" id="compatNote" hidden></span>
+      <button type="button" class="compat-toggle" id="compatToggle">兼容模式：标准</button>
     </div>
   </div>
 </footer>
@@ -1374,10 +1328,28 @@ adb shell logcat -d | grep MIMUPro
   /* 年份 */
   var yr = d.getElementById('year'); if (yr) yr.textContent = String(new Date().getFullYear());
 
-  /* 轻量模式提示 */
-  if (lite) {
-    var note = d.getElementById('compatNote');
-    if (note) { note.hidden = false; note.textContent = '轻量模式'; }
+  /* 兼容模式状态与切换 */
+  var compatNote = d.getElementById('compatNote');
+  var compatToggle = d.getElementById('compatToggle');
+  function refreshCompatUI() {
+    if (compatToggle) compatToggle.textContent = lite ? '兼容模式：轻量（切回标准）' : '兼容模式：标准（切换轻量）';
+    if (compatNote) {
+      compatNote.hidden = !lite;
+      if (lite) compatNote.textContent = window.MIMU_COMPAT_FORCED ? '轻量兼容模式 · 手动强制' : '轻量兼容模式 · 自动检测';
+    }
+  }
+  refreshCompatUI();
+  if (compatToggle) {
+    compatToggle.addEventListener('click', function () {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('compat', lite ? '0' : '1');
+        location.href = u.toString();
+      } catch (e) {
+        var q = location.search ? location.search.replace(/[?&]compat=[^&]*/g, '') : '';
+        location.href = location.pathname + q + (q ? '&' : '?') + 'compat=' + (lite ? '0' : '1') + location.hash;
+      }
+    });
   }
 
   /* 导航当前章节高亮 */
@@ -1420,7 +1392,7 @@ adb shell logcat -d | grep MIMUPro
   var caption = d.getElementById('previewCaption');
   var captions = {
     control: '真机实拍 · 青音液态玻璃控制中心',
-    mimux: '真机实拍 · 应用内「液态外观」与悬浮底栏',
+    mimux: '真机实拍 · MIMUX 应用界面',
     notify: '真机实拍 · 24dp 圆角玻璃通知栏'
   };
   var cur = 0, timer = null;
@@ -1442,17 +1414,7 @@ adb shell logcat -d | grep MIMUPro
     if (stage) stage.addEventListener('pointerenter', stopAuto);
   }
 
-  /* 手表轻微 3D 跟随（仅精细指针设备） */
-  var zone = d.getElementById('watchZone'), stageEl = d.getElementById('stage');
-  if (!lite && zone && stageEl && window.matchMedia && window.matchMedia('(pointer:fine)').matches) {
-    stageEl.addEventListener('pointermove', function (e) {
-      var r = stageEl.getBoundingClientRect();
-      var px = (e.clientX - r.left) / r.width - .5;
-      var py = (e.clientY - r.top) / r.height - .5;
-      zone.style.transform = 'rotateY(' + (px * 12).toFixed(2) + 'deg) rotateX(' + (-py * 10).toFixed(2) + 'deg)';
-    });
-    stageEl.addEventListener('pointerleave', function () { zone.style.transform = ''; });
-  }
+  /* 手表轻微 3D 跟随已移除：官网直接展示真机截图，不再套用手表外壳动效 */
 
   /* 青音液态玻璃网页运行时演示台（真实 Qyin 3.0.1：画布取样 + 折射 + 按压） */
   (function initQyinLab() {

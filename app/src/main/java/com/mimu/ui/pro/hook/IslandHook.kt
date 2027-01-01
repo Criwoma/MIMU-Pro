@@ -1644,8 +1644,15 @@ object IslandHook {
                 if (pkg == "android") continue
                 // 应用排除列表：被勾选排除的应用永不显示灵动岛
                 if (s.excluded.contains(pkg)) continue
+                // ★ 2027-01-01：设置页「发送测试通知」用的就是本应用包名；在应用内点测试时，
+                //   不能被「对应应用内隐藏」规则吞掉（test_noti 通道始终允许显示，便于验证灵动岛）。
+                val isTestNoti = try {
+                    sbn.notification?.channelId == "test_noti"
+                } catch (_: Throwable) {
+                    false
+                }
                 // 前台应用过滤：正在用的应用不占岛（对应应用内不再重复弹出它自己的灵动岛）
-                if (fgPkg != null && pkg == fgPkg) continue
+                if (!isTestNoti && fgPkg != null && pkg == fgPkg) continue
                 alive.add(key)
 
                 val ex = n.extras
