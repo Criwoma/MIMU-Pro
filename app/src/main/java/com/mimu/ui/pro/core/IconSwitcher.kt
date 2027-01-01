@@ -73,6 +73,10 @@ object IconSwitcher {
                 AppIconMode.MIMUX -> MIMUX
                 else -> WATCH
             }
+            // 每次 onCreate 都写三次 PackageManager 会触发桌面/包管理刷新，拖慢启动；
+            // 记录上次已应用的目标 alias，没变就直接跳过。
+            val prefs = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            if (prefs.getString("applied_icon_alias", null) == target) return
             val pm = c.packageManager
             val all = listOf(WATCH, AI, MIMUX)
             val targetComp = ComponentName(pkg, pkg + target)
@@ -88,6 +92,10 @@ object IconSwitcher {
                     PackageManager.DONT_KILL_APP
                 )
             }
+            prefs.edit().putString("applied_icon_alias", target).apply()
+            // 2027-01-01 Beta3.2.2：把当前桌面图标 alias 同步给设置进程，
+            // 设置首页注入的 MIMU 入口图标与桌面图标保持绑定（桌面换图标，注入图标同步换）。
+            runCatching { Root.setProp("persist.mimupro.icon_alias", target.removePrefix(".")) }
         } catch (_: Throwable) {
             // 换图标失败不影响任何功能
         }

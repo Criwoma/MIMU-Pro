@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MIMU Pro — 把锁死的手表系统重新打开</title>
-<meta name="description" content="MIMU Pro Beta3.2.1 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的系统增强套件：灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充、云端公告与更新。">
+<meta name="description" content="MIMU Pro 是面向搭载 MIMU UI（Android 8.1）的插卡智能手表的系统增强套件：灵动岛、性能选择、快充加速、侧边栏、系统设置搜索与设置捷径；配套应用提供公告与更新。">
 <meta name="theme-color" content="#f6f8fc">
 <meta property="og:title" content="MIMU Pro — 把锁死的手表系统重新打开">
 <meta property="og:description" content="面向 MIMU UI 智能手表的系统增强套件：灵动岛、系统界面增强、系统设置搜索、设置捷径与性能快充。">
@@ -662,7 +662,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     <nav class="navbar" aria-label="主导航">
       <a class="brand" href="#top" aria-label="MIMU Pro 首页">
         <img class="brand-icon" src="assets/mimux-icon.png" alt="" width="30" height="30">
-        <span>MIMU Pro</span><small id="navVer">Beta3.2.1</small>
+        <span>MIMU Pro</span>
       </a>
       <div class="navlinks" id="navlinks">
         <a href="#features">能力</a>
@@ -686,12 +686,12 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   <section class="hero">
     <div class="wrap hero-inner">
       <div class="hero-copy">
-        <span class="pill"><span class="dot"></span>MIMU UI · Android 8.1 · Beta3.2.1</span>
+        <span class="pill"><span class="dot"></span>MIMU UI · Android 8.1</span>
         <h1><span>把锁死的手表系统，</span><span class="grad-text">重新打开。</span></h1>
-        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>系统增强套件</b>。通过运行时注入，把灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等系统级能力，装进 368×448 的腕上屏幕。</p>
+        <p class="lede">MIMU Pro 是面向 MIMU UI 插卡智能手表的<b>系统增强套件</b>。通过运行时注入，把灵动岛、系统界面增强、系统设置搜索、设置捷径、性能与快充等系统级能力，装进腕上小屏。</p>
         <div class="cta-row">
           <a class="btn btn-main" id="dlBtn" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
-            <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg><span id="dlLabel">下载 Beta3.2.1</span>
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg><span id="dlLabel">下载</span>
           </a>
           <span class="release-note" id="relNote">GPLv3 + AI 限制 · 约 3.4 MB</span>
         </div>
@@ -699,12 +699,14 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
 
       <div class="hero-stage" id="stage">
         <div class="watch-zone" id="watchZone" aria-label="MIMU Pro 真机实拍">
-          <img class="shot on" data-view="app" src="assets/shots/app.png" alt="真机实拍：MIMU Pro 系统增强主页">
+          <img class="shot on" data-view="app" src="assets/shots/system-enhancement.png" alt="真机实拍：MIMU Pro 系统增强主页">
           <img class="shot" data-view="home" src="assets/shots/home.png" alt="真机实拍：桌面与灵动岛">
+          <img class="shot" data-view="cc" src="assets/shots/control-center-liquid.png" alt="真机实拍：开启真实青音液态玻璃后的控制中心">
         </div>
         <div class="preview-tabs" role="tablist" aria-label="手表界面预览切换">
-          <button role="tab" aria-selected="true" data-target="app">应用</button>
+          <button role="tab" aria-selected="true" data-target="app">系统增强</button>
           <button role="tab" aria-selected="false" data-target="home">桌面 / 灵动岛</button>
+          <button role="tab" aria-selected="false" data-target="cc">控制中心</button>
         </div>
         <div class="preview-caption" id="previewCaption">真机实拍 · MIMUX 系统增强主页</div>
       </div>
@@ -713,7 +715,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <div class="stat-card reveal" style="--i:0"><em>ISLAND</em><b>4 类状态</b><span>通知、媒体、充电与相机统一进入灵动岛</span></div>
         <div class="stat-card reveal" style="--i:1"><em>SYSTEM ENTRY</em><b>2 个入口</b><span>悬浮设置搜索与设置捷径，常用操作少绕路</span></div>
         <div class="stat-card reveal" style="--i:2"><em>POWER</em><b>3 档性能</b><span>节能 / 均衡 / 高性能，按需切换调度策略</span></div>
-        <div class="stat-card reveal" style="--i:3"><em>RELEASE</em><b>Beta3.2.1</b><span>versionCode 47 · Android 8.1 · 约 3.4 MB</span></div>
+        <div class="stat-card reveal" style="--i:3"><em>SYSTEM</em><b>6 项系统增强</b><span>灵动岛、性能、快充、侧边栏、搜索与捷径</span></div>
       </div>
     </div>
   </section>
@@ -722,9 +724,9 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
   <section class="section" id="highlights" style="padding-top:24px">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">LATEST / BETA3.2.1 HIGHLIGHTS</span>
+        <span class="kicker">LATEST / 最新亮点</span>
         <h2>这一次，先把腕上体验修稳。</h2>
-        <p>Beta3.2.1 围绕灵动岛规则、快充判定、图标选择与系统稳定性做了一轮集中调整。</p>
+        <p>近期更新围绕灵动岛规则、快充判定、图标选择与系统稳定性做了一轮集中调整。</p>
       </div>
       <div class="highlight-grid">
         <article class="highlight-card reveal" style="--i:0">
@@ -753,7 +755,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="sec-head reveal">
         <span class="kicker">01 / SYSTEM CAPABILITIES</span>
         <h2>把分散的系统能力，<br>收进腕上的一个入口。</h2>
-        <p>围绕系统增强展开：SystemUI 界面、通知与灵动岛、系统设置入口、性能与充电、更新与公告，每一项都有独立开关。</p>
+        <p>系统增强只改系统已有的能力：灵动岛、系统界面、系统设置入口、性能与充电、快捷入口；云端公告与更新属于配套应用，不计入系统增强。</p>
       </div>
 
       <div class="feature-grid">
@@ -788,21 +790,21 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <article class="feature-card reveal" style="--i:0">
           <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-grid"/></svg></div><span class="f-num">05 / SHORTCUTS</span></div>
           <h3>设置捷径与侧边栏</h3>
-          <p>设置捷径把常用应用放到系统设置首页，直达不绕路；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内搜索并连接设备。</p>
+          <p>设置捷径把常用应用和 MIMU Pro 功能放到系统设置首页，直达不绕路；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内搜索并连接设备。</p>
           <div class="mini-tags"><span>设置捷径</span><span>侧边栏</span><span>无线投屏</span></div>
         </article>
 
         <article class="feature-card reveal" style="--i:1">
           <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-terminal"/></svg></div><span class="f-num">06 / TOOLS</span></div>
-          <h3>系统工具与实验性</h3>
-          <p>命令行查看 Root 授权并执行系统命令；护眼模式降低蓝光。主题中心、主题制作器与市场等收进「实验性」卡片，按需展开，未完善功能会明确提示待完善。</p>
-          <div class="mini-tags"><span>命令行</span><span>护眼模式</span><span>实验性</span></div>
+          <h3>命令行与护眼</h3>
+          <p>命令行查看 Root 授权并执行系统命令；护眼模式提供全屏琥珀色遮罩与 6 档浓度。主题中心、主题制作器与市场等实验性入口收在「设置」中，不混入系统增强主列表。</p>
+          <div class="mini-tags"><span>命令行</span><span>护眼模式</span></div>
         </article>
 
         <article class="feature-card wide reveal" style="--i:0">
-          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-spark"/></svg></div><span class="f-num">07 / CLOUD</span></div>
-          <h3>云端公告与更新</h3>
-          <p>公告由官方地址实时下发，每次启动弹出，可选择不再提醒，并可查看历史公告、链接与图片；关于页点击版本号即可检查更新。应用启动时自动检查更新，无可用 Wi‑Fi 时提示并在网络恢复后补查；紧急更新全量比对版本号、内部版本号与发布日期。</p>
+          <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-spark"/></svg></div><span class="f-num">07 / COMPANION</span></div>
+          <h3>配套应用 · 云端公告与更新</h3>
+          <p>属于配套应用能力，不计入系统增强。公告由官方地址实时下发，每次启动弹出，可选择不再提醒，并可查看历史公告、链接与图片；关于页点击版本号即可检查更新。应用启动时自动检查更新，无可用 Wi‑Fi 时提示并在网络恢复后补查；紧急更新全量比对版本号、内部版本号与发布日期。</p>
           <div class="mini-tags"><span>云端公告</span><span>启动自动检查</span><span>紧急更新</span><span>版本号 + 内部版本号</span></div>
         </article>
       </div>
@@ -815,19 +817,19 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="sec-head reveal">
         <span class="kicker">02 / REAL SCREENSHOTS</span>
         <h2>真机实拍，<br>不画示意图。</h2>
-        <p>以下截图均来自 368×448 真机截屏：MIMUX 系统增强主页，以及桌面与灵动岛。</p>
+        <p>以下截图均为手表真机实测，开启对应功能后直接截屏：系统增强主页、灵动岛、真实青音液态玻璃控制中心、悬浮设置搜索与设置捷径。</p>
       </div>
 
       <div class="shot-grid">
         <article class="shot-card reveal" style="--i:0">
           <div class="shot-thumb">
-            <span class="shot-tag">真机实拍 · 应用</span>
-            <img src="assets/shots/app.png" alt="真机实拍：MIMUX 系统增强主页">
+            <span class="shot-tag">真机实拍 · 系统增强</span>
+            <img src="assets/shots/system-enhancement.png" alt="真机实拍：MIMU Pro 系统增强主页">
           </div>
           <div class="shot-copy">
-            <h3>MIMUX 系统增强主页</h3>
-            <p>灵动岛、系统设置搜索、设置捷径、性能与快充、云端公告与更新等系统增强模块集中管理，常用操作一屏直达。</p>
-            <div class="shot-meta">MIMUX · SYSTEM ENHANCEMENT</div>
+            <h3>MIMU Pro 系统增强主页</h3>
+            <p>灵动岛、性能选择、快充加速、侧边栏、系统设置搜索与设置捷径集中管理；状态卡实时显示性能档、主频与充电读数。</p>
+            <div class="shot-meta">真机实拍 · SYSTEM ENHANCEMENT</div>
           </div>
         </article>
 
@@ -839,7 +841,55 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
           <div class="shot-copy">
             <h3>桌面与灵动岛</h3>
             <p>通知、媒体、充电与相机状态收进顶部灵动岛；支持对应应用内隐藏、应用排除与浅色主题，充电与充满 3 秒自动收起。</p>
-            <div class="shot-meta">DYNAMIC ISLAND · 368 × 448</div>
+            <div class="shot-meta">真机实拍 · DYNAMIC ISLAND</div>
+          </div>
+        </article>
+
+        <article class="shot-card reveal" style="--i:0">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 真实液态玻璃</span>
+            <img src="assets/shots/control-center-liquid.png" alt="真机实拍：开启真实青音液态玻璃后的控制中心">
+          </div>
+          <div class="shot-copy">
+            <h3>控制中心 · 真实液态玻璃</h3>
+            <p>已开启真实青音液态玻璃后截屏：磁贴、亮度与音量使用实时背景取样与折射玻璃，不是静态示意图或假玻璃。</p>
+            <div class="shot-meta">真机实拍 · LIQUID GLASS</div>
+          </div>
+        </article>
+
+        <article class="shot-card reveal" style="--i:1">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 悬浮设置搜索</span>
+            <img src="assets/shots/settings-search-entry.png" alt="真机实拍：系统设置首页悬浮搜索入口与真实青音玻璃">
+          </div>
+          <div class="shot-copy">
+            <h3>系统设置首页 · 悬浮搜索</h3>
+            <p>超过 3 秒未操作自动显现，下滑或接近底部隐藏；开启青音液态玻璃后为真实玻璃取样，不再遮挡存储与关于手表。</p>
+            <div class="shot-meta">真机实拍 · SETTINGS SEARCH</div>
+          </div>
+        </article>
+
+        <article class="shot-card reveal" style="--i:0">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 设置捷径</span>
+            <img src="assets/shots/settings-shortcut-config.png" alt="真机实拍：设置捷径支持把 MIMU Pro 功能加入系统设置首页">
+          </div>
+          <div class="shot-copy">
+            <h3>设置捷径 · 加入 MIMU Pro 功能</h3>
+            <p>除常用应用外，现在可以把 MIMU Pro 的灵动岛、系统设置搜索、性能选择、快充加速等功能加入系统设置首页。</p>
+            <div class="shot-meta">真机实拍 · SETTINGS SHORTCUT</div>
+          </div>
+        </article>
+
+        <article class="shot-card reveal" style="--i:1">
+          <div class="shot-thumb">
+            <span class="shot-tag">真机实拍 · 设置首页入口</span>
+            <img src="assets/shots/settings-shortcuts-injected.png" alt="真机实拍：系统设置首页注入的 MIMU Pro 与侧边栏入口">
+          </div>
+          <div class="shot-copy">
+            <h3>系统设置首页 · 注入入口</h3>
+            <p>MIMU Pro、侧边栏以及通过设置捷径添加的 MIMU Pro 功能直接出现在系统设置首页列表底部，点按直达对应页面。</p>
+            <div class="shot-meta">真机实拍 · SETTINGS ENTRY</div>
           </div>
         </article>
       </div>
@@ -916,7 +966,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <article class="scenario-card reveal" style="--i:1">
           <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-grid"/></svg></div><span class="sc-step">06 / SHORTCUT</span></div>
           <h3>常用应用直达</h3>
-          <p>设置捷径把常用应用放到系统设置首页，减少进入路径；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内直接搜索并连接设备。</p>
+          <p>设置捷径把常用应用以及 MIMU Pro 的灵动岛、系统设置搜索、性能选择、快充加速等功能放到系统设置首页，减少进入路径；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内直接搜索并连接设备。</p>
           <div class="sc-note">设置捷径 · 侧边栏 · 无线投屏</div>
         </article>
       </div>
@@ -929,14 +979,14 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
       <div class="sec-head reveal">
         <span class="kicker">05 / SPECIFICATIONS</span>
         <h2>安装前，先看规格。</h2>
-        <p>MIMU Pro 面向已获取 Root 的 MIMU UI 手表；不同固件版本的类名和系统界面可能存在差异，优先适配 368×448 屏幕。</p>
+        <p>MIMU Pro 面向已获取 Root 的 MIMU UI 手表；不同固件版本的类名和系统界面可能存在差异。</p>
       </div>
       <div class="spec-layout">
         <dl class="spec-card reveal" style="--i:0">
           <div class="spec-row"><dt>适用设备</dt><dd>MIMU UI 插卡智能手表（Android 8.1 / API 27）</dd></div>
-          <div class="spec-row"><dt>屏幕适配</dt><dd>优先适配 368×448，面向腕上小屏重排</dd></div>
-          <div class="spec-row"><dt>当前版本</dt><dd>Beta3.2.1 · versionCode 47</dd></div>
-          <div class="spec-row"><dt>安装包</dt><dd>MIMU-Pro-Beta3.2.1.apk · 约 3.4 MB</dd></div>
+          <div class="spec-row"><dt>屏幕适配</dt><dd>面向腕上小屏重排与显示密度适配</dd></div>
+          
+          
           <div class="spec-row"><dt>运行条件</dt><dd>Root + LSPosed 等模块框架</dd></div>
           <div class="spec-row"><dt>模块作用域</dt><dd><code>com.android.settings</code> · <code>com.android.systemui</code> · <code>android</code></dd></div>
           <div class="spec-row"><dt>主要权限</dt><dd>通知使用权、悬浮窗、Root 授权</dd></div>
@@ -998,7 +1048,7 @@ adb shell logcat -d | grep MIMUPro
         <div class="download-panel reveal" style="--i:0">
           <div>
             <h3>准备好给你的手表系统增强了吗？</h3>
-            <p id="dlInfo">最新版本 Beta3.2.1 · versionCode 47 · 需要 Root 与模块框架</p>
+            <p id="dlInfo">从 GitHub Releases 获取最新安装包 · 需要 Root 与模块框架</p>
           </div>
           <div class="download-actions">
             <a class="btn btn-main" id="dlBottom" href="https://github.com/Criwoma/MIMU-Pro/releases/latest" target="_blank" rel="noopener">
@@ -1025,22 +1075,22 @@ adb shell logcat -d | grep MIMUPro
       <div class="sec-head reveal">
         <span class="kicker">07 / CHANGELOG</span>
         <h2>更新记录</h2>
-        <p>顶部版本与下载链接会从 GitHub Releases 实时获取；下方保留关键版本摘要。</p>
+        <p>下载链接会从 GitHub Releases 实时获取；下方保留近期更新摘要。</p>
       </div>
 
       <div class="logs" id="logList">
         <article class="log-row reveal" style="--i:0">
-          <div class="log-meta"><span class="ver">Beta3.2.1</span><time>2027-01-01</time></div>
+          <div class="log-meta"><span class="ver">近期更新</span><time>2027-01-01</time></div>
           <div class="log-body">
-            <h3>🎉 元旦快乐！Beta3.2.1 更新</h3>
+            <h3>🎉 元旦快乐！灵动岛与外观更新</h3>
             <p>🎉 元旦快乐！灵动岛快充判定简化：应用内开启快充加速即按快充显示，展开标注「非系统快充」；新增对应应用前台隐藏、应用排除与浅色主题；修复应用内测试通知被隐藏、浅色模式灵动岛闪退与原生岛抢占；外观支持自动与手表、AI、MIMUX 三个原版应用图标切换；官网整体改为白色浅色设计，不再使用青音液态玻璃网页运行时。</p>
           </div>
         </article>
         <article class="log-row reveal" style="--i:1">
-          <div class="log-meta"><span class="ver">Beta3.2.0</span><time>2027-01-01</time></div>
+          <div class="log-meta"><span class="ver">此前更新</span><time>2027-01-01</time></div>
           <div class="log-body">
-            <h3>🎉 元旦快乐！Beta3.2.0 更新</h3>
-            <p>🎉 元旦快乐！市场全部功能移入「设置 → 实验性」并加密码门，删除生效范围；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新并全量比对紧急更新；设置向导 v2 重做；系统设置搜索与设置捷径移入系统增强，搜索框悬浮并接入真实背景材质；删除毛玻璃、无障碍保活、动态壁纸和减少动态效果；恢复 Beta 标识，所有未带 Beta 标识的旧版本均已撤下。</p>
+            <h3>🎉 元旦快乐！系统增强架构更新</h3>
+            <p>🎉 元旦快乐！市场全部功能移入「设置 → 实验性」并加密码门，删除生效范围；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新并全量比对紧急更新；设置向导 v2 重做；系统设置搜索与设置捷径移入系统增强，搜索框悬浮并接入真实背景材质；删除毛玻璃、无障碍保活、动态壁纸和减少动态效果；统一以 GitHub Releases 标识发布版本。</p>
           </div>
         </article>
       </div>
@@ -1059,7 +1109,7 @@ adb shell logcat -d | grep MIMUPro
       <div class="faq reveal">
         <details open>
           <summary><span class="q">Q1</span>系统增强具体包含哪些能力？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">核心是 SystemUI 与系统入口增强：灵动岛、圆角通知卡片与系统界面增强、系统设置搜索、设置捷径、侧边栏、无线投屏、性能与快充、命令行、护眼模式，以及云端公告与更新检查。所有增强项集中在系统增强与设置中管理，每项可独立开关。</div>
+          <div class="faq-body">系统增强指对系统内已有功能的增强或改进，主要包括灵动岛、系统界面增强、性能选择、快充加速、侧边栏、系统设置搜索与设置捷径；云端公告与更新检查属于配套应用能力，不计入系统增强。</div>
         </details>
         <details>
           <summary><span class="q">Q2</span>灵动岛的触发与隐藏规则是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
@@ -1075,7 +1125,7 @@ adb shell logcat -d | grep MIMUPro
         </details>
         <details>
           <summary><span class="q">Q5</span>系统设置搜索和设置捷径怎么工作？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">系统设置首页使用悬浮搜索入口：超过 3 秒未操作自动显现，下滑或接近底部时隐藏，避免遮挡「关于手表」等原生设置项；搜索结果在独立搜索页展示并支持直达。系统设置搜索的玻璃材质可在系统增强中单独关闭。设置捷径把常用应用放到系统设置首页，减少进入路径。</div>
+          <div class="faq-body">系统设置首页使用悬浮搜索入口：超过 3 秒未操作自动显现，下滑或接近底部时隐藏，避免遮挡「关于手表」等原生设置项；搜索结果在独立搜索页展示并支持直达。系统设置搜索的玻璃材质可在系统增强中单独关闭。设置捷径把常用应用与 MIMU Pro 功能放到系统设置首页，减少进入路径。</div>
         </details>
         <details>
           <summary><span class="q">Q6</span>更新检查与云端公告如何处理？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
@@ -1083,11 +1133,11 @@ adb shell logcat -d | grep MIMUPro
         </details>
         <details>
           <summary><span class="q">Q7</span>安装环境、作用域与恢复方式是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">需要 Root 与模块框架（如 LSPosed），面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，优先适配 368×448。作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。增强在运行时注入，不改写系统分区；关闭对应开关即可停用，卸载模块并重启后恢复系统原生表现。</div>
+          <div class="faq-body">需要 Root 与模块框架（如 LSPosed），面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，适配腕上小屏。作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。增强在运行时注入，不改写系统分区；关闭对应开关即可停用，卸载模块并重启后恢复系统原生表现。</div>
         </details>
         <details>
           <summary><span class="q">Q8</span>支持哪些设备与屏幕尺寸？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">当前版本面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，优先适配 368×448 屏幕。不同固件的 SystemUI 类名与布局可能存在差异，部分增强项需要按实际固件验证；遇到不适配的页面或控件，可在系统增强中关闭对应功能。</div>
+          <div class="faq-body">面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，适配腕上小屏。不同固件的 SystemUI 类名与布局可能存在差异，部分增强项需要按实际固件验证；遇到不适配的页面或控件，可在系统增强中关闭对应功能。</div>
         </details>
         <details>
           <summary><span class="q">Q9</span>会不会影响耗电或系统稳定性？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
@@ -1237,8 +1287,9 @@ adb shell logcat -d | grep MIMUPro
   var views = Array.prototype.slice.call(d.querySelectorAll('.shot'));
   var caption = d.getElementById('previewCaption');
   var captions = {
-    app: '真机实拍 · MIMUX 系统增强主页',
-    home: '真机实拍 · 桌面与灵动岛'
+    app: '真机实拍 · MIMU Pro 系统增强主页',
+    home: '真机实拍 · 桌面与灵动岛',
+    cc: '真机实拍 · 真实青音液态玻璃控制中心'
   };
   function setView(i) {
     var cur = (i + tabs.length) % tabs.length;
@@ -1251,42 +1302,23 @@ adb shell logcat -d | grep MIMUPro
     t.addEventListener('click', function () { setView(i); });
   });
 
-  /* GitHub Releases 实时信息 */
-  var ver = d.getElementById('navVer'), dlLabel = d.getElementById('dlLabel'), relNote = d.getElementById('relNote');
+  /* GitHub Releases 实时信息：只更新下载链接与安装包体积，不在页面展示版本号 */
+  var relNote = d.getElementById('relNote');
   var dlBtn = d.getElementById('dlBtn'), dlBottom = d.getElementById('dlBottom'), dlInfo = d.getElementById('dlInfo');
-  var logList = d.getElementById('logList');
   if (typeof fetch === 'function') {
     fetch('https://api.github.com/repos/Criwoma/MIMU-Pro/releases/latest', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rel) {
         if (!rel) return;
-        var tag = rel.tag_name || rel.name || '';
         var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-        if (tag) {
-          if (ver) ver.textContent = tag;
-          if (dlLabel) dlLabel.textContent = '下载 ' + tag;
-          if (apk) {
-            if (relNote) relNote.textContent = 'GPLv3 + AI 限制 · ' + (apk.size / 1048576).toFixed(1) + ' MB';
-            if (dlBtn) dlBtn.href = apk.browser_download_url;
-            if (dlBottom) { dlBottom.href = apk.browser_download_url; dlBottom.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-down"/></svg>下载 ' + tag; }
-          } else {
-            if (dlBtn) dlBtn.href = rel.html_url || dlBtn.href;
-            if (dlBottom) dlBottom.href = rel.html_url || dlBottom.href;
-          }
-          if (dlInfo) dlInfo.textContent = '最新版本 ' + tag + (apk ? ' · ' + apk.name + ' · ' + (apk.size / 1048576).toFixed(1) + ' MB' : '') + ' · 需要 Root 与模块框架';
-        }
-        if (rel.body && logList) {
-          var exists = logList.querySelector('.log-row .ver');
-          if (!exists || exists.textContent.trim() !== tag) {
-            var row = d.createElement('article');
-            row.className = 'log-row in';
-            var bodyText = String(rel.body).slice(0, 420) + (String(rel.body).length > 420 ? '…' : '');
-            row.innerHTML = '<div class="log-meta"><span class="ver"></span><time></time></div><div class="log-body"><h3>GitHub Release</h3><p></p></div>';
-            row.querySelector('.ver').textContent = tag;
-            row.querySelector('time').textContent = String(rel.published_at || '').slice(0, 10);
-            row.querySelector('.log-body p').textContent = bodyText;
-            logList.insertBefore(row, logList.firstChild);
-          }
+        if (apk) {
+          if (relNote) relNote.textContent = 'GPLv3 + AI 限制 · ' + (apk.size / 1048576).toFixed(1) + ' MB';
+          if (dlBtn) dlBtn.href = apk.browser_download_url;
+          if (dlBottom) dlBottom.href = apk.browser_download_url;
+          if (dlInfo) dlInfo.textContent = '从 GitHub Releases 获取最新安装包 · 约 ' + (apk.size / 1048576).toFixed(1) + ' MB · 需要 Root 与模块框架';
+        } else {
+          if (dlBtn) dlBtn.href = rel.html_url || dlBtn.href;
+          if (dlBottom) dlBottom.href = rel.html_url || dlBottom.href;
         }
       })
       .catch(function () {});

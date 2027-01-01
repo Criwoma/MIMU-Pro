@@ -195,6 +195,8 @@ object IslandHook {
     @Volatile private var batteryFull = false
     /** 本次插电后充电卡片开始显示的时刻（uptimeMillis）；拔电清零。 */
     @Volatile private var chargeShownAt = 0L
+    /** 本次插电会话是否已经把「正在充电」灵动岛真正提交显示过（防止错过后无限重弹）。 */
+    @Volatile private var chargeShownOnce = false
     /** 充满弹窗起始时刻（0 = 未弹）；停留约 [FULL_POPUP_MS] 后自动关闭。 */
     @Volatile private var fullPopupAt = 0L
     /** 本次插电是否已弹过充满提示，避免一次插电重复打扰。 */
@@ -1214,6 +1216,15 @@ object IslandHook {
         val boostOn = propInt(IslandCfg.P_CHARGE_BOOST, 0) == 1
 
         // ── 充电灵动岛：弹出 3 秒后自动收起，不需先展开再点关闭 ──
+        // 如果插电瞬间 SystemUI 正忙 / 屏幕刚亮导致 3 秒窗口被错过（还没真正提交过 UI），
+        // 在这里为本次充电会话重新起算一次，确保「正在充电」一定会真正出现并可交互。
+        if (plugged && pendingUnplugAt == 0L && !batteryFull && !chargeDismissed && !chargeShownOnce) {
+            if (chargeShownAt == 0L || now - chargeShownAt >= CHARGE_SHOW_MS) {
+                chargeShownAt = now
+                log("charge popup re-armed before first visible display")
+            }
+            scheduleChargeAutoClose()
+        }
         // 充满提示同样 3 秒自动收起；拔电/重新插电会重置本次会话。
         val fullPopupActive = plugged && pendingUnplugAt == 0L && batteryFull &&
                 !chargeDismissed && fullPopupAt != 0L &&
@@ -1272,6 +1283,7 @@ object IslandHook {
                 // 这里只避免无变化时每秒重复 submit / 重建打断按压与动画。
                 lastCamShown = cam
                 lastChargeShown = chargeVisible
+                if (chargeVisible || fullPopupActive) chargeShownOnce = true
                 return
             }
             val items = ArrayList<IslandUi.Item>(5)
@@ -1313,6 +1325,7 @@ object IslandHook {
             lastSubmitSig = submitSig
             lastCamShown = cam
             lastChargeShown = chargeVisible
+            if (chargeVisible || fullPopupActive) chargeShownOnce = true
 
             // 充电 / 充满卡片已在 refresh 中按 3 秒窗口自动收起；这里不再需要手动延时隐藏。
             // 新电流异常提醒：等弹出动画落位后自动展开成大卡片，两个选项直接可点
@@ -1383,6 +1396,7 @@ object IslandHook {
             // 插电沿：开启本次充电会话，并清除上一次点开收起标记（重新插电应再次显示）
             if (pluggedNow && !plugged) {
                 chargeShownAt = now
+                chargeShownOnce = false
                 fullPopupAt = 0L
                 fullPopupUsed = false
                 chargeDismissed = false
@@ -1391,6 +1405,7 @@ object IslandHook {
             // 被当作“旧状态”吞掉，导致界面出来后完全没有充电灵动岛。
             if (firstSample && pluggedNow) {
                 chargeShownAt = now
+                chargeShownOnce = false
                 chargeDismissed = false
             }
             // 拔电先隐藏 UI，但延迟确认本轮真正结束。短暂状态抖动不会重置去重标记。
@@ -1430,6 +1445,7 @@ object IslandHook {
         batteryCharging = false
         batteryFull = false
         chargeShownAt = 0L
+        chargeShownOnce = false
         fullPopupAt = 0L
         fullPopupUsed = false
         chargeDismissed = false

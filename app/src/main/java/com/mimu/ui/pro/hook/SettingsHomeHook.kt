@@ -140,7 +140,13 @@ object SettingsHomeHook {
         }
         val extra = shortcutFromProps().mapNotNull { (pkg, kind, comp) ->
             val intent = try {
-                if (kind == "activity" && comp.contains('/')) {
+                if (kind == SettingsShortcut.KIND_MIMU) {
+                    Intent().apply {
+                        setClassName(MY_PKG, MAIN_CLS)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra("route", comp)
+                    }
+                } else if (kind == "activity" && comp.contains('/')) {
                     val q = comp.split('/')
                     Intent(Intent.ACTION_MAIN).apply {
                         setClassName(q[0], q[1].replace('$', '.'))
@@ -155,8 +161,10 @@ object SettingsHomeHook {
                 null
             } ?: return@mapNotNull null
 
-            // 应用名自己取；取不到就退化成包名，绝不因为一个标题失败就丢整条
-            val label = try {
+            // MIMU 功能用内置路由名；外部应用名自己取，取不到就退化成包名
+            val label = if (kind == SettingsShortcut.KIND_MIMU) {
+                SettingsShortcut.routeLabel(comp)
+            } else try {
                 pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
             } catch (_: Throwable) {
                 pkg
@@ -169,8 +177,9 @@ object SettingsHomeHook {
     /** 只算「我们的条目会用什么标题」，用于从列表里找回位置（不构造 Intent）。 */
     private fun myTitles(): Set<String> {
         val ctx = appContext()
-        val extraLabels = shortcutFromProps().map { (pkg, _, _) ->
-            try {
+        val extraLabels = shortcutFromProps().map { (pkg, kind, comp) ->
+            if (kind == SettingsShortcut.KIND_MIMU) SettingsShortcut.routeLabel(comp)
+            else try {
                 val pm = ctx?.packageManager
                 if (pm == null) pkg
                 else pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
@@ -659,20 +668,68 @@ object SettingsHomeHook {
         null
     }
 
+    private fun isMimuShortcutLabel(label: String): Boolean =
+        shortcutFromProps().any { (_, kind, comp) ->
+            kind == SettingsShortcut.KIND_MIMU && SettingsShortcut.routeLabel(comp) == label
+        }
+
+    /**
+     * 取当前桌面正在显示的 MIMU Pro 图标（2027-01-01 Beta3.2.2）。
+     *
+     * 不直接写死 ic_launcher：桌面图标由启用的 activity-alias 决定，
+     * 注入行改用 PackageManager 解析当前启用的 LAUNCHER alias 的图标，
+     * 这样用户在外观里换图标后，设置注入的图标也随桌面图标一起变。
+     */
+    private fun currentLauncherIcon(ctx: Context): Drawable? {
+        val pm = ctx.packageManager
+        try {
+            val launch = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                setPackage(MY_PKG)
+            }
+            val resolved = pm.queryIntentActivities(launch, 0)
+            val hit = resolved.firstOrNull { ri ->
+                val n = ri.activityInfo?.name.orEmpty()
+                n == "$MY_PKG$WATCH_ALIAS" || n == "$MY_PKG$AI_ALIAS" || n == "$MY_PKG$MIMUX_ALIAS" ||
+                    n.endsWith("LauncherWatch") || n.endsWith("LauncherAi") || n.endsWith("LauncherMimux")
+            }
+            hit?.loadIcon(pm)?.let { return it }
+        } catch (_: Throwable) {
+        }
+        try {
+            val alias = prop("persist.mimupro.icon_alias").orEmpty()
+            val resName = when {
+                alias.endsWith("LauncherAi") || alias == "ai" -> "ic_launcher_ai"
+                alias.endsWith("LauncherMimux") || alias == "mimux" -> "ic_launcher_mimux"
+                alias.endsWith("LauncherWatch") || alias == "watch" -> "ic_launcher_watch"
+                else -> "ic_launcher"
+            }
+            val pctx = ctx.createPackageContext(MY_PKG, Context.CONTEXT_IGNORE_SECURITY)
+            val res = pctx.resources
+            var id = res.getIdentifier(resName, "mipmap", MY_PKG)
+            if (id == 0) id = res.getIdentifier(resName, "drawable", MY_PKG)
+            if (id == 0) id = res.getIdentifier("ic_launcher", "mipmap", MY_PKG)
+            if (id == 0) id = res.getIdentifier("ic_launcher", "drawable", MY_PKG)
+            if (id != 0) res.getDrawable(id)?.let { return it }
+        } catch (_: Throwable) {
+        }
+        return try { pm.getApplicationIcon(MY_PKG) } catch (_: Throwable) { null }
+    }
+
+    private const val WATCH_ALIAS = ".LauncherWatch"
+    private const val AI_ALIAS = ".LauncherAi"
+    private const val MIMUX_ALIAS = ".LauncherMimux"
+
     private fun applyIcon(itemView: View) {
         try {
             val rowText = firstText(itemView).trim()
-            val mine = rowText.isEmpty() || ENTRIES.any { it.first == rowText }
+            val mine = rowText.isEmpty() || ENTRIES.any { it.first == rowText } || isMimuShortcutLabel(rowText)
             val drawable = if (mine) {
-                val ctx = itemView.context.createPackageContext(MY_PKG, Context.CONTEXT_IGNORE_SECURITY)
-                val res = ctx.resources
-                var id = res.getIdentifier("ic_launcher", "mipmap", MY_PKG)
-                if (id == 0) id = res.getIdentifier("ic_launcher", "drawable", MY_PKG)
-                if (id == 0) {
-                    Hook.log("$TAG icon not found in $MY_PKG")
+                val ctx = appContext() ?: itemView.context
+                currentLauncherIcon(ctx) ?: run {
+                    Hook.log("$TAG launcher icon not found in $MY_PKG")
                     return
                 }
-                res.getDrawable(id)
             } else {
                 val pkg = pkgForLabel(rowText) ?: return
                 val pm = itemView.context.packageManager

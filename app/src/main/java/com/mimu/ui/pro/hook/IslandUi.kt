@@ -481,6 +481,9 @@ object IslandUi {
         private var p = 0f                    // 0 胶囊 ↔ 1 展开（可被弹性插值器短暂推过 1）
         private var pressK = 1f
         private var touchActive = false
+        private var introTapActive = false
+        private var introTapX = 0f
+        private var introTapY = 0f
         private var moved = false
         private var longFired = false
         private var downX = 0f
@@ -667,6 +670,7 @@ object IslandUi {
             p = 0f
             pressK = 1f
             touchActive = false
+            introTapActive = false
             chargeFxMode = 0
             chargeFxOld = null
             chargeFxStartMs = 0L
@@ -712,6 +716,7 @@ object IslandUi {
             pressK = 1f
             pendingExpand = false
             touchActive = false
+            introTapActive = false
             moved = false
             longFired = false
             downHit = null
@@ -786,6 +791,7 @@ object IslandUi {
             p = 0f
             pressK = 1f
             touchActive = false
+            introTapActive = false
             moved = false
             longFired = false
             downHit = null
@@ -1004,12 +1010,13 @@ object IslandUi {
                 when {
                     m.fullNotice -> {
                         pl.heroKind = 6
-                        pl.hits.add(Hit(padH, dp(4f), w - padH, y + dp(112f), KIND_CHARGE, null))
+                        // 整张卡片都可点：扩大命中区域，边缘/长按也不会“无响应”
+                        pl.hits.add(Hit(0f, 0f, w.toFloat(), y + dp(116f), KIND_CHARGE, null))
                         y += dp(72f)
                     }
                     m.charging -> {
                         pl.heroKind = 4
-                        pl.hits.add(Hit(padH, dp(4f), w - padH, y + dp(112f), KIND_CHARGE, null))
+                        pl.hits.add(Hit(0f, 0f, w.toFloat(), y + dp(116f), KIND_CHARGE, null))
                         y += dp(72f)
                     }
                     m.camera -> { pl.heroKind = 3; y += dp(64f) }
@@ -1251,10 +1258,53 @@ object IslandUi {
         }
 
         private fun handleTouch(ev: MotionEvent): Boolean {
-            // 弹出/收回/形变/充电动画期间不抢触摸，避免临时贴顶/加高的窗口吞掉手势
-            if (!shown || closing || shapeAnimating || chargeFxMode != 0) return false
-            val m = model ?: return false
-            val pl = plan ?: return false
+            val m0 = model ?: return false
+            val pl0 = plan ?: return false
+            // 弹出动画（约 720ms）期间也响应轻点：先记下，finishIntro 后自动展开。
+            // 「正在充电」只停留 3 秒，不能因为用户点得早就完全无响应。
+            if (!shown) {
+                if (closing) return false
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        introTapActive = true
+                        introTapX = ev.x
+                        introTapY = ev.y
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (introTapActive &&
+                            (abs(ev.x - introTapX) > dp(14f) || abs(ev.y - introTapY) > dp(14f))) {
+                            introTapActive = false
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val tap = introTapActive
+                        introTapActive = false
+                        if (tap) {
+                            try {
+                                if (shown) {
+                                    if (!isExpanded) expand()
+                                } else {
+                                    pendingExpand = true
+                                }
+                                pressTo(false)
+                            } catch (_: Throwable) {
+                            }
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        introTapActive = false
+                        return false
+                    }
+                }
+                return false
+            }
+            // 收回/形变/充电动画期间不抢触摸，避免临时贴顶/加高的窗口吞掉手势
+            if (closing || shapeAnimating || chargeFxMode != 0) return false
+            val m = m0
+            val pl = pl0
             val w = width.toFloat()
             val x = ev.x
             val y = ev.y
@@ -1329,6 +1379,17 @@ object IslandUi {
                     touchActive = false
                     removeCallbacks(longPressRun)
                     removeCallbacks(rowLongRun)
+                    // 充电 / 充满卡片：展开态整卡可点收起，长按也不吞掉响应
+                    if (isExpanded && ev.actionMasked == MotionEvent.ACTION_UP && !moved && !longFired &&
+                        downHit?.kind == KIND_CHARGE
+                    ) {
+                        try {
+                            m.onChargeDismiss?.invoke()
+                        } catch (_: Throwable) {
+                        }
+                        collapse()
+                        return true
+                    }
                     if (!isExpanded) {
                         pressTo(false)
                         if (ev.actionMasked == MotionEvent.ACTION_UP && !longFired && !moved) {

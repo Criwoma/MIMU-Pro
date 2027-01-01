@@ -175,10 +175,12 @@ class MainActivity : ComponentActivity() {
         // ★ 2026-11-29：把 Context 交给「设置捷径」，读属性时要用它取应用名
         com.mimu.ui.pro.core.SettingsShortcut.appCtx = applicationContext
         super.onCreate(savedInstanceState)
-        // 确保桌面图标与当前选择一致（默认/升级后为手表适配版图标）
-        try { com.mimu.ui.pro.core.IconSwitcher.apply(this) } catch (_: Throwable) {}
-        // 液态玻璃 2.0 已紧急隐藏：如果之前打开过，启动时自动关闭，恢复底栏正常布局
-        try { com.mimu.ui.pro.hook.glass.AppGlass.forceHiddenOff(this) } catch (_: Throwable) {}
+        // 2027-01-01 Beta3.2.2 性能优化：桌面图标同步与液态玻璃清理挪到后台线程。
+        // 两者都可能读/写 PackageManager 或通过 Root 写系统属性，不能占冷启动首帧关键路径。
+        kotlin.concurrent.thread(name = "startup-maint") {
+            runCatching { com.mimu.ui.pro.core.IconSwitcher.apply(this) }
+            runCatching { com.mimu.ui.pro.hook.glass.AppGlass.forceHiddenOff(this) }
+        }
         // ★ 2026-12-18 需求：应用字体默认全部使用系统的，不再自带字体。
         //   原先这里会在启动时后台下载霞鹜文楷并用反射替换全局默认字族；
         //   现在整条链路已移除（WenKaiFont / KaiTypeface / 楷体字体页均已删除），
@@ -339,7 +341,10 @@ class MainActivity : ComponentActivity() {
                             //   走 LocalDensity 一次性影响全局所有 fontSize 与 dp ——
                             //   不必逐处改 TextStyle，也不会漏掉哪个页面。
                             //   范围在 ThemeCenter 里收窄到 0.92-1.08：手表屏太小，放大会溢出。
-                            val skinTheme = com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity)
+                            val skinTheme = remember(
+                                com.mimu.ui.pro.center.ThemeCenter.currentId(this@MainActivity),
+                                com.mimu.ui.pro.center.ThemeCenter.version
+                            ) { com.mimu.ui.pro.center.ThemeCenter.current(this@MainActivity) }
                             val skinDensity = LocalDensity.current
                             CompositionLocalProvider(
                                 LocalDensity provides Density(

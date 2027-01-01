@@ -389,9 +389,19 @@ fun CastScreen(a: MainActivity) {
 fun SidebarScreen(a: MainActivity) {
     var on by remember { mutableStateOf(Sidebar.isOn(a)) }
     var allowed by remember { mutableStateOf(Sidebar.canDraw(a)) }
-    var chosen by remember { mutableStateOf(Sidebar.apps(a)) }
+    var chosen by remember { mutableStateOf<List<String>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
-    val all = remember { Sidebar.launchableApps(a) }
+    var appsLoaded by remember { mutableStateOf(false) }
+    var all by remember { mutableStateOf<List<android.content.pm.ApplicationInfo>>(emptyList()) }
+    // 应用列表 / 已选列表都走后台加载：遍历已安装应用 + 每个包查 launcher Intent 在主线程上会卡好几秒。
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            Sidebar.launchableApps(a) to Sidebar.apps(a)
+        }
+        all = loaded.first
+        chosen = loaded.second
+        appsLoaded = true
+    }
     // 授权是异步的（root appops），用协程延后再读一次状态
     val scope = rememberCoroutineScope()
 
@@ -462,7 +472,15 @@ fun SidebarScreen(a: MainActivity) {
         //   真失败时服务自己不会起来，使用者关掉再开一次即可。
 
         SectionTitle("面板应用（已选 ${chosen.size} / ${Sidebar.MAX_APPS}）")
-        LiquidCard(Modifier.fillMaxWidth()) {
+        if (!appsLoaded) {
+            LiquidCard(Modifier.fillMaxWidth()) {
+                BasicText(
+                    text = "正在加载应用列表…",
+                    modifier = Modifier.padding(14.dp),
+                    style = TextStyle(fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                )
+            }
+        } else LiquidCard(Modifier.fillMaxWidth()) {
             // 已加入的排前面：进来最想看的是"我现在放了哪些"
             val ordered = remember(chosen, all) {
                 all.sortedWith(

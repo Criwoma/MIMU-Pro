@@ -69,15 +69,29 @@ fun SettingsShortcutScreen(a: MainActivity) {
     var rootOk by remember { mutableStateOf<Boolean?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue("")) }
-    var onSet by remember { mutableStateOf(SettingsShortcut.read().map { it.pkg }.toSet()) }
+    var onSet by remember {
+        mutableStateOf(
+            SettingsShortcut.read().filter { it.kind != SettingsShortcut.KIND_MIMU }
+                .map { it.pkg }.toSet()
+        )
+    }
+    var mimuOn by remember {
+        mutableStateOf(
+            SettingsShortcut.read().filter { it.kind == SettingsShortcut.KIND_MIMU }
+                .map { it.component }.toSet()
+        )
+    }
+    val totalOn = onSet.size + mimuOn.size
 
     suspend fun reload() {
         refreshing = true
         try {
             val list = withContext(Dispatchers.IO) { SettingsShortcut.candidates(ctx) }
-            val set = withContext(Dispatchers.IO) { SettingsShortcut.read().map { it.pkg }.toSet() }
+            val entries = withContext(Dispatchers.IO) { SettingsShortcut.read() }
             apps = list
-            onSet = set
+            onSet = entries.filter { it.kind != SettingsShortcut.KIND_MIMU }.map { it.pkg }.toSet()
+            mimuOn = entries.filter { it.kind == SettingsShortcut.KIND_MIMU }
+                .map { it.component }.toSet()
         } finally {
             refreshing = false
         }
@@ -92,7 +106,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
 
     fun toggle(pkg: String, label: String, want: Boolean) {
         if (pkg in busy) return
-        if (want && onSet.size >= SettingsShortcut.MAX_ENTRIES) {
+        if (want && totalOn >= SettingsShortcut.MAX_ENTRIES) {
             msg = "最多只能添加 ${SettingsShortcut.MAX_ENTRIES} 个，请先移除一个"
             return
         }
@@ -101,28 +115,61 @@ fun SettingsShortcutScreen(a: MainActivity) {
         busy = busy + pkg
         msg = ""
         scope.launch {
-            val (ok, _) = withContext(Dispatchers.IO) {
+            val ok = withContext(Dispatchers.IO) {
                 if (want) {
                     val entry = SettingsShortcut.launcherEntry(ctx, pkg)
-                    if (entry == null) false to "读取 $label 失败"
-                    else SettingsShortcut.add(entry) to "已加入 $label"
+                    if (entry != null && SettingsShortcut.add(entry)) true else false
                 } else {
-                    SettingsShortcut.remove(pkg) to "已移出 $label"
+                    SettingsShortcut.remove(pkg)
                 }
             }
             if (!ok) onSet = prev
             val realAfter = withContext(Dispatchers.IO) {
-                SettingsShortcut.read().map { it.pkg }.toSet()
+                SettingsShortcut.read().filter { it.kind != SettingsShortcut.KIND_MIMU }
+                    .map { it.pkg }.toSet()
             }
             onSet = realAfter
             val landed = if (want) pkg in realAfter else pkg !in realAfter
             msg = when {
                 landed && want -> "已加入 $label · 下次进系统设置首页可见"
                 landed -> "已移出 $label"
-                !ok -> "写入失败：没有 Root 权限"
+                !ok -> "写入失败：没有 Root 权限或读取应用失败"
                 else -> "没写进去：系统属性未变更（检查 Root 授权或 SELinux）"
             }
             busy = busy - pkg
+        }
+    }
+
+    fun toggleMimu(route: String, label: String, want: Boolean) {
+        val key = "mimu:$route"
+        if (key in busy) return
+        if (want && totalOn >= SettingsShortcut.MAX_ENTRIES) {
+            msg = "最多只能添加 ${SettingsShortcut.MAX_ENTRIES} 个，请先移除一个"
+            return
+        }
+        val prev = mimuOn
+        mimuOn = if (want) mimuOn + route else mimuOn - route
+        busy = busy + key
+        msg = ""
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                if (want) SettingsShortcut.add(SettingsShortcut.mimuEntry(route))
+                else SettingsShortcut.removeMimu(route)
+            }
+            if (!ok) mimuOn = prev
+            val realAfter = withContext(Dispatchers.IO) {
+                SettingsShortcut.read().filter { it.kind == SettingsShortcut.KIND_MIMU }
+                    .map { it.component }.toSet()
+            }
+            mimuOn = realAfter
+            val landed = if (want) route in realAfter else route !in realAfter
+            msg = when {
+                landed && want -> "已加入 $label · 下次进系统设置首页可见"
+                landed -> "已移出 $label"
+                !ok -> "写入失败：没有 Root 权限"
+                else -> "没写进去：系统属性未变更（检查 Root 授权或 SELinux）"
+            }
+            busy = busy - key
         }
     }
 
@@ -134,6 +181,12 @@ fun SettingsShortcutScreen(a: MainActivity) {
     val candidates = remember(apps, onSet, q) {
         apps.filter { it.first !in onSet && (q.isEmpty() || matches(it, q)) }
             .sortedBy { it.second.lowercase() }
+    }
+    val mimuList = remember(q) {
+        SettingsShortcut.MIMU_FEATURES.filter { f ->
+            q.isEmpty() || f.label.lowercase().contains(q) ||
+                f.desc.lowercase().contains(q) || f.route.lowercase().contains(q)
+        }
     }
 
     PageShell {
@@ -167,7 +220,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
                     )
                     Spacer(Modifier.weight(1f))
                     MxText(
-                        text = "${onSet.size} / ${SettingsShortcut.MAX_ENTRIES}",
+                        text = "${totalOn} / ${SettingsShortcut.MAX_ENTRIES}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = c.primary
@@ -175,7 +228,7 @@ fun SettingsShortcutScreen(a: MainActivity) {
                 }
                 Spacer(Modifier.height(4.dp))
                 MxText(
-                    text = "在系统设置首页显示所选应用；修改后重新进入系统设置即可看到。",
+                    text = "把常用应用和 MIMU Pro 功能挂到系统设置首页；修改后重新进入系统设置即可看到。",
                     fontSize = 11.sp,
                     color = c.onSurfaceVariantSummary
                 )
@@ -238,10 +291,38 @@ fun SettingsShortcutScreen(a: MainActivity) {
             )
         }
 
-        // ── 已加入 ──
-        SectionTitle("已加入（${onSet.size} / ${SettingsShortcut.MAX_ENTRIES}）")
+        // ── MIMU Pro 功能 ──
+        SectionTitle(if (q.isEmpty()) "MIMU Pro 功能（已加入 ${mimuOn.size}）" else "MIMU Pro 功能 · 搜索")
+        if (mimuList.isEmpty()) {
+            InfoCard("MIMU Pro 功能里没有匹配“${query.text}”的条目。")
+        } else {
+            LiquidCard(Modifier.fillMaxWidth()) {
+                mimuList.forEachIndexed { i, f ->
+                    if (i > 0) HxDivider()
+                    val key = "mimu:${f.route}"
+                    val checked = f.route in mimuOn
+                    val limit = !checked && totalOn >= SettingsShortcut.MAX_ENTRIES
+                    val writing = key in busy
+                    HxSwitchRow(
+                        title = f.label,
+                        summary = f.desc + when {
+                            writing -> " · 正在写入…"
+                            limit -> " · 已达 ${SettingsShortcut.MAX_ENTRIES} 个上限"
+                            checked -> " · 已显示在设置首页"
+                            else -> ""
+                        },
+                        checked = checked,
+                        enabled = !writing && !limit,
+                        onCheckedChange = { want -> toggleMimu(f.route, f.label, want) }
+                    )
+                }
+            }
+        }
+
+        // ── 已加入的外部应用 ──
+        SectionTitle("已加入的应用（${onSet.size} / ${SettingsShortcut.MAX_ENTRIES}）")
         if (addedApps.isEmpty()) {
-            InfoCard(if (q.isEmpty()) "还没有加入应用；在下方列表打开开关即可。" else "已加入里没有匹配“${query.text}”的应用。")
+            InfoCard(if (q.isEmpty()) "还没有加入外部应用；在下方列表打开开关即可。" else "已加入的应用里没有匹配“${query.text}”的应用。")
         } else {
             LiquidCard(Modifier.fillMaxWidth()) {
                 addedApps.forEachIndexed { i, pair ->
@@ -264,14 +345,14 @@ fun SettingsShortcutScreen(a: MainActivity) {
         if (refreshing && apps.isEmpty()) {
             InfoCard("正在加载应用列表…")
         } else if (candidates.isEmpty()) {
-            InfoCard(if (q.isEmpty()) "所有可添加的应用都已经加入。" else "没有找到与“${query.text}”匹配的应用。")
+            InfoCard(if (q.isEmpty()) "可添加的外部应用都已经加入。" else "没有找到与“${query.text}”匹配的应用。")
         } else {
             LiquidCard(Modifier.fillMaxWidth()) {
                 candidates.forEachIndexed { i, pair ->
                     if (i > 0) HxDivider()
                     val pkg = pair.first
                     val label = pair.second
-                    val limit = onSet.size >= SettingsShortcut.MAX_ENTRIES
+                    val limit = totalOn >= SettingsShortcut.MAX_ENTRIES
                     HxSwitchRow(
                         title = label,
                         summary = if (pkg in busy) "$pkg · 正在写入…"

@@ -53,13 +53,52 @@ object SettingsShortcut {
      */
     const val FILE = "/data/local/tmp/mimu_settings_entries.txt"
 
-    /** 一条注入项。component 只有 kind=activity 时才有意义。 */
+    /** 一条注入项。component 只有 kind=activity / kind=mimu 时才有意义。 */
     data class Entry(
         val pkg: String,
         val label: String,
         val kind: String,
         val component: String
     )
+
+    /** MIMU Pro 内部可加入「设置捷径」的页面。 */
+    data class MimuFeature(val route: String, val label: String, val desc: String)
+
+    const val KIND_MIMU = "mimu"
+    const val MIMU_PKG = "com.mimu.ui.pro"
+
+    /**
+     * 可加入设置首页快捷入口的 MIMU Pro 功能。
+     * 侧边栏已经是设置首页固定项，这里不再重复列出。
+     */
+    val MIMU_FEATURES: List<MimuFeature> = listOf(
+        MimuFeature("island", "灵动岛", "通知、媒体、充电与相机状态"),
+        MimuFeature("settings-search", "系统设置搜索", "悬浮搜索入口与独立搜索页"),
+        MimuFeature("shortcut", "设置捷径", "管理设置首页快捷入口"),
+        MimuFeature("perf", "性能选择", "三档性能模式与激进模式"),
+        MimuFeature("chargeboost", "快充加速", "提升充电速度 · 需 Root 权限"),
+        MimuFeature("cast", "无线投屏", "应用内搜索并连接设备"),
+        MimuFeature("root-console", "命令行", "执行系统命令与查看 Root 授权"),
+        MimuFeature("eyecare", "护眼模式", "全屏琥珀色护眼遮罩"),
+        MimuFeature("appearance", "界面风格", "切换手表版 / AI / MIMUX"),
+        MimuFeature("about", "关于", "版本、构建信息与开源致谢")
+    )
+
+    fun routeLabel(route: String): String =
+        MIMU_FEATURES.firstOrNull { it.route == route }?.label ?: route
+
+    fun mimuEntry(route: String): Entry = Entry(
+        pkg = MIMU_PKG,
+        label = routeLabel(route),
+        kind = KIND_MIMU,
+        component = route
+    )
+
+    /** 同一包名的外部应用只留一条；MIMU 功能按「包名 + 路由」各留一条。 */
+    fun sameIdentity(a: Entry, b: Entry): Boolean =
+        if (a.kind == KIND_MIMU || b.kind == KIND_MIMU)
+            a.kind == b.kind && a.pkg == b.pkg && a.component == b.component
+        else a.pkg == b.pkg
 
     /**
      * 读取当前配置（2026-11-29 重写：**只读系统属性**）。
@@ -88,7 +127,7 @@ object SettingsShortcut {
                 out.add(
                     Entry(
                         pkg = pkg,
-                        label = appLabel(pkg),
+                        label = if (kind == KIND_MIMU) routeLabel(component) else appLabel(pkg),
                         kind = kind,
                         component = component
                     )
@@ -167,12 +206,15 @@ object SettingsShortcut {
 
     fun add(e: Entry): Boolean {
         val cur = read().toMutableList()
-        cur.removeAll { it.pkg == e.pkg }   // 同一包只留一条，重复点就是"覆盖"
+        cur.removeAll { sameIdentity(it, e) }
         cur.add(e)
         return write(cur)
     }
 
-    fun remove(pkg: String): Boolean = write(read().filterNot { it.pkg == pkg })
+    fun remove(pkg: String): Boolean = write(read().filterNot { it.pkg == pkg && it.kind != KIND_MIMU })
+
+    fun removeMimu(route: String): Boolean =
+        write(read().filterNot { it.kind == KIND_MIMU && it.component == route })
 
     /**
      * 可选的候选应用：所有**有 launcher 入口**的已安装应用，排除自己。
@@ -211,7 +253,13 @@ object SettingsShortcut {
      * 失败返回 null（注入端会跳过这一条，绝不让异常冒到设置进程）。
      */
     fun intentOf(c: Context, e: Entry): Intent? = try {
-        if (e.kind == "activity" && e.component.contains('/')) {
+        if (e.kind == KIND_MIMU) {
+            Intent().apply {
+                setClassName(MIMU_PKG, "com.mimu.ui.pro.MainActivity")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("route", e.component)
+            }
+        } else if (e.kind == "activity" && e.component.contains('/')) {
             val p = e.component.split('/')
             Intent(Intent.ACTION_MAIN).apply {
                 setClassName(p[0], p[1].replace('$', '.'))
