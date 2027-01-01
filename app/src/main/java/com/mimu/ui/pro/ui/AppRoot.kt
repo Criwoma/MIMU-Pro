@@ -762,8 +762,10 @@ private fun BottomBar(
  *
  * 与官方 FloatingNavigationBar 完全分开实现：
  *   · 外层是 24dp 圆角实色胶囊 + 极细描边 + 轻阴影，背景强制 100% 不透明，无任何青音液态玻璃；
- *   · 内部每项是「图标 + 短标题」纵向排布，选中项有一块主色浅底胶囊并带缩放放大；
- *   · 按压 0.94 缩放、切换 220ms ease-out，和 MIMUX 整体动效一致。
+ *   · 内部每项是「图标 + 短标题」纵向排布，选中项有一块主色浅底胶囊；
+ *   · 动画与默认贴底分段底栏完全同款：选中胶囊 220ms ease-out 平滑滑动，
+ *     未选中项保持 0.98 缩放、按下缩到 0.97、松开回弹，选中项 1.0；
+ *   · 切换与按压节奏都直接复用 BottomBar 同一套 Animatable / UiMotion 参数。
  */
 @Composable
 private fun CustomFloatingDock(
@@ -784,61 +786,77 @@ private fun CustomFloatingDock(
             .background(surface)
             .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
     ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            groups.forEachIndexed { i, g ->
-                val on = i == tab
-                val press = remember { MutableInteractionSource() }
-                val pressed by press.collectIsPressedAsState()
-                val sc by animateFloatAsState(
-                    targetValue = if (pressed) 0.94f else if (on) 1.04f else 1f,
-                    animationSpec = UiMotion.press(),
-                    label = "customDockPress"
+        BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
+            val count = groups.size.coerceAtLeast(1)
+            val itemWidth = maxWidth / count
+            // 与默认贴底底栏同款：选中胶囊在选项卡切换时从旧位置平滑滑到新位置
+            val indicator = remember { Animatable(tab.toFloat()) }
+            LaunchedEffect(tab) {
+                indicator.animateTo(
+                    targetValue = tab.toFloat(),
+                    animationSpec = UiMotion.out(MotionSpec.STANDARD_MS.toInt())
                 )
-                val pillAlpha by animateFloatAsState(
-                    targetValue = if (on) 1f else 0f,
-                    animationSpec = UiMotion.out(MotionSpec.STANDARD_MS.toInt()),
-                    label = "customDockPill"
-                )
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(horizontal = 2.dp)
-                        .graphicsLayer {
-                            scaleX = sc
-                            scaleY = sc
-                        }
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(primary.copy(alpha = 0.13f * pillAlpha))
-                        .clickable(interactionSource = press, indication = null) { onTab(i) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+            }
+            // 底层：滑动的选中胶囊
+            Box(
+                Modifier
+                    .offset(x = itemWidth * indicator.value)
+                    .width(itemWidth)
+                    .fillMaxHeight()
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(primary.copy(alpha = 0.16f))
+            )
+            // 上层：图标 + 短标题（动画参数与默认贴底分段底栏一致）
+            Row(
+                Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                groups.forEachIndexed { i, g ->
+                    val on = i == tab
+                    val press = remember { MutableInteractionSource() }
+                    val pressed by press.collectIsPressedAsState()
+                    val sc by animateFloatAsState(
+                        targetValue = if (pressed) MotionSpec.PRESS_SCALE else if (on) 1f else 0.98f,
+                        animationSpec = UiMotion.press(),
+                        label = "customDockPress"
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = sc
+                                scaleY = sc
+                            }
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(interactionSource = press, indication = null) { onTab(i) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            painter = rememberVectorPainter(g.icon),
-                            contentDescription = g.short,
-                            modifier = Modifier.size(18.dp),
-                            colorFilter = ColorFilter.tint(
-                                if (on) primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Image(
+                                painter = rememberVectorPainter(g.icon),
+                                contentDescription = g.short,
+                                modifier = Modifier.size(18.dp),
+                                colorFilter = ColorFilter.tint(
+                                    if (on) primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
                             )
-                        )
-                        Spacer(Modifier.height(1.dp))
-                        BasicText(
-                            text = g.short,
-                            style = TextStyle(
-                                fontSize = 9.sp,
-                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (on) primary
-                                        else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            ),
-                            maxLines = 1
-                        )
+                            Spacer(Modifier.height(1.dp))
+                            BasicText(
+                                text = g.short,
+                                style = TextStyle(
+                                    fontSize = 9.sp,
+                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (on) primary
+                                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                ),
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
