@@ -1,10 +1,42 @@
 {
   "channel": "beta",
-  "announcement": "MIMU Pro 3.2.0 已发布：三套风格各自的设置向导已重做；系统增强新增「系统设置搜索」「设置捷径」选项卡；系统设置搜索可开启青音液态玻璃（默认关闭）并支持 3 秒无操作自动显现；外观可切换三套风格应用图标，升级默认使用手表适配版图标；公告弹窗已美化；灵动岛充电提示 3 秒后自动收起，快充按实际功率判定。",
-  "announcement_title": "3.2.0 更新公告",
-  "announcement_id": "mimu-3.2.0-release",
-  "announcement_updated_at": "2026-12-31",
-  "version": "3.2.0",
-  "versionCode": 44,
+  "announcement": "MIMU Pro Beta3.2.0 已重新上架：市场功能移入「设置 → 实验性」并加密码门；删除生效范围；三套设置向导动画优化；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新（无可用 Wi‑Fi 会提示，连接可用后自动补查），紧急更新改为比对云端全部紧急版本的版本号、内部版本号与发布日期。3.1.2 已撤下，本版起恢复 Beta 标识。",
+  "announcement_title": "Beta3.2.0 更新公告",
+  "announcement_id": "mimu-beta3.2.0-release",
+  "announcement_updated_at": "2027-01-01",
+  "announcement_link": "https://github.com/Criwoma/MIMU-Pro/releases/tag/Beta3.2.0",
+  "announcement_link_text": "查看 Beta3.2.0 发行说明",
+  "announcement_image": "https://criwoma.github.io/MIMU-Pro/assets/shots/home.png",
+  "announcements": [
+    {
+      "id": "mimu-beta3.2.0-release",
+      "title": "Beta3.2.0 更新公告",
+      "text": "MIMU Pro Beta3.2.0 已重新上架：市场功能移入「设置 → 实验性」并加密码门；删除生效范围；三套设置向导动画优化；公告卡片加宽，支持历史公告、链接与图片；启动时自动检查更新（无可用 Wi‑Fi 会提示，连接可用后自动补查），紧急更新改为比对云端全部紧急版本的版本号、内部版本号与发布日期。3.1.2 已撤下，本版起恢复 Beta 标识。",
+      "updated_at": "2027-01-01",
+      "link": "https://github.com/Criwoma/MIMU-Pro/releases/tag/Beta3.2.0",
+      "link_text": "查看 Beta3.2.0 发行说明",
+      "image": "https://criwoma.github.io/MIMU-Pro/assets/shots/home.png"
+    },
+    {
+      "id": "mimu-3.2.0-release",
+      "title": "3.2.0 更新公告",
+      "text": "MIMU Pro 3.2.0 已发布：三套风格各自的设置向导已重做；系统增强新增「系统设置搜索」「设置捷径」选项卡；系统设置搜索可开启青音液态玻璃（默认关闭）并支持 3 秒无操作自动显现；外观可切换三套风格应用图标，升级默认使用手表适配版图标；公告弹窗已美化；灵动岛充电提示 3 秒后自动收起，快充按实际功率判定。",
+      "updated_at": "2026-12-31",
+      "link": "",
+      "link_text": "",
+      "image": ""
+    },
+    {
+      "id": "mimu-3.1.2-beta-notice",
+      "title": "3.1.2 Beta 说明",
+      "text": "此版本仍为 Beta 测试版，版本号中漏加了 Beta 标识，特此说明。3.1.2 现已撤下，不再上传；请升级到 Beta3.2.0。",
+      "updated_at": "2026-12-27",
+      "link": "",
+      "link_text": "",
+      "image": ""
+    }
+  ],
+  "version": "Beta3.2.0",
+  "versionCode": 45,
   "beta": true
 }

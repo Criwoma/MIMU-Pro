@@ -2,6 +2,7 @@ package com.mimu.ui.pro.ui.wear
 
 import androidx.activity.compose.BackHandler
 import com.mimu.ui.pro.ui.rememberAppNavigation
+import com.mimu.ui.pro.ui.AnnouncementCenterScreen
 import com.mimu.ui.pro.ui.MARKET_SUBMIT_ROUTE
 import com.mimu.ui.pro.ui.MARKET_MINE_ROUTE
 
@@ -191,6 +192,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             r == "shortcut" -> WShortcut(a, back)
                             r == "mood" -> WMood(a, back)
                             r == "update" -> WUpdate(a, back)
+                            r == "announcements" -> AnnouncementCenterScreen(a)
                             // 这次补齐的六个：之前手表版没有，MIMUX 有 → 功能残缺
                             // ★ 2026-12-06：目录里的路由叫 "root-console"（FeatureCatalog），
                             //   以前只匹配了 "console"，于是「Root 控制台」点进去落到 WTool

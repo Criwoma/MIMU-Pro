@@ -73,16 +73,24 @@ fun UpdateScreen(a: MainActivity) {
         msg = ""
         release = null
         scope.launch {
-            val r = withContext(Dispatchers.IO) { UpdateChecker.latest(repo) }
-            checking = false
-            r.onSuccess { rel ->
-                release = rel
-                newer = UpdateChecker.isNewer(
+            val r = withContext(Dispatchers.IO) {
+                UpdateChecker.checkAll(
+                    repo,
                     BuildConfig.VERSION_NAME,
                     BuildConfig.VERSION_CODE,
-                    rel.tag,
-                    rel.versionCode
+                    com.mimu.ui.pro.core.AutoUpdate.installedAtMs(a)
                 )
+            }
+            checking = false
+            r.onSuccess { res ->
+                val rel = res.candidate ?: res.latest
+                if (rel == null) {
+                    msg = "云端还没有发行版"
+                    return@onSuccess
+                }
+                release = rel
+                // candidate 已综合全部发行版（含紧急更新的版本名、内部版本号与发布日期）
+                newer = res.candidate != null
                 com.mimu.ui.pro.core.UpdateMismatch.evaluate(rel)
                 showDialog = true          // ★ 检查完直接弹窗
             }.onFailure { e ->

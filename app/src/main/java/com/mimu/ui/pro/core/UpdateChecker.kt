@@ -78,7 +78,23 @@ object UpdateChecker {
          *       而那又多一个"要同步维护"的东西。
          *   一句话写在正文里，人一眼看得懂、机器一次字符串匹配就能认。
          */
-        val critical: Boolean = false
+        /** 是否「重要更新」（2026-12-04）。 */
+        val critical: Boolean = false,
+        /** GitHub Release 的发布时间（ISO 8601 原文）；用于紧急更新对比与展示。 */
+        val publishedAt: String = "",
+        /** 发布时间的毫秒时间戳（解析失败为 0）；用于与安装时间/其它紧急版本比较。 */
+        val publishedAtMs: Long = 0L
+    )
+
+    /** 云端公告条目（announcements 数组）；支持正文、链接与图片。 */
+    data class Announcement(
+        val id: String = "",
+        val title: String = "公告",
+        val text: String = "",
+        val updatedAt: String = "",
+        val link: String = "",
+        val linkText: String = "",
+        val image: String = ""
     )
 
     /**
@@ -98,7 +114,12 @@ object UpdateChecker {
         val announcement: String = "",
         val announcementTitle: String = "公告",
         val announcementId: String = "",
-        val announcementUpdatedAt: String = ""
+        val announcementUpdatedAt: String = "",
+        val announcementLink: String = "",
+        val announcementLinkText: String = "",
+        val announcementImage: String = "",
+        /** 云端保留的全部公告（含历史），顺序按云端数组原样（一般最新在前）。 */
+        val announcements: List<Announcement> = emptyList()
     ) {
         val isInternal: Boolean get() = channel == "internal"
         val channelLabel: String
@@ -164,15 +185,40 @@ object UpdateChecker {
         Result.failure(t)
     }
 
-    private fun parseConfig(o: JSONObject): Config = Config(
-        channel = o.optString("channel", "public"),
-        note = o.optString("note", ""),
-        passwordHash = o.optString("password_hash", ""),
-        announcement = o.optString("announcement", ""),
-        announcementTitle = o.optString("announcement_title", "公告").ifBlank { "公告" },
-        announcementId = o.optString("announcement_id", ""),
-        announcementUpdatedAt = o.optString("announcement_updated_at", "")
-    )
+    private fun parseConfig(o: JSONObject): Config {
+        val list = ArrayList<Announcement>()
+        o.optJSONArray("announcements")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val text = item.optString("text", item.optString("content", "")).trim()
+                if (text.isEmpty()) continue
+                list.add(
+                    Announcement(
+                        id = item.optString("id", "").trim().ifBlank { "notice-${i + 1}" },
+                        title = item.optString("title", "公告").trim().ifBlank { "公告" },
+                        text = text,
+                        updatedAt = item.optString("updated_at", item.optString("date", "")).trim(),
+                        link = item.optString("link", item.optString("url", "")).trim(),
+                        linkText = item.optString("link_text", item.optString("linkText", "")).trim(),
+                        image = item.optString("image", item.optString("image_url", item.optString("img", ""))).trim()
+                    )
+                )
+            }
+        }
+        return Config(
+            channel = o.optString("channel", "public"),
+            note = o.optString("note", ""),
+            passwordHash = o.optString("password_hash", ""),
+            announcement = o.optString("announcement", ""),
+            announcementTitle = o.optString("announcement_title", "公告").ifBlank { "公告" },
+            announcementId = o.optString("announcement_id", ""),
+            announcementUpdatedAt = o.optString("announcement_updated_at", ""),
+            announcementLink = o.optString("announcement_link", o.optString("announcement_url", "")).trim(),
+            announcementLinkText = o.optString("announcement_link_text", "").trim(),
+            announcementImage = o.optString("announcement_image", o.optString("announcement_img", "")).trim(),
+            announcements = list
+        )
+    }
 
     /** 单端点读取 update.json。 */
     private fun fetchConfig(base: String, path: String): Config {
@@ -231,43 +277,136 @@ object UpdateChecker {
      * @param repo "owner/repo"
      * @return Result.success(Release) 或 failure(带中文原因的异常)
      */
-    fun latest(repo: String): Result<Release> = try {
+    /** 一次「全量更新检查」的结论：最新版、紧急更新、是否命中以及全部发行版。 */
+    data class CheckResult(
+        val latest: Release?,
+        val urgent: Release?,
+        val releases: List<Release>,
+        /** 云端所有发行版里，综合版本名 / 内部版本号 / 紧急更新 / 发布日期算出的最该提示的一版。 */
+        val candidate: Release?
+    )
+
+    /**
+     * 拉取仓库中所有发行版（最多一页 100 条），不做"只取最新"的截断。
+     * 这样紧急更新比对可以拿到云端全部紧急版本，而不是只看最新版有没有标记。
+     */
+    fun allReleases(repo: String): Result<List<Release>> = try {
         val path = repo.trim().trimEnd('/')
         require(path.contains('/')) { "仓库要写成 owner/repo" }
-
         var last: Throwable? = null
+        var out: Result<List<Release>>? = null
         for (base in API_BASES) {
             try {
-                return Result.success(fetchLatest(base, path))
+                out = Result.success(fetchAllReleases(base, path))
+                break
             } catch (t: Throwable) {
                 last = t
                 Log.w(TAG, "端点失败 " + base + " : " + t.message)
             }
         }
-        Result.failure(
+        out ?: Result.failure(
             IllegalStateException(
                 "所有线路都连不上（最后一条：" + (last?.message ?: "未知") + "），请检查网络后重试"
             )
         )
     } catch (t: Throwable) {
-        Log.w(TAG, "latest fail: ${t.message}")
+        Log.w(TAG, "allReleases fail: ${t.message}")
         Result.failure(
             if (t is IllegalArgumentException) t
             else IllegalStateException("网络请求失败：${t.message ?: t.javaClass.simpleName}")
         )
     }
 
-    /** 单端点拉取，失败时抛异常由上层换下一个端点。 */
-    private fun fetchLatest(base: String, path: String): Release {
-        // ★ 2026-11-28 需求「读所有版本，然后找出最新的」：
-        //   一页 100 条基本等于"全部"（GitHub 单页上限就是 100）。拿回来之后
-        //   用版本比较器挑最大的那个，而不是信任接口顺序。
+    /** 拉取最新 release（保留旧调用；内部从全部发行版里按版本比较器挑最新）。 */
+    fun latest(repo: String): Result<Release> = allReleases(repo).mapCatching { list ->
+        pickNewest(list) ?: throw IllegalStateException("仓库里还没有发行版")
+    }
+
+    /**
+     * 全量更新检查：
+     *   · latest  = 云端版本号最大的发行版；
+     *   · urgent  = 云端所有带「此版本为重要更新」的发行版里，比本机新（版本名/内部版本号/发布日期）的
+     *               最新紧急版本；
+     *   · candidate = 所有发行版里最该提示本机升级的一版（包含普通新版与紧急更新）。
+     */
+    fun checkAll(
+        repo: String,
+        localName: String,
+        localCode: Int,
+        installedAtMs: Long = 0L
+    ): Result<CheckResult> = allReleases(repo).map { list ->
+        val sorted = list.sortedWith(descendingReleaseComparator())
+        val latest = sorted.firstOrNull()
+        val urgentList = sorted.filter { it.critical }
+        val urgent = pickUrgent(sorted, localName, localCode, installedAtMs)
+        val candidate = sorted.firstOrNull {
+            isReleaseApplicable(it, localName, localCode, installedAtMs)
+        } ?: urgent
+        Log.i(
+            TAG,
+            "紧急更新比对：云端共 ${list.size} 个版本，其中紧急 ${urgentList.size} 个；本机 $localName ($localCode)"
+        )
+        urgentList.forEach {
+            Log.i(
+                TAG,
+                "紧急候选 ${it.tag} versionCode=${it.versionCode ?: 0} 发布日期=${it.publishedAt.ifBlank { "未知" }}"
+            )
+        }
+        if (urgent != null) {
+            Log.i(
+                TAG,
+                "激活紧急更新：${urgent.tag} (versionCode=${urgent.versionCode ?: 0}, 发布日期=${urgent.publishedAt.ifBlank { "未知" }})"
+            )
+        } else {
+            Log.i(TAG, "紧急更新比对结果：当前没有比本机更新的紧急版本")
+        }
+        CheckResult(latest = latest, urgent = urgent, releases = sorted, candidate = candidate)
+    }
+
+    private fun pickNewest(list: List<Release>): Release? =
+        list.sortedWith(descendingReleaseComparator()).firstOrNull()
+
+    private fun pickUrgent(
+        sorted: List<Release>,
+        localName: String,
+        localCode: Int,
+        installedAtMs: Long
+    ): Release? = sorted.firstOrNull {
+        it.critical && isReleaseApplicable(it, localName, localCode, installedAtMs)
+    }
+
+    /** 云端某一版是否应提示本机更新：版本名/内部版本号命中，或同版本重新发布且发布日期晚于安装时间。 */
+    private fun isReleaseApplicable(
+        r: Release,
+        localName: String,
+        localCode: Int,
+        installedAtMs: Long
+    ): Boolean {
+        val remoteName = r.tag.ifBlank { r.name }
+        if (UpdateJudge.isUpdateAvailable(localName, localCode, remoteName, r.versionCode)) return true
+        val sameVersion = UpdateJudge.compare(localName, localCode, remoteName, r.versionCode) == 0
+        return sameVersion && r.publishedAtMs > 0L && r.publishedAtMs > installedAtMs
+    }
+
+    /** 排序规则：版本名+内部版本号优先，其次发布日期（降序）。 */
+    private fun descendingReleaseComparator(): Comparator<Release> = Comparator { a, b ->
+        val aName = a.tag.ifBlank { a.name }
+        val bName = b.tag.ifBlank { b.name }
+        // UpdateJudge.compare(local=b, remote=a) > 0 表示 a 更新
+        val versionCmp = UpdateJudge.compare(bName, b.versionCode ?: 0, aName, a.versionCode)
+        if (versionCmp != 0) return@Comparator -versionCmp
+        val codeCmp = (b.versionCode ?: 0).compareTo(a.versionCode ?: 0)
+        if (codeCmp != 0) return@Comparator codeCmp
+        b.publishedAtMs.compareTo(a.publishedAtMs)
+    }
+
+    /** 单端点拉取全部发行版，失败时抛异常由上层换下一个端点。 */
+    private fun fetchAllReleases(base: String, path: String): List<Release> {
         val conn = (URL(base + "/repos/" + path + "/releases?per_page=100")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 5_000
             readTimeout = 7_000
-            // ★ UA 必须带：GitHub 对没有 User-Agent 的 API 请求直接 403
             setRequestProperty("User-Agent", "MIMUPro-UpdateChecker")
             setRequestProperty("Accept", "application/vnd.github+json")
         }
@@ -280,77 +419,63 @@ object UpdateChecker {
             }
 
             val text = conn.inputStream.bufferedReader().use { it.readText() }
-            // ★★ 2026-11-28 关键修复：**不能只取第一条**。
-            //
-            //   反馈「应用更新里找到的永远是 1.0 Beta1」。原因：
-            //   仓库里现在有两个发行版（v1.0-beta1 与 Beta2.1），而
-            //   `/releases` 返回的顺序**不保证是版本从新到旧**（实测 v1.0-beta1 排在前面），
-            //   老代码 `break` 在第一条，于是永远只看到旧的那个。
-            //
-            //   现在把整页都读出来，用我们自己的版本比较器挑**最大**的那个：
-            //   谁大选谁，跟接口顺序彻底解耦。draft 仍然跳过。
             val arr = org.json.JSONArray(text)
-            var o: JSONObject? = null
-            var bestTag = ""
-            var bestName = ""
-            var bestBody = ""
-            var bestCode: Int? = null
+            val out = ArrayList<Release>()
             for (i in 0 until arr.length()) {
                 val it = arr.optJSONObject(i) ?: continue
                 if (it.optBoolean("draft", false)) continue
                 val tag = it.optString("tag_name", "").ifBlank { it.optString("name", "") }
-                val name = it.optString("name", tag)
+                val name = it.optString("name", tag).ifBlank { tag }
                 val body = it.optString("body", "")
                 val code = UpdateJudge.parseReleaseVersionCode(tag, name, body)
-                if (o == null || isNewer(bestTag, bestCode ?: 0, tag, code)) {
-                    o = it
-                    bestTag = tag
-                    bestName = name
-                    bestBody = body
-                    bestCode = code
-                }
-            }
-            if (o == null) throw IllegalStateException("仓库里还没有发行版")
-
-            val tag = o.optString("tag_name", "").ifBlank { bestName.ifBlank { bestTag } }
-            val relName = o.optString("name", tag).ifBlank { bestName.ifBlank { tag } }
-            val body = o.optString("body", "").ifBlank { bestBody }
-            val releaseVersionCode = UpdateJudge.parseReleaseVersionCode(tag, relName, body) ?: bestCode
-            var apkUrl = ""
-            var apkName = ""
-            var apkSize = 0L
-            val assets = o.optJSONArray("assets")
-            if (assets != null) {
-                for (i in 0 until assets.length()) {
-                    val a = assets.optJSONObject(i) ?: continue
-                    val n = a.optString("name", "")
-                    if (n.endsWith(".apk", ignoreCase = true)) {
-                        apkUrl = a.optString("browser_download_url", "")
-                        apkName = n
-                        apkSize = a.optLong("size", 0L)
-                        break
+                val publishedAt = it.optString("published_at", "")
+                var apkUrl = ""
+                var apkName = ""
+                var apkSize = 0L
+                val assets = it.optJSONArray("assets")
+                if (assets != null) {
+                    for (ai in 0 until assets.length()) {
+                        val a = assets.optJSONObject(ai) ?: continue
+                        val n = a.optString("name", "")
+                        if (n.endsWith(".apk", ignoreCase = true)) {
+                            apkUrl = a.optString("browser_download_url", "")
+                            apkName = n
+                            apkSize = a.optLong("size", 0L)
+                            break
+                        }
                     }
                 }
+                out.add(
+                    Release(
+                        tag = tag,
+                        name = name,
+                        pageUrl = it.optString("html_url", ""),
+                        notes = body,
+                        apkUrl = apkUrl,
+                        apkName = apkName,
+                        apkSize = apkSize,
+                        versionCode = code,
+                        critical = body.contains(CRITICAL_TAG, ignoreCase = true),
+                        publishedAt = publishedAt,
+                        publishedAtMs = parseIsoTime(publishedAt)
+                    )
+                )
             }
-
-            val bodyText = body
-            return Release(
-                tag = tag,
-                name = relName,
-                pageUrl = o.optString("html_url", ""),
-                notes = bodyText,
-                apkUrl = apkUrl,
-                apkName = apkName,
-                apkSize = apkSize,
-                versionCode = releaseVersionCode,
-                // ★ 2026-12-04：重要更新标记。
-                //   只认**最新那个**发行版里的这句话 —— 更旧的版本即使标了重要，
-                //   也已经被新版本覆盖（拉取时先按版本号取最大，见 fetchLatest 注释）。
-                critical = bodyText.contains(CRITICAL_TAG, ignoreCase = true)
-            )
+            if (out.isEmpty()) throw IllegalStateException("仓库里还没有发行版")
+            return out
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun parseIsoTime(s: String): Long = try {
+        if (s.isBlank()) 0L else {
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+            fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            fmt.parse(s)?.time ?: 0L
+        }
+    } catch (_: Throwable) {
+        0L
     }
 
     /**

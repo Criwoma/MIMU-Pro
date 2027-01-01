@@ -9,6 +9,7 @@
 
     <!-- 天气卡片：ipapi.co 取城市 + open-meteo 取温度（见 core/Weather.kt） -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!--
       ★ 2026-11-29：读「下载」里的 .mimu-theme / .json 需要它。
       没有它就只能靠系统选择器（content:// 授权）—— 手表上那个体验太差。

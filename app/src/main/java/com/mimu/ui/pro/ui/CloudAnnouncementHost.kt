@@ -40,20 +40,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.center.ThemeCenter
 import com.mimu.ui.pro.core.CloudAnnouncement
 
 /**
- * CloudAnnouncementHost —— 云端实时公告浮层（2026-12-31 美化重做）。
+ * CloudAnnouncementHost —— 云端实时公告浮层（2027-01-01 加宽 + 图片/链接 + 全部公告入口）。
  *
- * 公告来自 update.json，MainActivity 在前台每 20 秒刷新一次；
+ * 公告来自官方网站 announcement.json，MainActivity 在前台每 20 秒刷新一次；
  * 云端正文变化会产生新身份并立即重新弹出。点「知道了」只静音当前这一条。
  *
  * 美化要点：
  * - 使用全屏遮罩 + 完全不透明的卡片底色（主题 surface 带透明度，直接铺会透出底下的设置向导文字，
  *   造成“公告和页面内容重叠”的观感）；
- * - 顶部图标徽章 + 标题 + 可滚动正文 + 更新时间层次清晰；
- * - 限制在 184×224dp 表盘内完整显示，正文过长时仅在正文区域滚动。
+ * - 2027-01-01：公告卡片加宽到接近整屏（左右只留 3dp），支持显示公告图片、外部链接与「全部公告」入口；
+ * - 顶部图标徽章 + 标题 + 可滚动正文 + 更新时间层次清晰。
  */
 @Composable
 fun CloudAnnouncementHost(ctx: Context) {
@@ -65,6 +66,10 @@ fun CloudAnnouncementHost(ctx: Context) {
     val theme = remember(themeId, themeVersion) { ThemeCenter.current(ctx) }
     val cardBg = theme.surface.copy(alpha = 1f)
     val cardShape = RoundedCornerShape(22.dp)
+    val openAll: () -> Unit = {
+        CloudAnnouncement.dismiss(ctx, notice)
+        (ctx as? MainActivity)?.requestRoute("announcements")
+    }
 
     Dialog(
         onDismissRequest = { CloudAnnouncement.dismiss(ctx, notice) },
@@ -79,7 +84,8 @@ fun CloudAnnouncementHost(ctx: Context) {
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.62f))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                // 加宽：左右只留 3dp，比原来的 10dp 宽出 14dp（约 18px）
+                .padding(horizontal = 3.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -88,7 +94,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                     .clip(cardShape)
                     .background(cardBg)
                     .border(1.dp, theme.primary.copy(alpha = 0.22f), cardShape)
-                    .padding(horizontal = 12.dp, vertical = 11.dp)
+                    .padding(horizontal = 11.dp, vertical = 10.dp)
             ) {
                 // 顶部：渐变徽章 + 云端公告 / 标题
                 Row(
@@ -97,7 +103,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                 ) {
                     Box(
                         Modifier
-                            .size(32.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
@@ -106,7 +112,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(Modifier.size(18.dp)) {
+                        Canvas(Modifier.size(17.dp)) {
                             val w = size.width
                             val h = size.height
                             // 简洁的公告喇叭图形
@@ -128,7 +134,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                             )
                         }
                     }
-                    Spacer(Modifier.width(9.dp))
+                    Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         BasicText(
                             text = "云端公告",
@@ -153,22 +159,30 @@ fun CloudAnnouncementHost(ctx: Context) {
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(7.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(theme.onSurface.copy(alpha = 0.08f))
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(7.dp))
 
-                // 正文：仅在正文区域滚动，避免撑出表盘
+                // 正文区：图片 + 文本一起滚动，避免撑出表盘
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 84.dp)
+                        .heightIn(max = if (notice.image.isNotBlank()) 150.dp else 112.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
+                    AnnouncementImage(
+                        url = notice.image,
+                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                        corner = 12
+                    )
+                    if (notice.image.isNotBlank()) {
+                        // 图片下载失败时 AnnouncementImage 不占位，这里也不需要额外间距
+                    }
                     BasicText(
                         text = notice.text,
                         modifier = Modifier.fillMaxWidth(),
@@ -181,8 +195,19 @@ fun CloudAnnouncementHost(ctx: Context) {
                     )
                 }
 
-                if (notice.updatedAt.isNotBlank()) {
+                if (notice.link.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
+                    AnnouncementLinkPill(
+                        ctx = ctx,
+                        url = notice.link,
+                        label = notice.linkText.ifBlank { "查看详情" },
+                        accent = theme.primary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (notice.updatedAt.isNotBlank()) {
+                    Spacer(Modifier.height(5.dp))
                     BasicText(
                         text = "更新于 ${notice.updatedAt}",
                         style = TextStyle(
@@ -192,29 +217,53 @@ fun CloudAnnouncementHost(ctx: Context) {
                         maxLines = 1
                     )
                 }
-                Spacer(Modifier.height(9.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(33.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(theme.primary, theme.primary.copy(alpha = 0.82f))
-                            )
-                        )
-                        .clickable { CloudAnnouncement.dismiss(ctx, notice) },
-                    contentAlignment = Alignment.Center
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)
                 ) {
-                    BasicText(
-                        text = "知道了",
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
-                        ),
-                        maxLines = 1
-                    )
+                    Box(
+                        Modifier
+                            .weight(0.85f)
+                            .height(33.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(theme.onSurface.copy(alpha = 0.08f))
+                            .clickable { openAll() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BasicText(
+                            text = "全部公告",
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = theme.onSurface
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(33.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(theme.primary, theme.primary.copy(alpha = 0.82f))
+                                )
+                            )
+                            .clickable { CloudAnnouncement.dismiss(ctx, notice) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BasicText(
+                            text = "知道了",
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

@@ -28,6 +28,17 @@ object UpdateMismatch {
 
     fun promptText(r: UpdateChecker.Release): String {
         val remoteName = r.tag.ifBlank { r.name }.ifBlank { "未知版本" }
+        val mismatch = UpdateJudge.isNameMismatchWithNewerCode(
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE,
+            remoteName,
+            r.versionCode
+        )
+        if (!mismatch) {
+            return "检测到新版本「$remoteName」（VersionCode ${r.versionCode ?: 0}），" +
+                    "当前版本为「${BuildConfig.VERSION_NAME}」（VersionCode ${BuildConfig.VERSION_CODE}）。" +
+                    "是否立即更新？"
+        }
         return "检测到云端版本「$remoteName」（VersionCode ${r.versionCode ?: 0}）高于本机版本" +
                 "「${BuildConfig.VERSION_NAME}」（VersionCode ${BuildConfig.VERSION_CODE}），" +
                 "但应用版本名称不一致。是否立即更新？"
@@ -36,22 +47,27 @@ object UpdateMismatch {
     private fun keyOf(r: UpdateChecker.Release): String =
         r.tag.ifBlank { r.name } + ":" + (r.versionCode ?: 0)
 
-    /** 评估一次云端发行版；满足「版本名不同 + 内部版本号更高」即挂起弹窗。 */
-    fun evaluate(r: UpdateChecker.Release) {
-        val code = r.versionCode ?: return
-        val mismatch = UpdateJudge.isNameMismatchWithNewerCode(
-            BuildConfig.VERSION_NAME,
-            BuildConfig.VERSION_CODE,
-            r.tag.ifBlank { r.name },
-            code
-        )
-        if (!mismatch) return
+    /** 直接挂起一条更新提示（启动自动检查、全量/紧急更新比对使用）。 */
+    fun offer(r: UpdateChecker.Release) {
         val key = keyOf(r)
         if (key == dismissedKey) return
         val cur = pending.value
         if (cur == null || keyOf(cur) != key) {
             pending.value = r
         }
+    }
+
+    /** 评估一次云端发行版；满足「版本名/内部版本号更新」即挂起弹窗。 */
+    fun evaluate(r: UpdateChecker.Release) {
+        val remoteName = r.tag.ifBlank { r.name }
+        val available = UpdateJudge.isUpdateAvailable(
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE,
+            remoteName,
+            r.versionCode
+        )
+        if (!available) return
+        offer(r)
     }
 
     fun dismiss() {
@@ -62,6 +78,8 @@ object UpdateMismatch {
     /** 启动/回前台时后台拉一次最新版本；带 10 分钟节流，避免频繁请求 GitHub。 */
     fun checkAsync(c: Context) {
         val app = c.applicationContext
+        // 启动自动更新规定：没有可用 Wi-Fi 不请求更新接口，由 AutoUpdate 提示并等待 WiFi
+        if (!AutoUpdate.hasUsableWifi(app)) return
         val prefs = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val last = prefs.getLong(K_LAST, 0L)
@@ -73,8 +91,17 @@ object UpdateMismatch {
             .ifBlank { "Criwoma/MIMU-Pro" }
         Thread({
             try {
-                UpdateChecker.latest(repo).onSuccess { rel ->
-                    Handler(Looper.getMainLooper()).post { evaluate(rel) }
+                UpdateChecker.checkAll(
+                    repo,
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                    AutoUpdate.installedAtMs(app)
+                ).onSuccess { result ->
+                    // 全量比对：包含所有紧急版本与普通发行版的版本名/内部版本号/发布日期
+                    val candidate = result.candidate ?: result.urgent
+                    Handler(Looper.getMainLooper()).post {
+                        candidate?.let { evaluate(it) }
+                    }
                 }
             } catch (_: Throwable) {
             } finally {

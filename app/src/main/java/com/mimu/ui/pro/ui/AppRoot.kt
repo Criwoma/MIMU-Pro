@@ -212,6 +212,7 @@ const val R_APPEARANCE = "appearance"
 private const val R_SHORTCUT = "shortcut"
 private const val R_MOOD = "mood"
 private const val R_UPDATE = "update"
+const val R_ANNOUNCEMENTS = "announcements"
 
 // —— 从 tab 降级成子页的两个入口 ——
 private const val R_PERF = "perf"
@@ -252,6 +253,7 @@ private fun routeTitle(r: String): String = when (r) {
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
     R_UPDATE -> "应用更新"
+    R_ANNOUNCEMENTS -> "云端公告"
     R_WEATHER -> "天气"
     R_TORCH -> "手电筒"
     R_TIMER -> "计时"
@@ -511,6 +513,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)
                         R_UPDATE -> UpdateScreen(a)
+                        R_ANNOUNCEMENTS -> AnnouncementCenterScreen(a)
                         }
                     } else {
                         // ★ 2026-11-20：设置已经是一个独立 tab，但它不是「功能清单」，

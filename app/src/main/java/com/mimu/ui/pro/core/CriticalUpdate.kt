@@ -70,7 +70,7 @@ object CriticalUpdate {
         val p = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val tag = p.getString(K_CRIT_TAG, null)?.takeIf { it.isNotBlank() } ?: return null
         val code = p.getInt(K_CRIT_CODE, 0).takeIf { it > 0 }
-        if (!UpdateChecker.isNewer(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, tag, code)) {
+        if (!UpdateJudge.isUpdateAvailable(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, tag, code)) {
             // 已经装上新版：缓存作废，别让旧锁继续挡着
             p.edit()
                 .remove(K_CRIT_TAG).remove(K_CRIT_CODE).remove(K_CRIT_NAME).remove(K_CRIT_URL)
@@ -122,6 +122,8 @@ object CriticalUpdate {
      */
     fun checkAsync(c: Context, onResult: (UpdateChecker.Release?) -> Unit = {}) {
         val app = c.applicationContext
+        // 与启动自动更新一致：只有可用 Wi-Fi 才检查；没有 Wi-Fi 时由 AutoUpdate 弹系统提示并等待恢复
+        if (!AutoUpdate.hasUsableWifi(app)) return
         val prefs = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val last = prefs.getLong(K_LAST_CHECK, 0L)
@@ -141,21 +143,25 @@ object CriticalUpdate {
         prefs.edit().putLong(K_LAST_CHECK, now).apply()
 
         Thread {
-            val release = runCatching {
-                UpdateChecker.latest(repo(app)).getOrNull()
+            val result = runCatching {
+                UpdateChecker.checkAll(
+                    repo(app),
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                    AutoUpdate.installedAtMs(app)
+                ).getOrNull()
             }.getOrNull()
 
-            val need = release != null &&
-                    release.critical &&
-                    UpdateChecker.isNewer(
-                        BuildConfig.VERSION_NAME,
-                        BuildConfig.VERSION_CODE,
-                        release.tag,
-                        release.versionCode
-                    )
-            if (release != null && !need) UpdateMismatch.evaluate(release)
+            // 2027-01-01：紧急更新不再只看「最新版是否带重要更新标记」。
+            // checkAll 会把云端所有紧急版本列出来，逐个对比版本名、内部版本号、发布日期，
+            // 选出比本机新的那个；日志里会输出「激活紧急更新」记录。
+            val urgent = result?.urgent
+            val candidate = result?.candidate
+            if (candidate != null) {
+                Handler(Looper.getMainLooper()).post { UpdateMismatch.evaluate(candidate) }
+            }
 
-            pending = if (need) release else null
+            pending = urgent
             checked = true
             // 落盘：下次冷启动要能同步判断出"该不该锁"
             saveCache(app, pending)
@@ -174,7 +180,7 @@ object CriticalUpdate {
      */
     fun blocked(c: Context): Boolean {
         pending?.let {
-            return UpdateChecker.isNewer(
+            return UpdateJudge.isUpdateAvailable(
                 BuildConfig.VERSION_NAME,
                 BuildConfig.VERSION_CODE,
                 it.tag,

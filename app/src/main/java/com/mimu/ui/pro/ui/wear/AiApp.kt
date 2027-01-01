@@ -2,6 +2,7 @@ package com.mimu.ui.pro.ui.wear
 
 import androidx.activity.compose.BackHandler
 import com.mimu.ui.pro.ui.rememberAppNavigation
+import com.mimu.ui.pro.ui.AnnouncementCenterScreen
 import com.mimu.ui.pro.ui.MARKET_SUBMIT_ROUTE
 import com.mimu.ui.pro.ui.MARKET_MINE_ROUTE
 import com.mimu.ui.pro.ui.UiMotion
@@ -197,6 +198,7 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     "shortcut" -> WShortcut(a, back)
                     "mood" -> WMood(a, back)
                     "update" -> WUpdate(a, back)
+                    "announcements" -> AnnouncementCenterScreen(a)
                     // 补齐的六个（之前 AI 版直接落到 WTool 占位页）
 // Shared screens use one restrained motion system.
                     //   （见文件末尾那两个包装），只是 `when` 里忘了接，

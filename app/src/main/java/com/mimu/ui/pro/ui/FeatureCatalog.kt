@@ -131,11 +131,13 @@ object Catalog {
         key = "settings",
         title = "设置",
         short = "设置",
-        summary = "关于 · 设置向导 · 更新 · 实验性",
+        summary = "关于 · 云端公告 · 设置向导 · 更新 · 实验性",
         icon = Icons.Rounded.Settings,
         items = listOf(
             // 关于 + 诊断已经合成一页，不再拆成两个 Feature
             Feature("about", "关于", "版本 · 运行状态 · 致谢", Icons.Rounded.Info),
+            // 2027-01-01：查看云端全部公告（保留历史公告，支持链接/图片）
+            Feature("announcements", "云端公告", "查看云端全部公告 · 支持链接与图片", Icons.Rounded.Notifications),
             // 2026-12-31 重做：设置向导v2，对外仍显示「设置向导」
             Feature("guide", "设置向导", "四步完成初始化与权限检查", Icons.Rounded.Info),
             // 2026-11-20 新增：GitHub Releases 更新检查

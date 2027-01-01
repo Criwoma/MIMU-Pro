@@ -40,6 +40,18 @@ object UpdateJudge {
         return (remoteCode ?: 0).compareTo(localCode)
     }
 
+    /**
+     * 是否应提示更新：版本名+内部版本号判定更新，或版本名不一致但远端内部版本号更高。
+     * 后者覆盖 Beta/正式同一核心版本的改名发布（例如 3.2.0 → Beta3.2.0 且 versionCode 更高）。
+     */
+    fun isUpdateAvailable(
+        localName: String,
+        localCode: Int,
+        remoteName: String,
+        remoteCode: Int?
+    ): Boolean = isNewer(localName, localCode, remoteName, remoteCode) ||
+        isNameMismatchWithNewerCode(localName, localCode, remoteName, remoteCode)
+
     /** 版本名不同、但远端内部版本号更高（需要弹出「版本不匹配但内部版本更高」更新确认）。 */
     fun isNameMismatchWithNewerCode(
         localName: String,

@@ -208,6 +208,8 @@ class MainActivity : ComponentActivity() {
         //   下一次冷启动「强制更新锁」就能同步读到（见 CriticalUpdate.cached）。
         //   失败静默 —— 网络问题不能把应用锁死。
         com.mimu.ui.pro.core.CriticalUpdate.checkAsync(this)
+        // ★ 2027-01-01：启动自动检查更新（仅可用 Wi-Fi；无 Wi-Fi 弹系统提示并等 WiFi 恢复后再查）
+        com.mimu.ui.pro.core.AutoUpdate.start(this)
         // 云端公告状态初始化（实际拉取在 onResume 启动前台轮询）
         com.mimu.ui.pro.core.CloudAnnouncement.init(this)
         // 版本名不一致但云端内部版本号更高 → 弹出更新确认（是/否）
@@ -512,6 +514,11 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         announcementHandler.removeCallbacks(announcementPoll)
+    }
+
+    override fun onDestroy() {
+        com.mimu.ui.pro.core.AutoUpdate.stop(this)
+        super.onDestroy()
     }
 
     /** 两套界面共用的唯一切换入口：写偏好 + 同步系统侧属性 + 触发重组。 */
