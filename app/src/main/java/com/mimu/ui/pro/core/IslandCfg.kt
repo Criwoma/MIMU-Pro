@@ -46,6 +46,13 @@ object IslandCfg {
     const val P_PERF_MODE = "persist.mimupro.perf_mode"
     /** 2027-01-01：激进模式安全提醒总开关（1=开启，0=关闭；关闭后不再弹任何故障提醒）。 */
     const val P_PERF_ALERT = "persist.mimupro.perf_alert"
+    /** 2027-01-01：灵动岛浅色主题（独立开关，默认关）。 */
+    const val P_LIGHT = "persist.mimupro.island_light"
+    /** 2027-01-01：灵动岛青音液态玻璃（独立开关，默认关；开启后覆盖深色/浅色材质）。 */
+    const val P_QYIN = "persist.mimupro.island_qyin"
+    /** 2027-01-01：应用排除列表（逗号分隔；SystemUI 读不到 App 私有目录，落共享文件）。 */
+    const val P_EXCLUDE = "persist.mimupro.island_exclude"
+    const val EXCLUDE_FILE = "/data/local/tmp/mimu_island_exclude.txt"
 
     const val DEF_ON = 1
     const val DEF_MAX = 3
@@ -113,8 +120,10 @@ object IslandCfg {
      *   2 纯背景  —— 只用背景图，不带暗色蒙版（图亮时字可能看不清，使用者自选）
      */
     const val DEF_BG_MODE = 1
-    /** 默认关闭：行为改变需要使用者主动打开，不默认改变现有习惯。 */
-    const val DEF_HIDE_FG = 0
+    /** 默认开启：正在使用对应应用时，不在岛上重复显示它自己的通知/媒体。 */
+    const val DEF_HIDE_FG = 1
+    const val DEF_LIGHT = 0
+    const val DEF_QYIN = 0
     const val MIN_BG_MODE = 0
     const val MAX_BG_MODE = 2
 
@@ -159,7 +168,10 @@ object IslandCfg {
         val bgPath: String = BG_FILE,
         val hideFg: Boolean = false,
         val itemExpDp: Int = DEF_ITEM_X,
-        val autoHideSec: Int = DEF_AUTO_HIDE
+        val autoHideSec: Int = DEF_AUTO_HIDE,
+        val light: Boolean = false,
+        val qyinGlass: Boolean = false,
+        val excluded: Set<String> = emptySet()
     )
 
     /** 反射拿隐藏 API，任何失败都回落到默认值，绝不抛给宿主进程。 */
@@ -194,6 +206,24 @@ object IslandCfg {
         hideFg = intProp(P_HIDE_FG, DEF_HIDE_FG, 0, 1) == 1,
         itemExpDp = intProp(P_ITEM_X, DEF_ITEM_X, MIN_ITEM_X, MAX_ITEM_X),
         // 0 是合法值（永不自动隐藏），所以下限单独处理
-        autoHideSec = intProp(P_AUTO_HIDE, DEF_AUTO_HIDE, 0, MAX_AUTO_HIDE)
+        autoHideSec = intProp(P_AUTO_HIDE, DEF_AUTO_HIDE, 0, MAX_AUTO_HIDE),
+        light = intProp(P_LIGHT, DEF_LIGHT, 0, 1) == 1,
+        qyinGlass = intProp(P_QYIN, DEF_QYIN, 0, 1) == 1,
+        excluded = readExcluded()
     )
+
+    /** 应用排除列表：优先读共享文件（无属性长度限制），再合并短属性。 */
+    private fun readExcluded(): Set<String> = try {
+        val sb = StringBuilder()
+        val f = java.io.File(EXCLUDE_FILE)
+        if (f.canRead()) sb.append(f.readText())
+        val p = getProp(P_EXCLUDE, "")
+        if (p.isNotEmpty()) sb.append('\n').append(p.replace(',', '\n'))
+        sb.split('\n', ',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.indexOf('/') < 0 && it != "." && it != ".." }
+            .toSet()
+    } catch (_: Throwable) {
+        emptySet()
+    }
 }

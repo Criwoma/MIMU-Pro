@@ -109,13 +109,6 @@ object IslandHook {
     private const val CHARGE_SHOW_MS = 3_000L
     /** 充满提示停留 3 秒自动收起。 */
     private const val FULL_POPUP_MS = 3_000L
-    /** 快充阈值：实际充入功率达到 4W 及以上。 */
-    private const val FAST_CHARGE_WATTS = 4.0f
-    /** 系统虽声明支持快充，但实际功率一直不超过 2W 时，明确判定为没有快充。 */
-    private const val NO_FAST_POWER_WATTS = 2.0f
-    /** 电压数据不可靠时的兜底：按电池标称 3.8V 折算 4W 对应电流约 1053mA。 */
-    private const val FAST_CHARGE_FALLBACK_MA = 1_053
-    private const val NOMINAL_BATTERY_V = 3.8f
 
     private const val FLAG_FG_SERVICE = 0x40       // Notification.FLAG_FOREGROUND_SERVICE
     private const val KEY_TEMPLATE = "android.template"
@@ -194,9 +187,6 @@ object IslandHook {
     @Volatile private var batteryVoltageMv = -1
     @Volatile private var lastChargeShown = false
     @Volatile private var lastFastCharge = false
-    @Volatile private var lastFastPowerLog = ""
-    @Volatile private var lowPowerSince = 0L
-    @Volatile private var lowPowerLogged = false
     private val chargeAutoCloseRunnable = Runnable { queueRefresh() }
     // ── 3.1.2：充电限时显示 + 充满弹窗状态机 ──
     /** 是否插着电（EXTRA_PLUGGED != 0）。 */
@@ -1197,12 +1187,12 @@ object IslandHook {
         val chargeVisible = plugged && pendingUnplugAt == 0L && !batteryFull &&
                 !chargeDismissed && chargeShownAt != 0L && !fullPopupActive &&
                 now - chargeShownAt < CHARGE_SHOW_MS
-        // 快充只在「MIMU Pro 开启快充加速 + 系统支持快充 + 实际功率 >= 4W」时成立；
-        // 系统电压/电流数据不可靠时退回电流判断，避免只要有快充开关就显示“正在快充”。
-        val fastCharge = chargeVisible && boostOn && isFastChargingNow()
+        // 2027-01-01：只要 MIMU Pro 内开启了快充加速，灵动岛就直接按快充显示，
+        // 不再额外要求系统声明快充或实测功率 ≥4W；展开卡片显示「非系统快充」。
+        val fastCharge = chargeVisible && boostOn
         if (fastCharge != lastFastCharge) {
             lastFastCharge = fastCharge
-            log("fast charge active=$fastCharge boost=$boostOn")
+            log("fast charge active=$fastCharge boost=$boostOn (non-system)")
         }
 
         val raw = try {
@@ -1232,6 +1222,8 @@ object IslandHook {
             })
             append('|').append(cam).append(',')
                 .append(chargeVisible).append(',').append(fullPopupActive).append(',')
+                .append(fastCharge).append(',').append(style.light).append(',')
+                .append(style.qyinGlass).append(',').append(style.hideFg).append(',')
                 .append(alert?.key ?: 0L)
         }
         val sigUnchanged = holding && submitSig == lastSubmitSig
@@ -1276,6 +1268,8 @@ object IslandHook {
                     chargeBoost = fastCharge,
                     batteryPct = if (chargeVisible || fullPopupActive) batteryPct else -1,
                     fullNotice = fullPopupActive,
+                    lightTheme = style.light,
+                    qyinGlass = style.qyinGlass,
                     alert = alert,
                     onChargeDismiss = {
                         chargeDismissed = true
@@ -1407,9 +1401,6 @@ object IslandHook {
         fullPopupUsed = false
         chargeDismissed = false
         lastFastCharge = false
-        lastFastPowerLog = ""
-        lowPowerSince = 0L
-        lowPowerLogged = false
         chargeAutoCloseRunnable.let { handler?.removeCallbacks(it) }
         log("battery unplug confirmed; charge session ended")
         queueRefresh()
@@ -1431,37 +1422,6 @@ object IslandHook {
             handler?.postDelayed(chargeAutoCloseRunnable, next - now + 40L)
         } catch (_: Throwable) {
         }
-    }
-
-    /** 读系统属性字符串（厂商快充能力等）。 */
-    private fun propStr(key: String, def: String): String = try {
-        val cl = Class.forName("android.os.SystemProperties")
-        val get = cl.getMethod("get", String::class.java, String::class.java)
-        (get.invoke(null, key, def) as? String)?.trim() ?: def
-    } catch (_: Throwable) {
-        def
-    }
-
-    /** 系统本身是否声明支持快充（本机为 ro.hsc.fastcharging=true）；未声明时退回检查快充控制节点。 */
-    private fun systemSupportsFastCharge(): Boolean {
-        val flag = propStr("ro.hsc.fastcharging", "").lowercase(Locale.US)
-        if (flag.isNotEmpty()) return flag == "true" || flag == "1" || flag == "yes"
-        return try {
-            java.io.File("/sys/class/power_supply/battery/force_chg_cur").exists()
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    /** 系统 BatteryManager 提供的实时电流（mA，abs）；不可用返回 null。 */
-    private fun readSystemCurrentMa(): Int? = try {
-        val bm = app?.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
-        // BatteryManager.BATTERY_PROP_CURRENT_NOW = 2（部分编译 SDK 未暴露该常量，直接写值）
-        val ua = bm?.getIntProperty(2)
-        if (ua == null || ua == Int.MIN_VALUE || ua == 0) null
-        else (kotlin.math.abs(ua) / 1000).takeIf { it in 1..10_000 }
-    } catch (_: Throwable) {
-        null
     }
 
     /** 读电池电压（V）；支持 µV / mV 节点，数值不在合理范围视为不可靠返回 null。 */
@@ -1488,49 +1448,6 @@ object IslandHook {
             }
         }
         return null
-    }
-
-    /**
-     * 当前是否达到快充标准：
-     * - 必须有快充加速开关 + 系统声明支持快充（本机 ro.hsc.fastcharging=true）；
-     * - 实际充电功率 = 电流 × 电压，达到 4W 以上；
-     * - 即使系统声明支持快充，只要实际功率一直不超过 2W，也明确判定为没有快充；
-     * - 优先用电池驱动 sysfs 的实时电流，系统 BatteryManager 电流 / 广播电压兜底；
-     *   电压数据不可靠时，直接按电流判断（4W / 3.8V ≈ 1053mA）。
-     */
-    private fun isFastChargingNow(): Boolean {
-        val now = SystemClock.uptimeMillis()
-        if (!systemSupportsFastCharge()) {
-            lowPowerSince = 0L
-            lowPowerLogged = false
-            return false
-        }
-        val sysfsMa = readCurrentMa()?.let { kotlin.math.abs(it) }?.takeIf { it in 1..10_000 }
-        val systemMa = readSystemCurrentMa()
-        // 以电池驱动的实时电流为主；sysfs 读不到时再用系统 BatteryManager 的电流兜底。
-        val currentMa = sysfsMa ?: systemMa ?: return false
-        val sysfsV = readVoltageV()
-        val systemV = batteryVoltageMv.takeIf { it in 2500..5500 }?.let { it / 1000f }
-        val volts = sysfsV ?: systemV
-        val watts = if (volts != null) currentMa * volts / 1000f else currentMa / 1000f * NOMINAL_BATTERY_V
-        val logKey = "$currentMa|${volts ?: -1f}|${"%.2f".format(Locale.US, watts)}"
-        if (logKey != lastFastPowerLog) {
-            lastFastPowerLog = logKey
-            log("charge power: ${currentMa}mA * ${volts ?: "?"}V = ${"%.2f".format(Locale.US, watts)}W sysMa=${systemMa ?: -1} sysSupports=${systemSupportsFastCharge()}")
-        }
-        // 2W 低功率闸门：系统显示支持快充不代表实际在快充；持续 <=2W 一律按无快充处理。
-        if (watts <= NO_FAST_POWER_WATTS) {
-            if (lowPowerSince == 0L) lowPowerSince = now
-            if (!lowPowerLogged && now - lowPowerSince >= 2_000L) {
-                lowPowerLogged = true
-                log("system reports fast-charge capability, but actual power stays <= 2W -> no fast charge")
-            }
-            return false
-        }
-        lowPowerSince = 0L
-        lowPowerLogged = false
-        return if (volts != null) watts >= FAST_CHARGE_WATTS
-        else currentMa >= FAST_CHARGE_FALLBACK_MA
     }
 
     /** 读电池电流（mA）。SystemUI 是 system uid，可直接读 sysfs；读不到就返回 null。 */
@@ -1725,7 +1642,9 @@ object IslandHook {
                 // ★ 2026-12-19：系统（pkg=android）的「正在使用位置信息 / USB 调试 / 充电」等通知也不进岛，
                 //   否则相机启动时系统位置提示会顶着绿色齿轮图标抢主卡位（实测）。
                 if (pkg == "android") continue
-                // 前台应用过滤：正在用的应用不占岛
+                // 应用排除列表：被勾选排除的应用永不显示灵动岛
+                if (s.excluded.contains(pkg)) continue
+                // 前台应用过滤：正在用的应用不占岛（对应应用内不再重复弹出它自己的灵动岛）
                 if (fgPkg != null && pkg == fgPkg) continue
                 alive.add(key)
 
@@ -1819,7 +1738,7 @@ object IslandHook {
         //   很多国内手表音乐应用不放通知，只靠通知永远看不到它。
         appendActiveMediaSessions(a, s, fgPkg, pm, out, alive)
         // ★ 3.1.2：外部应用（方寸AI / 方寸音乐）推来的卡片，并入同一套灵动岛 UI
-        appendExternalItems(a, pm, out, alive)
+        appendExternalItems(a, s, fgPkg, pm, out, alive)
 
         firstSeen.keys.retainAll(alive)
         hidden.retainAll(alive)
@@ -1868,6 +1787,8 @@ object IslandHook {
     /** 把外部应用推来的卡片转成 Noti，交给同一套 UI 渲染。 */
     private fun appendExternalItems(
         a: Application,
+        s: IslandCfg.Style,
+        fgPkg: String?,
         pm: PackageManager,
         out: ArrayList<Noti>,
         alive: HashSet<String>
@@ -1883,6 +1804,9 @@ object IslandHook {
                 if (hidden.contains(e.key)) continue
                 // 防止数据源已经移除但快照仍有残留
                 if (extItems[e.key] !== e) continue
+                // 排除应用 / 对应应用正在前台：不再显示
+                if (s.excluded.contains(e.source)) continue
+                if (fgPkg != null && e.source == fgPkg) continue
                 val label: CharSequence = try {
                     pm.getApplicationLabel(pm.getApplicationInfo(e.source, 0))
                 } catch (_: Throwable) {
@@ -1934,7 +1858,9 @@ object IslandHook {
             try {
                 val pkg = c.packageName ?: continue
                 if (pkg == a.packageName || pkg == "android" || pkg == SYSUI) continue
-                // 3.1.2：不再跳过前台应用 —— 用户点开音乐 App 按播放时，岛也必须出现。
+                if (s.excluded.contains(pkg)) continue
+                // 正在使用该应用时（对应应用在前台），不显示它的媒体灵动岛
+                if (fgPkg != null && pkg == fgPkg) continue
                 val ps = c.playbackState ?: continue
                 if (ps.state != PlaybackState.STATE_PLAYING) continue
                 val md = c.metadata
@@ -1987,7 +1913,7 @@ object IslandHook {
         }
         // ★ 3.1.2：MediaSession 没拿到时，用 AudioManager 的活跃播放配置兜底。
         //   只要求能显示卡片（应用图标 + 应用名 / 正在播放）；有通知时会自动去重。
-        appendAudioFallback(a, pm, out, alive, nowWall)
+        appendAudioFallback(a, s, fgPkg, pm, out, alive, nowWall)
     }
 
     /** 周期性抓一次 AudioManager 活跃播放快照（防止回调在开机早期漏掉）。 */
@@ -2072,6 +1998,8 @@ object IslandHook {
 
     private fun appendAudioFallback(
         a: Application,
+        s: IslandCfg.Style,
+        fgPkg: String?,
         pm: PackageManager,
         out: ArrayList<Noti>,
         alive: HashSet<String>,
@@ -2081,6 +2009,8 @@ object IslandHook {
         for (pkg in audioMediaPkgs) {
             try {
                 if (pkg == a.packageName || pkg == "android" || pkg == SYSUI) continue
+                if (s.excluded.contains(pkg)) continue
+                if (fgPkg != null && pkg == fgPkg) continue
                 if (out.any { it.media && it.pkg == pkg }) continue
                 val key = "sysaudio:$pkg"
                 val label: CharSequence = try {

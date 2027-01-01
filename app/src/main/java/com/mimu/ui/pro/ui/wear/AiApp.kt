@@ -63,6 +63,7 @@ import com.mimu.ui.pro.core.AppearancePrefs
 import com.mimu.ui.pro.core.EyeCare
 import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.IslandCfg
+import com.mimu.ui.pro.core.IslandSettings
 import com.mimu.ui.pro.core.PerfEngine
 import com.mimu.ui.pro.core.PerfSafety
 import com.mimu.ui.pro.core.MotionSpec
@@ -90,6 +91,7 @@ import com.mimu.ui.pro.ui.ROUTE_SYSTEMUI_ENHANCE
 import com.mimu.ui.pro.ui.SafetyScreen
 import com.mimu.ui.pro.ui.UiTransitions
 import com.mimu.ui.pro.ui.UiMotion
+import com.mimu.ui.pro.ui.AppIconPickerGrid
 import com.mimu.ui.pro.ui.HardConfirmDialog
 import com.mimu.ui.pro.ui.FeatureGroup
 // —— 底栏（AiDock）用到的手绘原语 ——
@@ -462,6 +464,7 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
     var aiLight by remember { mutableStateOf(AiTheme.light) }
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
     var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
+    var showIconPicker by remember { mutableStateOf(false) }
 
     WPage(title = "外观", onBack = back) {
         WCard {
@@ -490,21 +493,29 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
         // 2026-12-31：液态外观已隐藏并移入开发者选项；悬浮底栏与 MIMUX 官方控件仅在 MIMUX 风格提供。
         WSection("应用图标")
         WCard {
-            AppIconMode.entries.forEachIndexed { i, m ->
-                if (i > 0) WDivider()
-                WSwitchRow(
-                    title = m.label,
-                    icon = Icons.Rounded.Settings,
-                    tint = WC.accent,
-                    sub = m.desc,
-                    checked = appIconMode == m
-                ) { v ->
-                    if (v) {
-                        appIconMode = m
-                        IconSwitcher.setMode(a, m)
-                    }
-                }
-            }
+            WRow(
+                title = "应用图标",
+                icon = Icons.Rounded.Settings,
+                tint = WC.accent,
+                sub = "当前：${appIconMode.label} · 点开选择（自动 / 三个风格图标）",
+                showChevron = true,
+                onClick = { showIconPicker = !showIconPicker }
+            )
+        }
+        if (showIconPicker) {
+            AppIconPickerGrid(
+                current = appIconMode,
+                currentStyle = cur,
+                onPick = { m ->
+                    appIconMode = m
+                    IconSwitcher.setMode(a, m)
+                },
+                cardColor = WC.cardHi,
+                textColor = WC.text,
+                subColor = WC.sub,
+                accent = WC.accent,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
         }
 
         if (cur == UiStyle.AI) {
@@ -584,6 +595,16 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     var swipeDel by remember {
         mutableStateOf(propOn("persist.mimupro.island_swipe_delete", false))
     }
+    var hideFg by remember { mutableStateOf(propOn(IslandCfg.P_HIDE_FG, true)) }
+    var light by remember { mutableStateOf(propOn(IslandCfg.P_LIGHT, false)) }
+    var qyin by remember { mutableStateOf(propOn(IslandCfg.P_QYIN, false)) }
+    var excluded by remember { mutableStateOf(IslandSettings.excluded(a)) }
+    val excludeApps = remember { IslandSettings.launchableApps(a) }
+
+    fun saveIslandBool(prefKey: String, propKey: String, v: Boolean) {
+        p.edit().putBoolean(prefKey, v).apply()
+        Root.setProp(propKey, if (v) 1 else 0)
+    }
 
     fun persist() {
         p.edit().putBoolean("island_on", on).apply()
@@ -597,13 +618,35 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             }
             WSwitchRow("打开普通通知后自动消失", Icons.Rounded.Notifications, WC.accent, checked = autoDismiss) {
                 autoDismiss = it
-                p.edit().putBoolean("island_auto_dismiss", it).apply()
-                Root.setProp("persist.mimupro.island_auto_dismiss", if (it) 1 else 0)
+                saveIslandBool("island_auto_dismiss", "persist.mimupro.island_auto_dismiss", it)
+            }
+            WSwitchRow("对应应用内不显示它的灵动岛", Icons.Rounded.Notifications, WC.accent, checked = hideFg) {
+                hideFg = it
+                saveIslandBool("island_hide_fg", IslandCfg.P_HIDE_FG, it)
+            }
+            WSwitchRow("灵动岛浅色", Icons.Rounded.Visibility, WC.accent, checked = light) {
+                light = it
+                saveIslandBool("island_light", IslandCfg.P_LIGHT, it)
+            }
+            WSwitchRow("青音液态玻璃", Icons.Rounded.Visibility, WC.accent, checked = qyin) {
+                qyin = it
+                saveIslandBool("island_qyin", IslandCfg.P_QYIN, it)
             }
             WSwitchRow("侧滑删除通知", Icons.Rounded.Notifications, WC.accent, checked = swipeDel) {
                 swipeDel = it
-                p.edit().putBoolean("island_swipe_delete", it).apply()
-                Root.setProp("persist.mimupro.island_swipe_delete", if (it) 1 else 0)
+                saveIslandBool("island_swipe_delete", "persist.mimupro.island_swipe_delete", it)
+            }
+        }
+        WSection("应用排除")
+        WHint("被勾选排除的应用永不显示灵动岛（通知 / 媒体 / 外部卡片）。")
+        WCard {
+            excludeApps.forEachIndexed { i, (pkg, label) ->
+                if (i > 0) WDivider()
+                WSwitchRow(label, Icons.Rounded.Notifications, WC.accent, sub = pkg, checked = excluded.contains(pkg)) { v ->
+                    val next = if (v) excluded + pkg else excluded - pkg
+                    excluded = next
+                    IslandSettings.setExcluded(a, next)
+                }
             }
         }
         WHint("灵动岛已整体重写：苹果形态、半透明实时模糊；有消息才弹出，相机调用时亮黄点。旧版外观自定义暂时隐藏。")

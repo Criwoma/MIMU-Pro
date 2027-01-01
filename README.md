@@ -184,12 +184,17 @@ bash tools/build.sh              # 构建 + 签名
 | `wear/AiApp.kt` | AI 风格界面（自绘布局） |
 | `wear/AiTools.kt` | AI 风格的功能组件 |
 
-### 其他目录
+### 目录结构
 
 | 路径 | 用途 |
 | --- | --- |
-| `docs/` | 项目官网（GitHub Pages 从这里发布） |
-| `tools/` | 构建与打包脚本 |
+| `app/` | Android 主模块（Kotlin 源码、资源与内置资产） |
+| `docs/` | 项目官网与云端公告（GitHub Pages 从这里发布，路径不要改名） |
+| `plugins/` | 在线插件清单与插件包（App 从 GitHub raw 拉取，路径不要改名） |
+| `tools/` | 构建、部署与诊断脚本 |
+| `.github/` | GitHub Actions 工作流 |
+| `release/` | 本地保留的构建产物 APK（不入库） |
+| `.local/` | 本地归档的旧工具/旧管理端/草稿（不入库） |
 
 
 

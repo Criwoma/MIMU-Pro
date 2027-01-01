@@ -97,6 +97,7 @@ import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.UiMotion
+import com.mimu.ui.pro.ui.AppIconPickerGrid
 import com.mimu.ui.pro.ui.HardConfirmDialog
 import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.SettingsSearchScreen
@@ -640,6 +641,7 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
     var aiLight by remember { mutableStateOf(AiTheme.light) }
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
     var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
+    var showIconPicker by remember { mutableStateOf(false) }
 
     WearPage("外观", "当前：${cur.label}", back) {
         var idx = 0
@@ -657,19 +659,28 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
         }
 
         // 2026-12-31：液态外观已隐藏并移入开发者选项；悬浮底栏与 MIMUX 官方控件仅在 MIMUX 风格提供。
-        AppIconMode.entries.forEach { m ->
+        enter(idx++) {
+            WNav(
+                0,
+                "应用图标",
+                "当前：${appIconMode.label} · 点开选择（自动 / 三个风格图标）",
+                Icons.Rounded.Settings
+            ) { showIconPicker = !showIconPicker }
+        }
+        if (showIconPicker) {
             enter(idx++) {
-                WToggle(
-                    title = "应用图标 · ${m.label}",
-                    summary = m.desc,
-                    icon = Icons.Rounded.Settings,
-                    checked = appIconMode == m
-                ) { v ->
-                    if (v) {
+                AppIconPickerGrid(
+                    current = appIconMode,
+                    currentStyle = cur,
+                    onPick = { m ->
                         appIconMode = m
                         IconSwitcher.setMode(a, m)
-                    }
-                }
+                    },
+                    cardColor = if (LocalWatchDark.current) Color(0xFF20232B) else Color(0xFFF2F4F8),
+                    textColor = WearTitle,
+                    subColor = WearSubText,
+                    accent = Color(0xFF4C8DFF)
+                )
             }
         }
 
@@ -745,6 +756,16 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     var swipeDel by remember {
         mutableStateOf(propOn("persist.mimupro.island_swipe_delete", false))
     }
+    var hideFg by remember { mutableStateOf(propOn(IslandCfg.P_HIDE_FG, true)) }
+    var light by remember { mutableStateOf(propOn(IslandCfg.P_LIGHT, false)) }
+    var qyin by remember { mutableStateOf(propOn(IslandCfg.P_QYIN, false)) }
+    var excluded by remember { mutableStateOf(com.mimu.ui.pro.core.IslandSettings.excluded(a)) }
+    val excludeApps = remember { com.mimu.ui.pro.core.IslandSettings.launchableApps(a) }
+
+    fun saveIslandBool(prefKey: String, propKey: String, v: Boolean) {
+        p.edit().putBoolean(prefKey, v).apply()
+        Root.setProp(propKey, if (v) 1 else 0)
+    }
 
     fun persist() {
         p.edit().putBoolean("island_on", on).apply()
@@ -760,18 +781,44 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
         enter(1) {
             WToggle("打开普通通知后自动消失", "媒体 / 常驻 / 进度类保留", Icons.Rounded.Notifications, autoDismiss) {
                 autoDismiss = it
-                p.edit().putBoolean("island_auto_dismiss", it).apply()
-                Root.setProp("persist.mimupro.island_auto_dismiss", if (it) 1 else 0)
+                saveIslandBool("island_auto_dismiss", "persist.mimupro.island_auto_dismiss", it)
             }
         }
         enter(2) {
-            WToggle("侧滑删除通知", "只从岛上移走，默认关闭", Icons.Rounded.Notifications, swipeDel) {
-                swipeDel = it
-                p.edit().putBoolean("island_swipe_delete", it).apply()
-                Root.setProp("persist.mimupro.island_swipe_delete", if (it) 1 else 0)
+            WToggle("对应应用内不显示它的灵动岛", "正在使用的应用不重复弹出", Icons.Rounded.Notifications, hideFg) {
+                hideFg = it
+                saveIslandBool("island_hide_fg", IslandCfg.P_HIDE_FG, it)
             }
         }
         enter(3) {
+            WToggle("灵动岛浅色", "浅色玻璃 + 深色文字（独立开关）", Icons.Rounded.Visibility, light) {
+                light = it
+                saveIslandBool("island_light", IslandCfg.P_LIGHT, it)
+            }
+        }
+        enter(4) {
+            WToggle("青音液态玻璃", "默认关闭；可覆盖深色 / 浅色材质", Icons.Rounded.Visibility, qyin) {
+                qyin = it
+                saveIslandBool("island_qyin", IslandCfg.P_QYIN, it)
+            }
+        }
+        enter(5) {
+            WToggle("侧滑删除通知", "只从岛上移走，默认关闭", Icons.Rounded.Notifications, swipeDel) {
+                swipeDel = it
+                saveIslandBool("island_swipe_delete", "persist.mimupro.island_swipe_delete", it)
+            }
+        }
+        excludeApps.forEachIndexed { i, (pkg, label) ->
+            enter(6 + i) {
+                WToggle("排除 · $label", pkg, Icons.Rounded.Notifications, excluded.contains(pkg)) { v ->
+                    val next = if (v) excluded + pkg else excluded - pkg
+                    excluded = next
+                    com.mimu.ui.pro.core.IslandSettings.setExcluded(a, next)
+                }
+            }
+        }
+        val testBase = 6 + excludeApps.size
+        enter(testBase) {
             Button(
                 onClick = {
                     repeat(3) { i ->
@@ -786,7 +833,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("发送 3 条通知") }
         }
-        enter(4) {
+        enter(testBase + 1) {
             Button(
                 onClick = {
                     a.sendBroadcast(

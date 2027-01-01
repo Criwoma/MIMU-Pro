@@ -142,7 +142,11 @@ object IslandUi {
         val chargingId: String = ID_CHARGING,
         val fullNoticeId: String = ID_CHARGE_FULL,
         val cameraId: String = ID_CAMERA,
-        val alertId: String = ID_ALERT
+        val alertId: String = ID_ALERT,
+        /** 2027-01-01：灵动岛浅色主题（独立开关；默认深色）。 */
+        val lightTheme: Boolean = false,
+        /** 2027-01-01：青音液态玻璃材质（独立开关，默认关；开启后覆盖深色/浅色的玻璃材质）。 */
+        val qyinGlass: Boolean = false
     )
 
     /** 智能 ID 匹配：收集本次模型里所有正在显示的弹窗 ID（顺序固定，去重）。 */
@@ -163,6 +167,7 @@ object IslandUi {
         append('|').append(m.charging).append(m.chargeBoost).append(',').append(m.batteryPct)
         append(',').append(m.fullNotice).append(',').append(m.camera).append(',').append(m.cameraLabel)
         append(',').append(m.alert?.key ?: 0L).append(',').append(m.swipeDelete)
+            .append(',').append(m.lightTheme).append(',').append(m.qyinGlass)
         for (it in m.items) {
             append(';').append(it.id).append(':').append(it.title).append(':').append(it.text)
                 .append(':').append(it.playing).append(':').append(it.paused).append(':').append(it.progressPct)
@@ -502,37 +507,58 @@ object IslandUi {
         private val mattePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = 0x30FFFFFF
+            color = ink(0x30)
         }
         private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            color = 0xFFFFFFFF.toInt()
+            color = ink(0xFF).toInt()
         }
         private val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            color = 0xFFFFFFFF.toInt()
+            color = ink(0xFF).toInt()
         }
         private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            color = 0xB3FFFFFF.toInt()
+            color = ink(0xB3).toInt()
         }
         private val faintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x80FFFFFF.toInt()
+            color = ink(0x80).toInt()
         }
         private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL_AND_STROKE
             strokeJoin = Paint.Join.ROUND
             strokeCap = Paint.Cap.ROUND
             strokeWidth = 1.6f
-            color = 0xF5FFFFFF.toInt()
+            color = ink(0xF5).toInt()
         }
         private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x3DFFFFFF
+            color = ink(0x3D)
             style = Paint.Style.FILL
         }
         private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
+            color = ink(0xFF).toInt()
             style = Paint.Style.FILL
+        }
+
+        /** 浅色主题：文字/图标变为深墨色；青音玻璃较通透时仍保证对比度。 */
+        private val lightLook: Boolean get() = model?.lightTheme == true
+        private val qyinLook: Boolean get() = model?.qyinGlass == true
+        private fun ink(alpha: Int): Int =
+            if (lightLook) android.graphics.Color.argb(alpha.coerceIn(0, 255), 16, 18, 24)
+            else android.graphics.Color.argb(alpha.coerceIn(0, 255), 255, 255, 255)
+
+        private fun softWhite(alpha: Int): Int = ink(alpha)
+
+        private fun applyThemePaints() {
+            titlePaint.color = ink(0xFF)
+            boldPaint.color = ink(0xFF)
+            subPaint.color = ink(0xB3)
+            faintPaint.color = ink(0x80)
+            glyphPaint.color = ink(0xF5)
+            trackPaint.color = ink(0x3D)
+            barPaint.color = ink(0xFF)
+            hiPaint.color = ink(0x66)
+            edgePaint.color = ink(0x30)
         }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val chargeStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -543,7 +569,7 @@ object IslandUi {
         private val chargeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val hiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x66FFFFFF
+            color = ink(0x66)
             style = Paint.Style.FILL
         }
         private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -865,7 +891,7 @@ object IslandUi {
                 val bodyTop = y + dp(36f)
                 val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = sp(12.5f)
-                    color = 0xD9FFFFFF.toInt()
+                    color = ink(0xD9).toInt()
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 val body = StaticLayout.Builder
@@ -920,7 +946,7 @@ object IslandUi {
                 val bodyW = (contentW - if (hasPause) dp(58f) else 0f).toInt().coerceAtLeast(40)
                 val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = sp(14f)
-                    color = 0xEAFFFFFF.toInt()
+                    color = ink(0xEA).toInt()
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 val body = StaticLayout.Builder
@@ -1021,6 +1047,7 @@ object IslandUi {
                 a.cameraId != b.cameraId || a.alertId != b.alertId) return false
             if (a.charging != b.charging || a.chargeBoost != b.chargeBoost ||
                 a.batteryPct != b.batteryPct || a.fullNotice != b.fullNotice ||
+                a.lightTheme != b.lightTheme || a.qyinGlass != b.qyinGlass ||
                 a.alert?.key != b.alert?.key || a.alert?.id != b.alert?.id) return false
             if (a.items.size != b.items.size) return false
             for (i in a.items.indices) {
@@ -1160,7 +1187,8 @@ object IslandUi {
             removeCallbacks(collapseTick)
             // 电流异常提醒保持展开，等用户明确点「知道了 / 立即关闭」；其他卡片 10 秒自动收起
             if (model?.alert != null) return
-            postDelayed(collapseTick, 10000L)
+            val delay = if (model?.charging == true || model?.fullNotice == true) 3000L else 10000L
+            postDelayed(collapseTick, delay)
         }
 
         private val longPressRun = Runnable {
@@ -1411,6 +1439,7 @@ object IslandUi {
         }
 
         private fun drawAll(canvas: Canvas) {
+            applyThemePaints()
             val m = model ?: return
             val pl = plan ?: return
             val w = width.toFloat()
@@ -1495,10 +1524,12 @@ object IslandUi {
             }
         }
 
-        /** 统一毛玻璃材质：按当前窗口在屏幕里的真实位置去裁背景模糊图，窗口移动/缩放都不错位。 */
+        /** 统一玻璃材质：深色 / 浅色 / 青音液态玻璃三套呈现共用同一份真实背景模糊图。 */
         private fun drawGlassMaterial(
             canvas: Canvas, rect: RectF, rad: Float, viewW: Float, viewH: Float, screenTop: Float
         ) {
+            val light = lightLook
+            val qyin = qyinLook
             pillPath.reset()
             pillPath.addRoundRect(rect, rad, rad, Path.Direction.CW)
             canvas.save()
@@ -1519,41 +1550,114 @@ object IslandUi {
                 } else {
                     canvas.drawBitmap(bgb, null, RectF(0f, 0f, viewW, viewH), bgPaint)
                 }
-                // 深色黑曜石玻璃：保留实时模糊的层次，但压暗到接近纯黑，避免背景把卡片染成灰绿色
-                tintPaint.shader = LinearGradient(
-                    0f, rect.top, 0f, rect.bottom,
-                    intArrayOf(0xD913151B.toInt(), 0xE608090C.toInt()),
-                    null, Shader.TileMode.CLAMP
-                )
+                val cols: IntArray = when {
+                    qyin && light -> intArrayOf(
+                        android.graphics.Color.argb(0x66, 236, 250, 255),
+                        android.graphics.Color.argb(0x55, 172, 224, 255)
+                    )
+                    qyin -> intArrayOf(
+                        android.graphics.Color.argb(0x55, 54, 118, 164),
+                        android.graphics.Color.argb(0x66, 10, 30, 56)
+                    )
+                    light -> intArrayOf(
+                        android.graphics.Color.argb(0xDC, 248, 250, 255),
+                        android.graphics.Color.argb(0xE6, 232, 237, 246)
+                    )
+                    else -> intArrayOf(
+                        android.graphics.Color.argb(0xD9, 19, 21, 27),
+                        android.graphics.Color.argb(0xE6, 8, 9, 12)
+                    )
+                }
+                tintPaint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, cols, null, Shader.TileMode.CLAMP)
                 canvas.drawRect(rect, tintPaint)
-                // 顶部冷白高光（只扫过前 30dp），给玻璃一点厚度和弧面感
-                sheenPaint.shader = LinearGradient(
-                    0f, rect.top, 0f, rect.top + dp(30f),
-                    0x26FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(rect, sheenPaint)
+                if (qyin) {
+                    // 青音液态玻璃：斜向青蓝折射高光 + 顶部水珠反光 + 底部淡青透光
+                    sheenPaint.shader = LinearGradient(
+                        rect.left, rect.top, rect.right, rect.bottom,
+                        intArrayOf(
+                            android.graphics.Color.argb(0x38, 198, 246, 255),
+                            android.graphics.Color.argb(0x0D, 255, 255, 255),
+                            android.graphics.Color.argb(0x24, 132, 220, 255),
+                            android.graphics.Color.argb(0x00, 255, 255, 255)
+                        ),
+                        floatArrayOf(0f, 0.34f, 0.68f, 1f), Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(rect, sheenPaint)
+                    sheenPaint.shader = LinearGradient(
+                        0f, rect.top, 0f, rect.top + dp(26f),
+                        android.graphics.Color.argb(0x52, 255, 255, 255),
+                        android.graphics.Color.argb(0x00, 255, 255, 255),
+                        Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(rect, sheenPaint)
+                } else {
+                    // 顶部高光（只扫过前 30dp），给玻璃一点厚度和弧面感
+                    sheenPaint.shader = LinearGradient(
+                        0f, rect.top, 0f, rect.top + dp(30f),
+                        ink(0x26), 0x00FFFFFF, Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(rect, sheenPaint)
+                }
             } else {
-                mattePaint.shader = LinearGradient(
-                    0f, rect.top, 0f, rect.bottom,
-                    intArrayOf(0xFC1B1D24.toInt(), 0xFC08090C.toInt()),
-                    null, Shader.TileMode.CLAMP
-                )
+                val matteCols = when {
+                    qyin && light -> intArrayOf(
+                        android.graphics.Color.argb(0xF2, 224, 245, 255),
+                        android.graphics.Color.argb(0xF2, 187, 224, 247)
+                    )
+                    qyin -> intArrayOf(
+                        android.graphics.Color.argb(0xF2, 58, 100, 134),
+                        android.graphics.Color.argb(0xF2, 20, 42, 70)
+                    )
+                    light -> intArrayOf(
+                        android.graphics.Color.argb(0xFC, 249, 251, 255),
+                        android.graphics.Color.argb(0xFC, 231, 236, 245)
+                    )
+                    else -> intArrayOf(
+                        android.graphics.Color.argb(0xFC, 27, 29, 36),
+                        android.graphics.Color.argb(0xFC, 8, 9, 12)
+                    )
+                }
+                mattePaint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, matteCols, null, Shader.TileMode.CLAMP)
                 canvas.drawRect(rect, mattePaint)
             }
             canvas.restore()
-            // 外沿：上亮下暗的金属感描边；底部渐隐为透明，避免出现一条小白线
+            // 外沿：深色/浅色是金属描边；青音液态玻璃是清透的青蓝折射边；底部都渐隐避免小白线
             edgePaint.strokeWidth = dp(0.9f)
             edgePaint.shader = LinearGradient(
                 0f, rect.top, 0f, rect.bottom,
-                intArrayOf(0x52FFFFFF, 0x22FFFFFF, 0x00FFFFFF),
+                when {
+                    qyin -> intArrayOf(
+                        android.graphics.Color.argb(0x99, 220, 250, 255),
+                        android.graphics.Color.argb(0x4D, 148, 228, 255),
+                        0x00FFFFFF
+                    )
+                    light -> intArrayOf(
+                        android.graphics.Color.argb(0x3D, 20, 28, 44),
+                        android.graphics.Color.argb(0x1F, 20, 28, 44),
+                        0x00000000
+                    )
+                    else -> intArrayOf(ink(0x52), ink(0x22), 0x00FFFFFF)
+                },
                 floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(rect, rad, rad, edgePaint)
-            // 内沿：同样顶部亮、底部透明
+            // 内沿
             edgePaint.strokeWidth = dp(0.6f)
             edgePaint.shader = LinearGradient(
                 0f, rect.top, 0f, rect.bottom,
-                intArrayOf(0x18FFFFFF, 0x08FFFFFF, 0x00FFFFFF),
+                when {
+                    qyin -> intArrayOf(
+                        android.graphics.Color.argb(0x66, 255, 255, 255),
+                        android.graphics.Color.argb(0x1F, 255, 255, 255),
+                        0x00FFFFFF
+                    )
+                    light -> intArrayOf(
+                        android.graphics.Color.argb(0x1A, 0, 0, 0),
+                        android.graphics.Color.argb(0x0D, 0, 0, 0),
+                        0x00000000
+                    )
+                    else -> intArrayOf(ink(0x18), ink(0x08), 0x00FFFFFF)
+                },
                 floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
             )
             val inset = dp(1.2f)
@@ -1593,7 +1697,7 @@ object IslandUi {
                 val layer = canvas.saveLayerAlpha(null, (255 * a).toInt().coerceIn(0, 255))
                 drawGlassMaterial(canvas, tmpRect, dotR, w, vh, 0f)
                 // 圆点中心点一粒高光，保证在亮/暗背景上都看得见
-                dotPaint.color = 0xCCFFFFFF.toInt()
+                dotPaint.color = ink(0xCC).toInt()
                 canvas.drawCircle(w / 2f, cy, dp(1.6f) * (0.6f + 0.4f * e), dotPaint)
                 canvas.restoreToCount(layer)
             } else {
@@ -1751,7 +1855,7 @@ object IslandUi {
                     return
                 }
                 // 仅相机：左侧相机图标 + 右侧呼吸黄点
-                drawCameraGlyph(c, dp(12f) + dp(10f), cy, dp(21f), 0xEBFFFFFF.toInt())
+                drawCameraGlyph(c, dp(12f) + dp(10f), cy, dp(21f), ink(0xEB).toInt())
                 drawYellowDot(c, cw - dp(18f), cy, dp(5f))
                 return
             }
@@ -1784,15 +1888,15 @@ object IslandUi {
                 if (n > 1) {
                     val r = dp(9.5f)
                     val cx = trailRight - r
-                    chipPaint.color = 0x3DFFFFFF
+                    chipPaint.color = ink(0x3D)
                     c.drawCircle(cx, cy, r, chipPaint)
                     chipText.textSize = sp(10.5f)
-                    chipText.color = 0xFFFFFFFF.toInt()
+                    chipText.color = ink(0xFF).toInt()
                     val label = if (n > 9) "9+" else n.toString()
                     val base = cy - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
                     c.drawText(label, cx, base, chipText)
                 } else {
-                    dotPaint.color = if (hero.color != 0) hero.color else 0x99FFFFFF.toInt()
+                    dotPaint.color = if (hero.color != 0) hero.color else ink(0x99).toInt()
                     c.drawCircle(trailRight - dp(4.2f), cy, dp(4.2f), dotPaint)
                 }
             }
@@ -1804,14 +1908,14 @@ object IslandUi {
             val canTap = item.pauseAction != null
             val active = !item.paused
             // 圆按钮底
-            chipPaint.color = if (item.paused) 0x30FFFFFF else 0x38FFFFFF
+            chipPaint.color = if (item.paused) ink(0x30) else ink(0x38)
             c.drawCircle(cx, cy, r, chipPaint)
             // 进度环轨道 + 进度弧
             chargeStroke.strokeWidth = dp(2.1f)
-            chargeStroke.color = 0x33FFFFFF
+            chargeStroke.color = ink(0x33)
             c.drawCircle(cx, cy, r - dp(1.2f), chargeStroke)
             if (pct > 0f) {
-                chargeStroke.color = if (item.paused) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                chargeStroke.color = if (item.paused) ink(0x99).toInt() else ink(0xFF).toInt()
                 tmpRect2.set(cx - r + dp(1.2f), cy - r + dp(1.2f), cx + r - dp(1.2f), cy + r - dp(1.2f))
                 c.drawArc(tmpRect2, -90f, 360f * pct, false, chargeStroke)
             }
@@ -1858,7 +1962,7 @@ object IslandUi {
             val gap = dp(5f)
 
             titlePaint.textSize = sp(14.5f)
-            titlePaint.color = 0xFFFFFFFF.toInt()
+            titlePaint.color = ink(0xFF).toInt()
             val main = if (pct >= 0) "$pct%" else if (boost) "快充中" else "充电中"
             val avail = cw - if (m.camera) dp(22f) else 0f
             val maxText = (avail - 2 * r - dp(8f) - dp(14f)).coerceAtLeast(dp(20f))
@@ -1885,7 +1989,7 @@ object IslandUi {
             if (tagW > 0f) {
                 subPaint.color = accent
                 c.drawText(tag, tx + mw + gap, base - dp(0.5f), subPaint)
-                subPaint.color = 0xB3FFFFFF.toInt()
+                subPaint.color = ink(0xB3).toInt()
             }
             if (m.camera) drawYellowDot(c, cw - dp(17f), cy, dp(4.8f))
         }
@@ -1900,7 +2004,7 @@ object IslandUi {
             c.drawCircle(bx, cy, r, chargeFill)
             // 白色对勾
             glyphPaint.style = Paint.Style.STROKE
-            glyphPaint.color = 0xFFFFFFFF.toInt()
+            glyphPaint.color = ink(0xFF).toInt()
             glyphPaint.strokeWidth = dp(1.8f)
             val ck = Path()
             ck.moveTo(bx - r * 0.42f, cy)
@@ -1908,10 +2012,10 @@ object IslandUi {
             ck.lineTo(bx + r * 0.46f, cy - r * 0.36f)
             c.drawPath(ck, glyphPaint)
             glyphPaint.style = Paint.Style.FILL_AND_STROKE
-            glyphPaint.color = 0xF5FFFFFF.toInt()
+            glyphPaint.color = ink(0xF5).toInt()
 
             titlePaint.textSize = sp(14.5f)
-            titlePaint.color = 0xFFFFFFFF.toInt()
+            titlePaint.color = ink(0xFF).toInt()
             val pct = m.batteryPct
             val main = if (pct >= 0) "已充满 $pct%" else "已充满电"
             val avail = (cw - dp(30f)).coerceAtLeast(dp(20f))
@@ -1941,7 +2045,7 @@ object IslandUi {
             tmpRect2.set(gx - gr, gy - gr, gx + gr, gy + gr)
             c.drawArc(tmpRect2, -90f, 360f * (pct / 100f), false, chargeStroke)
             glyphPaint.style = Paint.Style.STROKE
-            glyphPaint.color = 0xFFFFFFFF.toInt()
+            glyphPaint.color = ink(0xFF).toInt()
             glyphPaint.strokeWidth = dp(2.4f)
             val ck = Path()
             ck.moveTo(gx - gr * 0.40f, gy)
@@ -1949,16 +2053,16 @@ object IslandUi {
             ck.lineTo(gx + gr * 0.44f, gy - gr * 0.34f)
             c.drawPath(ck, glyphPaint)
             glyphPaint.style = Paint.Style.FILL_AND_STROKE
-            glyphPaint.color = 0xF5FFFFFF.toInt()
+            glyphPaint.color = ink(0xF5).toInt()
 
             // 右侧：小标签 + 大号电量数字 + 「已充满电」徽标
             val tx = padH + dp(54f) + dp(14f)
             subPaint.textSize = sp(11.5f)
-            subPaint.color = 0x99FFFFFF.toInt()
+            subPaint.color = ink(0x99).toInt()
             c.drawText("充电状态", tx, y + dp(12f), subPaint)
-            subPaint.color = 0xB3FFFFFF.toInt()
+            subPaint.color = ink(0xB3).toInt()
 
-            titlePaint.color = 0xFFFFFFFF.toInt()
+            titlePaint.color = ink(0xFF).toInt()
             val big = "$pct%"
             boldPaint.textSize = sp(31f)
             c.drawText(big, tx, y + dp(46f), boldPaint)
@@ -1977,7 +2081,7 @@ object IslandUi {
                 chipText.color = green
                 val base = btop + bh2 / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
                 c.drawText(label, bl + bw2 / 2f, base, chipText)
-                chipText.color = 0xFFFFFFFF.toInt()
+                chipText.color = ink(0xFF).toInt()
             }
 
             // 底部：满格渐变条
@@ -1986,7 +2090,7 @@ object IslandUi {
             val by = y + dp(67f)
             val bh = dp(5f)
             tmpRect2.set(bl2, by, br2, by + bh)
-            trackPaint.color = 0x24FFFFFF
+            trackPaint.color = ink(0x24)
             c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, trackPaint)
             barPaint.shader = LinearGradient(
                 bl2, 0f, br2, 0f,
@@ -1995,7 +2099,7 @@ object IslandUi {
             )
             c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, barPaint)
             barPaint.shader = null
-            trackPaint.color = 0x3DFFFFFF
+            trackPaint.color = ink(0x3D)
         }
 
         /** 小电池充电图标：普通 = 绿色电池 + 闪电；快充 = 金色电池 + 闪电。 */
@@ -2046,7 +2150,7 @@ object IslandUi {
             glyphPaint.color = color
             c.drawPath(p, glyphPaint)
             glyphPaint.style = Paint.Style.FILL_AND_STROKE
-            glyphPaint.color = 0xF5FFFFFF.toInt()
+            glyphPaint.color = ink(0xF5).toInt()
         }
 
         private fun drawWarningBadge(c: Canvas, cx: Float, cy: Float, size: Float) {
@@ -2083,20 +2187,20 @@ object IslandUi {
             drawBolt(c, bx, cy, dp(9.5f), accent)
             val pct = if (m.batteryPct >= 0) "${m.batteryPct}%" else ""
             val label = when {
-                boost && pct.isNotEmpty() -> "快充加速中 · $pct"
-                boost -> "快充加速中"
+                boost && pct.isNotEmpty() -> "非系统快充 · $pct"
+                boost -> "非系统快充"
                 pct.isNotEmpty() -> "正在充电 · $pct"
                 else -> "正在充电"
             }
             subPaint.textSize = sp(12.5f)
-            subPaint.color = 0xD9FFFFFF.toInt()
+            subPaint.color = ink(0xD9).toInt()
             c.drawText(
                 ellipsize(label, subPaint, w - padH * 2f - dp(22f)),
                 padH + dp(23f),
                 cy - (subPaint.fontMetrics.ascent + subPaint.fontMetrics.descent) / 2f,
                 subPaint
             )
-            subPaint.color = 0xB3FFFFFF.toInt()
+            subPaint.color = ink(0xB3).toInt()
         }
 
         private fun drawHeroCharging(c: Canvas, m: Model, pl: Plan, w: Float) {
@@ -2120,7 +2224,7 @@ object IslandUi {
             chargeFill.color = (accent and 0x00FFFFFF) or 0x12_000000
             c.drawCircle(gx, gy, gr - dp(3.2f), chargeFill)
             // 轨道
-            chargeStroke.color = 0x26FFFFFF
+            chargeStroke.color = ink(0x26)
             chargeStroke.strokeWidth = dp(4.4f)
             c.drawCircle(gx, gy, gr, chargeStroke)
             // 进度弧（12 点方向开始，圆头）
@@ -2134,17 +2238,17 @@ object IslandUi {
             // 右侧：小标签 + 大号电量数字 + 快充/标准充电胶囊徽标
             val tx = padH + dp(54f) + dp(14f)
             subPaint.textSize = sp(11.5f)
-            subPaint.color = 0x99FFFFFF.toInt()
+            subPaint.color = ink(0x99).toInt()
             c.drawText(if (pct >= 0) "当前电量" else "充电状态", tx, y + dp(12f), subPaint)
-            subPaint.color = 0xB3FFFFFF.toInt()
+            subPaint.color = ink(0xB3).toInt()
 
-            titlePaint.color = 0xFFFFFFFF.toInt()
+            titlePaint.color = ink(0xFF).toInt()
             val big = if (pct >= 0) "$pct%" else "充电中"
             boldPaint.textSize = sp(if (pct >= 0) 31f else 22f)
             c.drawText(big, tx, y + dp(46f), boldPaint)
             val bigW = boldPaint.measureText(big)
 
-            val label = if (boost) "快充加速" else "标准充电"
+            val label = if (boost) "非系统快充" else "标准充电"
             chipText.textSize = sp(10.5f)
             val bw2 = chipText.measureText(label) + dp(17f)
             val bh2 = dp(21f)
@@ -2157,7 +2261,7 @@ object IslandUi {
                 chipText.color = accent
                 val base = btop + bh2 / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
                 c.drawText(label, bl + bw2 / 2f, base, chipText)
-                chipText.color = 0xFFFFFFFF.toInt()
+                chipText.color = ink(0xFF).toInt()
             }
 
             // 底部：一根渐变充能进度条，干净利落
@@ -2166,7 +2270,7 @@ object IslandUi {
             val by = y + dp(67f)
             val bh = dp(5f)
             tmpRect2.set(bl2, by, br2, by + bh)
-            trackPaint.color = 0x24FFFFFF
+            trackPaint.color = ink(0x24)
             c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, trackPaint)
             if (p > 0) {
                 val fillR = bl2 + ((br2 - bl2) * (p / 100f)).coerceAtLeast(dp(5f))
@@ -2179,7 +2283,7 @@ object IslandUi {
                 c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, barPaint)
                 barPaint.shader = null
             }
-            trackPaint.color = 0x3DFFFFFF
+            trackPaint.color = ink(0x3D)
             if (m.camera) drawYellowDot(c, w - padH - dp(4.5f), y + dp(7f), dp(4.5f))
         }
 
@@ -2202,17 +2306,17 @@ object IslandUi {
             val mid = w / 2f
             // 「知道了」：玻璃次要按钮
             tmpRect2.set(padH, by, mid - gap / 2f, by + bh)
-            chipPaint.color = 0x22FFFFFF
+            chipPaint.color = ink(0x22)
             c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, chipPaint)
             chipText.textSize = sp(13.5f)
-            chipText.color = 0xFFFFFFFF.toInt()
+            chipText.color = ink(0xFF).toInt()
             var base = by + bh / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
             c.drawText("知道了", (padH + mid - gap / 2f) / 2f, base, chipText)
             // 「立即关闭」：红色强调按钮
             tmpRect2.set(mid + gap / 2f, by, w - padH, by + bh)
             chipPaint.color = 0xFFE5484D.toInt()
             c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, chipPaint)
-            chipText.color = 0xFFFFFFFF.toInt()
+            chipText.color = ink(0xFF).toInt()
             c.drawText("立即关闭", (mid + gap / 2f + w - padH) / 2f, base, chipText)
         }
         private fun drawRoundMedia(
@@ -2238,9 +2342,9 @@ object IslandUi {
                 }
             }
             if (!drawn) {
-                c.drawColor(0x33FFFFFF)
+                c.drawColor(ink(0x33))
                 val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xCCFFFFFF.toInt()
+                    color = ink(0xCC).toInt()
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     textSize = sz * 0.46f
@@ -2258,7 +2362,7 @@ object IslandUi {
             val gap = (w - n * barW) / (n - 1).coerceAtLeast(1)
             val t = SystemClock.uptimeMillis() / 1000f
             val frac = floatArrayOf(0.46f, 0.96f, 0.68f, 0.40f)
-            barPaint.color = 0xF2FFFFFF.toInt()
+            barPaint.color = ink(0xF2).toInt()
             for (i in 0 until n) {
                 val f = if (item.playing) {
                     val sp0 = 2.2f + i * 0.55f
@@ -2293,7 +2397,7 @@ object IslandUi {
             // 行与行之间的细分隔线
             if (pl.rows.isNotEmpty() && pl.heroKind != 0) {
                 val y = pl.rows[0].top - dp(1f)
-                faintPaint.color = 0x1FFFFFFF
+                faintPaint.color = ink(0x1F)
                 c.drawRect(dp(18f), y, w - dp(18f), y + dp(0.8f).coerceAtLeast(1f), faintPaint)
             }
             when (pl.heroKind) {
@@ -2339,7 +2443,7 @@ object IslandUi {
             titlePaint.textSize = sp(17f)
             c.drawText(ellipsize(item.title, titlePaint, tw), tx, y + dp(22f), titlePaint)
             subPaint.textSize = sp(13.5f)
-            subPaint.color = 0xB3FFFFFF.toInt()
+            subPaint.color = ink(0xB3).toInt()
             // 网易云等 App 在会话空闲时会把标题和副标题都填成应用名；重复两行“网易云音乐”很廉价，
             // 这种情况改为显示状态（播放中隐藏，暂停时显示“已暂停”）。
             val subRaw = item.text.trim()
@@ -2358,7 +2462,7 @@ object IslandUi {
             if (dur > 0L) {
                 val pct = (pos.toFloat() / dur).coerceIn(0f, 1f)
                 val txW = dp(34f)
-                faintPaint.color = 0xA6FFFFFF.toInt()
+                faintPaint.color = ink(0xA6).toInt()
                 faintPaint.textSize = sp(11f)
                 faintPaint.textAlign = Paint.Align.RIGHT
                 val base = py + dp(10f)
@@ -2417,7 +2521,7 @@ object IslandUi {
             titlePaint.textSize = sp(17f)
             c.drawText(ellipsize(item.title, titlePaint, tw), tx, y + dp(22f), titlePaint)
             subPaint.textSize = sp(12.5f)
-            subPaint.color = 0x99FFFFFF.toInt()
+            subPaint.color = ink(0x99).toInt()
             val meta = item.appLabel + " · " + hm.format(Date(item.time))
             c.drawText(ellipsize(meta, subPaint, tw), tx, y + dp(41f), subPaint)
 
@@ -2437,7 +2541,7 @@ object IslandUi {
                 c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, trackPaint)
                 if (pct > 0f) {
                     tmpRect2.set(padH, py, padH + (w - 2 * padH) * pct, py + bh)
-                    chargeFill.color = if (item.paused) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                    chargeFill.color = if (item.paused) ink(0x99).toInt() else ink(0xFF).toInt()
                     c.drawRoundRect(tmpRect2, bh / 2f, bh / 2f, chargeFill)
                 }
             }
@@ -2447,14 +2551,14 @@ object IslandUi {
                 val cx = w - padH - dp(22f)
                 val cy = y + dp(25f)
                 val r = dp(19f)
-                chipPaint.color = if (item.paused) 0x2EFFFFFF else 0x38FFFFFF
+                chipPaint.color = if (item.paused) ink(0x2E) else ink(0x38)
                 c.drawCircle(cx, cy, r, chipPaint)
                 chargeStroke.strokeWidth = dp(2.4f)
-                chargeStroke.color = 0x33FFFFFF
+                chargeStroke.color = ink(0x33)
                 c.drawCircle(cx, cy, r - dp(1.5f), chargeStroke)
                 val pct = (item.progressPct ?: 0f).coerceIn(0f, 1f)
                 if (pct > 0f) {
-                    chargeStroke.color = if (item.paused) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                    chargeStroke.color = if (item.paused) ink(0x99).toInt() else ink(0xFF).toInt()
                     tmpRect2.set(cx - r + dp(1.5f), cy - r + dp(1.5f), cx + r - dp(1.5f), cy + r - dp(1.5f))
                     c.drawArc(tmpRect2, -90f, 360f * pct, false, chargeStroke)
                 }
@@ -2472,10 +2576,10 @@ object IslandUi {
                 item.actions.forEach { act ->
                     val bw = (ap.measureText(act.label) + dp(28f)).coerceAtLeast(dp(64f))
                     tmpRect2.set(ax, ay, ax + bw, ay + ah)
-                    chipPaint.color = if (act.destructive) 0xD9FF453A.toInt() else 0x2EFFFFFF
+                    chipPaint.color = if (act.destructive) 0xD9FF453A.toInt() else ink(0x2E)
                     c.drawRoundRect(tmpRect2, ah / 2f, ah / 2f, chipPaint)
                     chipText.textSize = sp(12.5f)
-                    chipText.color = 0xFFFFFFFF.toInt()
+                    chipText.color = ink(0xFF).toInt()
                     val base = ay + ah / 2f - (chipText.fontMetrics.ascent + chipText.fontMetrics.descent) / 2f
                     c.drawText(act.label, ax + bw / 2f, base, chipText)
                     ax += bw + dp(8f)
@@ -2488,24 +2592,24 @@ object IslandUi {
             val y = dp(15f)
             drawYellowDot(c, padH + dp(5f), y + dp(13.5f), dp(5.2f))
             titlePaint.textSize = sp(16.5f)
-            titlePaint.color = 0xFFFFFFFF.toInt()
+            titlePaint.color = ink(0xFF).toInt()
             c.drawText("相机正在使用", padH + dp(20f), y + dp(19f), titlePaint)
             subPaint.textSize = sp(12.5f)
-            subPaint.color = 0x99FFFFFF.toInt()
+            subPaint.color = ink(0x99).toInt()
             c.drawText(
                 ellipsize(m.cameraLabel ?: "某个应用正在调用相机", subPaint, w - padH * 2 - dp(52f)),
                 padH, y + dp(44f), subPaint
             )
-            subPaint.color = 0xB3FFFFFF.toInt()
+            subPaint.color = ink(0xB3).toInt()
             // 右侧相机徽标
             val cx = w - padH - dp(21f)
             val cy = y + dp(27f)
-            chipPaint.color = 0x1CFFFFFF
+            chipPaint.color = ink(0x1C)
             c.drawCircle(cx, cy, dp(21f), chipPaint)
-            chargeStroke.color = 0x2EFFFFFF
+            chargeStroke.color = ink(0x2E)
             chargeStroke.strokeWidth = dp(0.9f)
             c.drawCircle(cx, cy, dp(21f), chargeStroke)
-            drawCameraGlyph(c, cx, cy, dp(22f), 0xF2FFFFFF.toInt())
+            drawCameraGlyph(c, cx, cy, dp(22f), ink(0xF2).toInt())
         }
 
         private fun drawCameraStrip(c: Canvas, m: Model, pl: Plan, w: Float, r: Row) {
@@ -2513,9 +2617,9 @@ object IslandUi {
             val cy = r.top + r.h / 2f
             drawYellowDot(c, padH + dp(5f), cy, dp(3.6f))
             subPaint.textSize = sp(12.5f)
-            subPaint.color = 0xE6FFFFFF.toInt()
+            subPaint.color = ink(0xE6).toInt()
             c.drawText("相机正在使用", padH + dp(16f), cy - (subPaint.fontMetrics.ascent + subPaint.fontMetrics.descent) / 2f, subPaint)
-            drawCameraGlyph(c, w - padH - dp(9f), cy, dp(16f), 0xB3FFFFFF.toInt())
+            drawCameraGlyph(c, w - padH - dp(9f), cy, dp(16f), ink(0xB3).toInt())
         }
 
         private fun drawRow(c: Canvas, item: Item, pl: Plan, w: Float, r: Row) {
@@ -2541,9 +2645,9 @@ object IslandUi {
             titlePaint.textSize = sp(13.5f)
             c.drawText(ellipsize(item.title, titlePaint, tw), tx, top + dp(20f), titlePaint)
             subPaint.textSize = sp(11.5f)
-            subPaint.color = 0x99FFFFFF.toInt()
+            subPaint.color = ink(0x99).toInt()
             c.drawText(ellipsize(item.text, subPaint, tw), tx, top + dp(36f), subPaint)
-            faintPaint.color = 0x80FFFFFF.toInt()
+            faintPaint.color = ink(0x80).toInt()
             faintPaint.textSize = sp(10.5f)
             faintPaint.textAlign = Paint.Align.RIGHT
             c.drawText(hm.format(Date(item.time)), w - padH, top + dp(20f), faintPaint)
@@ -2568,7 +2672,7 @@ object IslandUi {
         private fun drawCameraGlyph(c: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
             glyphPaint.color = color
             drawGlyph(c, G_CAMERA, cx, cy, size)
-            glyphPaint.color = 0xF5FFFFFF.toInt()
+            glyphPaint.color = ink(0xF5).toInt()
         }
 
         private fun ellipsize(text: String, p: Paint, maxW: Float): String {

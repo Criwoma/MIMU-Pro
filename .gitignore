@@ -24,6 +24,10 @@ adminapp/
 .kotlin/
 build_*.log
 
+# 本地整理：归档旧代码/工具与本地发布的 APK（不入库）
+.local/
+release/
+
 # 本机敏感工具、密钥与交付草稿（绝不入库）
 .tools/
 *.tmp

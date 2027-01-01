@@ -1450,6 +1450,7 @@ private fun AppearanceScreen(
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
     var aiLight by remember { mutableStateOf(AiTheme.light) }
     var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
+    var showIconPicker by remember { mutableStateOf(false) }
 
     HxPage {
         SectionTitleMx("外观")
@@ -1469,21 +1470,26 @@ private fun AppearanceScreen(
         // 悬浮底栏与「使用 MIMUX 官方控件」仅在 MIMUX 风格下提供；其他两套风格的外观页不显示。
 
         SectionTitleMx("应用图标")
-        ItemCard {
-            AppIconMode.entries.forEachIndexed { i, m ->
-                if (i > 0) HxDivider()
-                HxSwitchRow(
-                    title = m.label,
-                    summary = m.desc,
-                    checked = appIconMode == m,
-                    onCheckedChange = { v ->
-                        if (v) {
-                            appIconMode = m
-                            IconSwitcher.setMode(a, m)
-                        }
-                    }
-                )
-            }
+        HxRow(
+            title = "应用图标",
+            summary = "当前：${appIconMode.label} · 点开选择图标（自动 / 三个风格图标）",
+            onClick = { showIconPicker = !showIconPicker }
+        )
+        if (showIconPicker) {
+            AppIconPickerGrid(
+                current = appIconMode,
+                currentStyle = curStyle,
+                onPick = { m ->
+                    appIconMode = m
+                    IconSwitcher.setMode(a, m)
+                },
+                cardColor = MiuixTheme.colorScheme.surface,
+                textColor = MiuixTheme.colorScheme.onSurface,
+                subColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f),
+                accent = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Spacer(Modifier.height(8.dp))
         }
 
         if (curStyle == UiStyle.AI) {

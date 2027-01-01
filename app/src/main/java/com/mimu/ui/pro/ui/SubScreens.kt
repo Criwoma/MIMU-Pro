@@ -49,6 +49,7 @@ import android.widget.Toast
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.ChargeBoost
 import com.mimu.ui.pro.core.IslandCfg
+import com.mimu.ui.pro.core.IslandSettings
 import com.mimu.ui.pro.core.TestNotiReceiver
 import android.content.Intent
 import kotlinx.coroutines.Dispatchers
@@ -1027,6 +1028,17 @@ fun IslandScreen(a: MainActivity) {
     var swipeDel by remember {
         mutableStateOf(propOn("persist.mimupro.island_swipe_delete", false))
     }
+    var hideFg by remember { mutableStateOf(propOn(IslandCfg.P_HIDE_FG, true)) }
+    var light by remember { mutableStateOf(propOn(IslandCfg.P_LIGHT, false)) }
+    var qyin by remember { mutableStateOf(propOn(IslandCfg.P_QYIN, false)) }
+    var excluded by remember { mutableStateOf(IslandSettings.excluded(a)) }
+    var showExcludeList by remember { mutableStateOf(false) }
+    val launchableApps = remember { IslandSettings.launchableApps(a) }
+
+    fun saveBool(prefKey: String, propKey: String, v: Boolean) {
+        p.edit().putBoolean(prefKey, v).apply()
+        Root.setProp(propKey, if (v) 1 else 0)
+    }
 
     fun persist() {
         p.edit().putBoolean("island_on", on).apply()
@@ -1076,15 +1088,76 @@ fun IslandScreen(a: MainActivity) {
                 }
             )
             HxSwitchRow(
+                title = "对应应用内不显示它的灵动岛",
+                summary = "正在使用某个应用时，不重复显示它自己的通知、媒体或外部卡片（默认开启）",
+                checked = hideFg,
+                onCheckedChange = { v ->
+                    hideFg = v
+                    saveBool("island_hide_fg", IslandCfg.P_HIDE_FG, v)
+                }
+            )
+            HxSwitchRow(
                 title = "侧滑删除通知",
                 summary = "在岛上左右滑走通知（只从岛上移除，通知栏不动）· 默认关闭",
                 checked = swipeDel,
                 onCheckedChange = { v ->
                     swipeDel = v
-                    p.edit().putBoolean("island_swipe_delete", v).apply()
-                    Root.setProp("persist.mimupro.island_swipe_delete", if (v) 1 else 0)
+                    saveBool("island_swipe_delete", "persist.mimupro.island_swipe_delete", v)
                 }
             )
+        }
+        SectionTitle("灵动岛外观")
+        LiquidCard(Modifier.fillMaxWidth()) {
+            HxSwitchRow(
+                title = "灵动岛浅色",
+                summary = "独立开关：浅色玻璃背景 + 深色文字；关闭时保持深色灵动岛",
+                checked = light,
+                onCheckedChange = { v ->
+                    light = v
+                    saveBool("island_light", IslandCfg.P_LIGHT, v)
+                }
+            )
+            HxDivider()
+            HxSwitchRow(
+                title = "青音液态玻璃",
+                summary = "独立开关，默认关闭；开启后在灵动岛上叠加青音液态玻璃材质，可覆盖深色和浅色外观",
+                checked = qyin,
+                onCheckedChange = { v ->
+                    qyin = v
+                    saveBool("island_qyin", IslandCfg.P_QYIN, v)
+                }
+            )
+        }
+        SectionTitle("应用排除")
+        HxRow(
+            title = "排除应用",
+            summary = "已排除 ${excluded.size} 个应用 · 被勾选排除的应用永不显示灵动岛（通知 / 媒体 / 外部卡片）",
+            onClick = { showExcludeList = !showExcludeList }
+        )
+        if (showExcludeList) {
+            LiquidCard(Modifier.fillMaxWidth()) {
+                if (launchableApps.isEmpty()) {
+                    BasicText(
+                        "未找到可排除的已安装应用",
+                        modifier = Modifier.padding(16.dp),
+                        style = TextStyle(fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    )
+                } else {
+                    launchableApps.forEachIndexed { i, (pkg, label) ->
+                        if (i > 0) HxDivider()
+                        HxSwitchRow(
+                            title = label,
+                            summary = pkg,
+                            checked = excluded.contains(pkg),
+                            onCheckedChange = { v ->
+                                val next = if (v) excluded + pkg else excluded - pkg
+                                excluded = next
+                                IslandSettings.setExcluded(a, next)
+                            }
+                        )
+                    }
+                }
+            }
         }
         SectionTitle("验证")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
