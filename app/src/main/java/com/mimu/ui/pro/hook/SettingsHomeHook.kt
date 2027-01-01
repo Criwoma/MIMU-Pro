@@ -211,6 +211,10 @@ object SettingsHomeHook {
     private val injected: MutableSet<Any> =
         Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
 
+    /** 已注入条目的活跃 adapter；设置页回到前台时触发重绑，让注入图标跟随桌面图标刷新。 */
+    private val activeAdapters: MutableSet<Any> =
+        Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
+
     /** 已经打过诊断日志的 adapter，防止 notifyDataSetChanged 刷屏。 */
     private val dumped: MutableSet<Any> =
         Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
@@ -251,6 +255,22 @@ object SettingsHomeHook {
                         val cl = act.javaClass.classLoader ?: return
                         // install() 内部自带 hooked.add 去重，这里直接调
                         install(cl)
+                    } catch (_: Throwable) {
+                    }
+                }
+            })
+            // 2027-01-01 Beta3.2.2：设置首页回到前台时重绑一次，注入图标即可跟随桌面图标变化。
+            Hook.hookAllMethods(actCls, "onResume", object : MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        val act = param.thisObject as? Activity ?: return
+                        if (act.packageName != "com.android.settings") return
+                        if (act.javaClass.name != HOME_ACTIVITY) return
+                        main.post {
+                            for (adapter in activeAdapters.toList()) {
+                                runCatching { Hook.callMethod(adapter, "notifyDataSetChanged") }
+                            }
+                        }
                     } catch (_: Throwable) {
                     }
                 }
@@ -382,6 +402,7 @@ object SettingsHomeHook {
             if (list.size < MIN_MAIN_ITEMS) return
             if (alreadyHasApp(list)) {
                 injected.add(adapter)
+                activeAdapters.add(adapter)
                 // 已经注入过（比如 notify 后重进）：把两行的位置找回来，
                 // 这样图标补齐仍然精确、不会退化成全量遍历
                 adapterPositions[adapter] = positionsOfMine(list)
@@ -396,6 +417,7 @@ object SettingsHomeHook {
             }
             if (positions.isNotEmpty()) {
                 injected.add(adapter)
+                activeAdapters.add(adapter)
                 adapterPositions[adapter] = positions
                 Hook.log(
                     "$TAG inserted into ${field.name}: ${count} -> ${itemCount(adapter)}"
