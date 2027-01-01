@@ -492,6 +492,7 @@ object IslandUi {
         private var downHit: Hit? = null
         private var compactPause = false
         private var scroll = 0f
+        private var drawErrAt = 0L
         private var swipeItem: Item? = null
         private var swipeDx = 0f
         private var rowPressItem: Item? = null
@@ -1434,7 +1435,12 @@ object IslandUi {
         override fun onDraw(canvas: Canvas) {
             try {
                 drawAll(canvas)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                val now = SystemClock.uptimeMillis()
+                if (now - drawErrAt > 5_000L) {
+                    drawErrAt = now
+                    IslandUi.log("drawAll ${t.javaClass.simpleName}: ${t.message}")
+                }
             }
         }
 
@@ -1530,6 +1536,8 @@ object IslandUi {
         ) {
             val light = lightLook
             val qyin = qyinLook
+            val gy0 = rect.top
+            val gy1 = if (rect.bottom > gy0 + 0.5f) rect.bottom else gy0 + 0.5f
             pillPath.reset()
             pillPath.addRoundRect(rect, rad, rad, Path.Direction.CW)
             canvas.save()
@@ -1568,12 +1576,12 @@ object IslandUi {
                         android.graphics.Color.argb(0xE6, 8, 9, 12)
                     )
                 }
-                tintPaint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, cols, null, Shader.TileMode.CLAMP)
+                tintPaint.shader = LinearGradient(0f, gy0, 0f, gy1, cols, null, Shader.TileMode.CLAMP)
                 canvas.drawRect(rect, tintPaint)
                 if (qyin) {
                     // 青音液态玻璃：斜向青蓝折射高光 + 顶部水珠反光 + 底部淡青透光
                     sheenPaint.shader = LinearGradient(
-                        rect.left, rect.top, rect.right, rect.bottom,
+                        rect.left, gy0, rect.right, gy1,
                         intArrayOf(
                             android.graphics.Color.argb(0x38, 198, 246, 255),
                             android.graphics.Color.argb(0x0D, 255, 255, 255),
@@ -1584,7 +1592,7 @@ object IslandUi {
                     )
                     canvas.drawRect(rect, sheenPaint)
                     sheenPaint.shader = LinearGradient(
-                        0f, rect.top, 0f, rect.top + dp(26f),
+                        0f, gy0, 0f, maxOf(gy0 + 0.5f, gy0 + dp(26f)),
                         android.graphics.Color.argb(0x52, 255, 255, 255),
                         android.graphics.Color.argb(0x00, 255, 255, 255),
                         Shader.TileMode.CLAMP
@@ -1593,7 +1601,7 @@ object IslandUi {
                 } else {
                     // 顶部高光（只扫过前 30dp），给玻璃一点厚度和弧面感
                     sheenPaint.shader = LinearGradient(
-                        0f, rect.top, 0f, rect.top + dp(30f),
+                        0f, gy0, 0f, maxOf(gy0 + 0.5f, gy0 + dp(30f)),
                         ink(0x26), 0x00FFFFFF, Shader.TileMode.CLAMP
                     )
                     canvas.drawRect(rect, sheenPaint)
@@ -1617,14 +1625,14 @@ object IslandUi {
                         android.graphics.Color.argb(0xFC, 8, 9, 12)
                     )
                 }
-                mattePaint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, matteCols, null, Shader.TileMode.CLAMP)
+                mattePaint.shader = LinearGradient(0f, gy0, 0f, gy1, matteCols, null, Shader.TileMode.CLAMP)
                 canvas.drawRect(rect, mattePaint)
             }
             canvas.restore()
             // 外沿：深色/浅色是金属描边；青音液态玻璃是清透的青蓝折射边；底部都渐隐避免小白线
             edgePaint.strokeWidth = dp(0.9f)
             edgePaint.shader = LinearGradient(
-                0f, rect.top, 0f, rect.bottom,
+                0f, gy0, 0f, gy1,
                 when {
                     qyin -> intArrayOf(
                         android.graphics.Color.argb(0x99, 220, 250, 255),
@@ -1644,7 +1652,7 @@ object IslandUi {
             // 内沿
             edgePaint.strokeWidth = dp(0.6f)
             edgePaint.shader = LinearGradient(
-                0f, rect.top, 0f, rect.bottom,
+                0f, gy0, 0f, gy1,
                 when {
                     qyin -> intArrayOf(
                         android.graphics.Color.argb(0x66, 255, 255, 255),

@@ -523,7 +523,7 @@ object IslandHook {
                     }
                 }
                 var hookedNative = false
-                for (name in arrayOf("show", "ahp")) {
+                for (name in arrayOf("show")) {
                     try {
                         val declared = mCls.declaredMethods.any { it.name == name }
                         if (declared) {
