@@ -44,6 +44,8 @@ object IslandCfg {
     const val P_CHARGE_BOOST = "persist.mimupro.charge_boost"
     /** 3.1.1：当前性能档位（PerfEngine 写入，灵动岛读取 3/4 时启用电流异常监测）。 */
     const val P_PERF_MODE = "persist.mimupro.perf_mode"
+    /** 2027-01-01：激进模式安全提醒总开关（1=开启，0=关闭；关闭后不再弹任何故障提醒）。 */
+    const val P_PERF_ALERT = "persist.mimupro.perf_alert"
 
     const val DEF_ON = 1
     const val DEF_MAX = 3

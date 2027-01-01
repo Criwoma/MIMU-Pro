@@ -128,8 +128,9 @@ android {
         //   ｜ 3.2.0：灵动岛底部白线修复、外观与动效统一接入三套风格、删除毛玻璃与
         //   ｜ 无障碍保活/动态壁纸、悬浮底栏改用官方控件、设置入口精简。
         // 2027-01-01：恢复 Beta 标识（用户明确本次重新上架的是 Beta3.2.0），versionCode 45。
-        versionCode = 45
-        versionName = "Beta3.2.0"
+        // 2027-01-01 第三批：用户要求本版改为 Beta3.2.1，内部版本号 47。
+        versionCode = 47
+        versionName = "Beta3.2.1"
     }
 
     buildFeatures {

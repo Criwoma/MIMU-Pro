@@ -189,14 +189,15 @@ class MainActivity : ComponentActivity() {
         //   装完 select() 自增 ThemeCenter.version，颜色随即自动切到新主题。
         handleThemeIntent(intent)
 
-        // 冷启动时把深链路由记进状态，后面组合直接读它。
+        // 冷启动时把深链/ADB 路由记进状态；支持直接打开任意登记页面（开发者选项除外）。
         // ★ 2026-12-06：没通过设置向导v2 的话，首次启动直接落在向导页上 ——
         //   比在首页塞一张"新手提示"卡片更干净，也不用给三套界面各写一份引导。
         //   看完或跳过后由向导自己落标记（core/OnboardingV2）。
-        deepRouteState.value = intent?.getStringExtra("route").orEmpty()
-            .ifBlank {
+        val rawRoute = intent?.getStringExtra("route").orEmpty()
+        if (!handleRouteExtra(rawRoute, fromNewIntent = false)) {
+            deepRouteState.value =
                 if (com.mimu.ui.pro.core.OnboardingV2.needGuide(this)) "guide" else ""
-            }
+        }
 
 
 
@@ -208,12 +209,10 @@ class MainActivity : ComponentActivity() {
         //   下一次冷启动「强制更新锁」就能同步读到（见 CriticalUpdate.cached）。
         //   失败静默 —— 网络问题不能把应用锁死。
         com.mimu.ui.pro.core.CriticalUpdate.checkAsync(this)
-        // ★ 2027-01-01：启动自动检查更新（仅可用 Wi-Fi；无 Wi-Fi 弹系统提示并等 WiFi 恢复后再查）
-        com.mimu.ui.pro.core.AutoUpdate.start(this)
+        // 2027-01-01：应用更新改为「关于页点击版本号」手动触发（UpdateQuickCheck.start），
+        // 启动时不再自动检查普通更新；重要更新仍由 CriticalUpdate 检测并立即锁屏。
         // 云端公告状态初始化（实际拉取在 onResume 启动前台轮询）
         com.mimu.ui.pro.core.CloudAnnouncement.init(this)
-        // 版本名不一致但云端内部版本号更高 → 弹出更新确认（是/否）
-        com.mimu.ui.pro.core.UpdateMismatch.checkAsync(this)
 
         // ★ 2026-12-06：启动时把"用户选过的性能档"重新写一遍。
         //   原来只在「性能选择」页里点一下才 apply —— 装完新版本、或系统重启后，
@@ -233,6 +232,7 @@ class MainActivity : ComponentActivity() {
                         com.mimu.ui.pro.core.PerfEngine.readMode(this), this
                     )
                 }
+                com.mimu.ui.pro.core.PerfSafety.syncProp(this)
             }
         }
 
@@ -266,10 +266,21 @@ class MainActivity : ComponentActivity() {
                 //    直接写在组合体里等于把它塞进首帧关键路径，
                 //    冷启动时会白白多花几十毫秒（这个项目里已经踩过一次同样的坑）。
                 //    remember 保证整个进程只算一次。
-                val critGate = remember {
+                val critLive = com.mimu.ui.pro.core.CriticalUpdate.pendingState.value
+                val critReady = com.mimu.ui.pro.core.CriticalUpdate.checkedState.value
+                val critCached = remember {
                     com.mimu.ui.pro.core.CriticalUpdate.cached(this@MainActivity)
                 }
-                if (critGate != null) {
+                // 重要更新检测完成后立即响应：有 urgent 就显示强制更新锁；检查完成且无 urgent 则收起旧缓存锁。
+                val critGate = critLive ?: if (!critReady) critCached else null
+                if (critGate != null &&
+                    com.mimu.ui.pro.core.UpdateJudge.isUpdateAvailable(
+                        com.mimu.ui.pro.BuildConfig.VERSION_NAME,
+                        com.mimu.ui.pro.BuildConfig.VERSION_CODE,
+                        critGate.tag,
+                        critGate.versionCode
+                    )
+                ) {
                     com.mimu.ui.pro.ui.CriticalLockHost(this@MainActivity, critGate)
                 }
 
@@ -305,7 +316,6 @@ class MainActivity : ComponentActivity() {
 
                 val style = styleState.value
                 val route = deepRouteState.value
-                val reduced = StylePref.reducedMotion(this@MainActivity)
                 // ★ 统一启动闸门：三套界面共用，不再是 MIMUX 私有的一层、
                 //   也不会再出现"手表版直接白屏出现在你脸上"。
                 //   内容树在闸门下面正常组合，圆环消失时首页已经是热的。
@@ -313,7 +323,7 @@ class MainActivity : ComponentActivity() {
                 // 换风格走同一套动效语言：居中材质式淡入 + 0.98 缩放，280ms 进 / 200ms 出
                 AnimatedContent(
                     targetState = style,
-                    transitionSpec = { UiTransitions.style(reduced) },
+                    transitionSpec = { UiTransitions.style() },
                     label = "styleSwitch",
                     modifier = androidx.compose.ui.Modifier.fillMaxSize()
                 ) { s ->
@@ -406,6 +416,8 @@ class MainActivity : ComponentActivity() {
             // ★ 2026-12-31：版本名不一致但云端 VersionCode 更高时的更新确认弹窗，
             //   按当前界面风格分别使用 MIMUX / 手表版 / AI 各自控件。
             com.mimu.ui.pro.ui.UpdateMismatchHost(this@MainActivity, style)
+            // ★ 2027-01-01：关于页点击版本号触发的「正在检查更新中 / 当前你已是最新版本」提示框。
+            com.mimu.ui.pro.ui.UpdateQuickCheckHost(this@MainActivity)
             
             }
         }
@@ -508,7 +520,6 @@ class MainActivity : ComponentActivity() {
         com.mimu.ui.pro.core.CloudAnnouncement.init(this)
         announcementHandler.removeCallbacks(announcementPoll)
         announcementPoll.run()
-        com.mimu.ui.pro.core.UpdateMismatch.checkAsync(this)
     }
 
     override fun onPause() {
@@ -556,10 +567,40 @@ class MainActivity : ComponentActivity() {
         // 运行中「打开主题包」同样要能装上，不只是冷启动那一次
         handleThemeIntent(intent)
 
-        val route = intent.getStringExtra("route").orEmpty()
-        if (route.isEmpty()) return
-        deepRouteState.value = route
-        requestRoute(route)
+        val raw = intent.getStringExtra("route").orEmpty()
+        if (raw.isBlank()) return
+        handleRouteExtra(raw, fromNewIntent = true)
+    }
+
+    /**
+     * 处理 `--es route <页面标识>`：既有设置捷径、磁贴与 ADB调试 共用。
+     * 返回 true 表示已经消费；开发者选项与未知页面会提示但不跳转。
+     * 导航别名（home / tab:xxx / cat:xxx）通过 requestRoute 交给当前风格树落地；
+     * 冷启动时 requestRoute 在组合前已写入 navReqState，树首次组合的 LaunchedEffect 会执行它。
+     */
+    private fun handleRouteExtra(raw: String, fromNewIntent: Boolean): Boolean {
+        if (raw.isBlank()) return false
+        return when (val hit = com.mimu.ui.pro.ui.AdbRoutes.resolve(raw)) {
+            is com.mimu.ui.pro.ui.AdbRoutes.Hit.Ok -> {
+                val target = hit.route
+                if (com.mimu.ui.pro.ui.AdbRoutes.isNavigationRoute(target)) {
+                    if (!fromNewIntent) deepRouteState.value = ""
+                    requestRoute(target)
+                } else {
+                    deepRouteState.value = target
+                    if (fromNewIntent) requestRoute(target)
+                }
+                true
+            }
+            com.mimu.ui.pro.ui.AdbRoutes.Hit.Forbidden -> {
+                toast("开发者选项不支持通过 ADB 打开")
+                false
+            }
+            com.mimu.ui.pro.ui.AdbRoutes.Hit.Unknown -> {
+                toast("ADB调试：未知页面 $raw")
+                false
+            }
+        }
     }
 
     /**

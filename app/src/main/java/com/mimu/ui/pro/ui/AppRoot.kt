@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.mimu.ui.pro.MainActivity
 import com.mimu.ui.pro.BuildConfig
 import com.mimu.ui.pro.core.PerfEngine
+import com.mimu.ui.pro.core.PerfSafety
 import com.mimu.ui.pro.core.AppIconMode
 import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.ChargeInfo
@@ -82,8 +83,6 @@ import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.Sidebar
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
@@ -211,7 +210,6 @@ const val R_APPEARANCE = "appearance"
 /** 设置里的两个新页面（2026-11-20）。 */
 private const val R_SHORTCUT = "shortcut"
 private const val R_MOOD = "mood"
-private const val R_UPDATE = "update"
 const val R_ANNOUNCEMENTS = "announcements"
 
 // —— 从 tab 降级成子页的两个入口 ——
@@ -252,7 +250,6 @@ private fun routeTitle(r: String): String = when (r) {
     R_SAFETY -> "安全性"
     R_SHORTCUT -> "设置捷径"
     R_MOOD -> "情绪测量"
-    R_UPDATE -> "应用更新"
     R_ANNOUNCEMENTS -> "云端公告"
     R_WEATHER -> "天气"
     R_TORCH -> "手电筒"
@@ -317,7 +314,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
     val navReq = a.navRequest.value
     LaunchedEffect(navReq) {
         val req = navReq ?: return@LaunchedEffect
-        if (req.route.isNotEmpty()) navTo(req.route)
+        if (req.route.isNotEmpty()) applyMimuxRoute(navigation, req.route)
     }
 
     val inSub = route.isNotEmpty()
@@ -435,19 +432,18 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
         }
 
         Box(Modifier.weight(1f)) {
-            val reduced = StylePref.reducedMotion(a)
             AnimatedContent(
                 targetState = if (inSub) "sub:$route" else "tab:$tab",
                 transitionSpec = {
                     val fromSub = initialState.startsWith("sub:")
                     val toSub = targetState.startsWith("sub:")
                     when {
-                        fromSub || toSub -> UiTransitions.page(navigation.forward, reduced)
+                        fromSub || toSub -> UiTransitions.page(navigation.forward)
                         // ★ 2026-12-05 需求：MIMUX 的 tab 动效与 AI 版完全同款。
                     //   tab() 只是淡入 + 0.98 缩放，克制到几乎看不出在动；
                     //   tabBouncy() 是新页从 0.94 弹上来、damping 0.80 轻微回弹，
                     //   这就是 AI 版"活"的来源。两套界面动效统一，视觉仍各自独立。
-                    else -> UiTransitions.tabBouncy(reduced)
+                    else -> UiTransitions.tabBouncy()
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -512,7 +508,6 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                         // 设置里的新页面
                         R_SHORTCUT -> SettingsShortcutScreen(a)
                         R_MOOD -> MoodScreen(a)
-                        R_UPDATE -> UpdateScreen(a)
                         R_ANNOUNCEMENTS -> AnnouncementCenterScreen(a)
                         }
                     } else {
@@ -608,8 +603,8 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
         ) {
-            // 液态外观同样保留底栏渐隐：内容滚到玻璃底栏前先淡入页面背景，
-            // 否则卡片的文字会透进青音玻璃里，和底栏标签叠成两行字。
+            // 液态外观同样保留底栏渐隐：内容滚到底栏前先淡入页面背景，
+            // 避免卡片文字和底栏标签叠在一起。官方悬浮底栏用不透明纯色，不会再透出液态玻璃。
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -655,7 +650,7 @@ private fun AppRootContent(a: MainActivity, initialRoute: String) {
  *
  * ★ 两个形态（设置 → 底栏）保留，但含义改成「贴底 / 悬浮」：
  *   · 贴底：容器铺满、底色用 surface，顶部一条 1px 分隔线；
- *   · 悬浮：外面包一层 GlassSurface（28dp 圆角 + 半透明玻璃），四周内缩。
+ *   · 悬浮：直接使用官方 FloatingNavigationBar（显式不透明纯色，不接液态玻璃），四周内缩。
  *   `enhanced`（悬浮时给图标加文字）已经没有意义 —— TabRow 只吃文字标签，
  *   所以那个开关连同它的偏好键一起删掉了，不留一个点了没反应的死开关。
  */
@@ -668,10 +663,10 @@ private fun BottomBar(
 ) {
     val labels = Catalog.groups.map { it.short }
 
-    // 悬浮底栏重做：是否调用 MIMUX 官方 FloatingNavigationBar 由「使用 MIMUX 官方控件」决定；
-    // 2026-12-31：悬浮底栏始终不接入青音液态玻璃。
     if (floating) {
-        FloatingDock(tab = tab, onTab = onTab, official = official)
+        // 2027-01-01 新规则：悬浮底栏一律使用全新自绘悬浮胶囊，
+        // 不再使用 MIMUX 官方悬浮底栏；「使用 MIMUX 官方控件」只作用于默认贴底底栏。
+        CustomFloatingDock(tab = tab, onTab = onTab)
         return
     }
 
@@ -757,89 +752,93 @@ private fun BottomBar(
     }
 }
 
-/** 悬浮底栏：是否使用 MIMUX 官方 FloatingNavigationBar 由 official 决定；不接入青音液态玻璃。 */
+// =====================================================================
+// =====================================================================
+//  自绘悬浮底栏（2027-01-01 全新重做）
+// =====================================================================
+
+/**
+ * 非官方悬浮底栏：纯 Compose 手绘的独立悬浮胶囊。
+ *
+ * 与官方 FloatingNavigationBar 完全分开实现：
+ *   · 外层是 24dp 圆角实色胶囊 + 极细描边 + 轻阴影，背景强制 100% 不透明，无任何青音液态玻璃；
+ *   · 内部每项是「图标 + 短标题」纵向排布，选中项有一块主色浅底胶囊并带缩放放大；
+ *   · 按压 0.94 缩放、切换 220ms ease-out，和 MIMUX 整体动效一致。
+ */
 @Composable
-private fun FloatingDock(
+private fun CustomFloatingDock(
     tab: Int,
-    onTab: (Int) -> Unit,
-    official: Boolean
+    onTab: (Int) -> Unit
 ) {
+    val groups = Catalog.groups
+    val surface = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
     val shape = RoundedCornerShape(24.dp)
+    val primary = MiuixTheme.colorScheme.primary
     Box(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.12f),
-                spotColor = Color.Black.copy(alpha = 0.20f)
-            )
+            .height(58.dp)
+            .shadow(5.dp, shape, clip = false)
             .clip(shape)
-            .background(MiuixTheme.colorScheme.surface, shape)
+            .background(surface)
+            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
     ) {
-        if (official) {
-            val groups = Catalog.groups
-            FloatingNavigationBar(
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                color = Color.Transparent,
-                cornerRadius = 24.dp
-            ) {
-                groups.forEachIndexed { i, g ->
-                    FloatingNavigationBarItem(
-                        selected = i == tab,
-                        onClick = { onTab(i) },
-                        icon = g.icon,
-                        label = g.short
-                    )
-                }
-            }
-        } else {
-            // 自绘悬浮胶囊：与贴底自绘底栏同一套分段控件语言，只是四周留白并浮起
-            val labels = Catalog.groups.map { it.short }
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(horizontal = 6.dp)
-            ) {
-                val segmentW = maxWidth / labels.size.coerceAtLeast(1)
-                val indicator = remember { Animatable(0f) }
-                LaunchedEffect(tab) {
-                    indicator.animateTo(tab.toFloat(), UiMotion.out(MotionSpec.STANDARD_MS.toInt()))
-                }
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            groups.forEachIndexed { i, g ->
+                val on = i == tab
+                val press = remember { MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                val sc by animateFloatAsState(
+                    targetValue = if (pressed) 0.94f else if (on) 1.04f else 1f,
+                    animationSpec = UiMotion.press(),
+                    label = "customDockPress"
+                )
+                val pillAlpha by animateFloatAsState(
+                    targetValue = if (on) 1f else 0f,
+                    animationSpec = UiMotion.out(MotionSpec.STANDARD_MS.toInt()),
+                    label = "customDockPill"
+                )
                 Box(
                     Modifier
-                        .offset(x = segmentW * indicator.value)
-                        .width(segmentW)
+                        .weight(1f)
                         .fillMaxHeight()
-                        .padding(vertical = 6.dp)
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
-                )
-                Row(Modifier.fillMaxSize()) {
-                    labels.forEachIndexed { i, label ->
-                        val on = i == tab
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onTab(i) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            BasicText(
-                                text = label,
-                                style = TextStyle(
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (on) MiuixTheme.colorScheme.primary
-                                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                ),
-                                maxLines = 1
-                            )
+                        .padding(horizontal = 2.dp)
+                        .graphicsLayer {
+                            scaleX = sc
+                            scaleY = sc
                         }
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(primary.copy(alpha = 0.13f * pillAlpha))
+                        .clickable(interactionSource = press, indication = null) { onTab(i) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Image(
+                            painter = rememberVectorPainter(g.icon),
+                            contentDescription = g.short,
+                            modifier = Modifier.size(18.dp),
+                            colorFilter = ColorFilter.tint(
+                                if (on) primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        BasicText(
+                            text = g.short,
+                            style = TextStyle(
+                                fontSize = 9.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (on) primary
+                                        else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            ),
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -1171,7 +1170,11 @@ private fun PerfScreen(a: MainActivity) {
     // 3.1.1：激进模式默认折叠；当前正处在激进档位时自动展开，用户能看到当前选中项。
     var aggrOpen by remember { mutableStateOf(mode >= PerfEngine.MODE_AGGR_POWER) }
     var live by remember { mutableStateOf(readLiveLine()) }
+    var alertOn by remember { mutableStateOf(PerfSafety.alertEnabled(a)) }
+    var confirmAlertOff by remember { mutableStateOf(false) }
+    var pendingAggressiveMode by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
+        PerfSafety.syncProp(a)
         while (true) {
             mode = PerfEngine.readMode(a)
             live = readLiveLine()
@@ -1223,6 +1226,24 @@ private fun PerfScreen(a: MainActivity) {
                 checked = aggrOpen,
                 onCheckedChange = { v -> aggrOpen = v }
             )
+            HxDivider()
+            HxSwitchRow(
+                title = "安全提醒",
+                summary = if (alertOn) {
+                    "已开启 · 持续满 5 秒检测到电流/电压大幅波动时提醒"
+                } else {
+                    "已关闭 · 不再显示任何故障安全提醒"
+                },
+                checked = alertOn,
+                onCheckedChange = { v ->
+                    if (v) {
+                        alertOn = true
+                        PerfSafety.setAlertEnabled(a, true)
+                    } else {
+                        confirmAlertOff = true
+                    }
+                }
+            )
         }
         AnimatedVisibility(
             visible = aggrOpen,
@@ -1249,7 +1270,9 @@ private fun PerfScreen(a: MainActivity) {
                                     )
                                 }
                             },
-                            onClick = { PerfEngine.apply(i, a); mode = i }
+                            onClick = {
+                                if (mode != i) pendingAggressiveMode = i
+                            }
                         )
                     }
                 }
@@ -1282,6 +1305,34 @@ private fun PerfScreen(a: MainActivity) {
         }
 
         Spacer(Modifier.height(24.dp))
+
+        if (confirmAlertOff) {
+            HardConfirmDialog(
+                title = "关闭安全提醒？",
+                message = "关闭后，将不再显示电池电流/电压异常及「设备可能即将故障」等安全提醒。若设备持续处于异常状态，可能因过热、电压异常或硬件故障而损坏，相关风险需由你自行承担。",
+                confirmLabel = "确认关闭",
+                onCancel = { confirmAlertOff = false },
+                onConfirm = {
+                    confirmAlertOff = false
+                    alertOn = false
+                    PerfSafety.setAlertEnabled(a, false)
+                }
+            )
+        }
+        val pend = pendingAggressiveMode
+        if (pend >= 0) {
+            HardConfirmDialog(
+                title = "开启「${PerfEngine.MODE_NAME[pend]}」？",
+                message = "激进模式会锁定 CPU 频率与核心，可能导致机身发热、耗电异常或硬件损坏，相关风险需由你自行承担。",
+                confirmLabel = "确认开启",
+                onCancel = { pendingAggressiveMode = -1 },
+                onConfirm = {
+                    pendingAggressiveMode = -1
+                    PerfEngine.apply(pend, a)
+                    mode = pend
+                }
+            )
+        }
     }
 }
 
@@ -1380,7 +1431,6 @@ private fun AppearanceScreen(
     val curStyle = a.uiStyleState.value
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
     var aiLight by remember { mutableStateOf(AiTheme.light) }
-    var reduced by remember { mutableStateOf(com.mimu.ui.pro.core.AppearancePrefs.reduced(a)) }
     var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
 
     HxPage {
@@ -1456,22 +1506,11 @@ private fun AppearanceScreen(
             }
         }
 
-        SectionTitleMx("动效")
-        HxSwitch(
-            title = "减少动态效果",
-            summary = if (reduced) "已开启 · 只保留 180ms 交叉淡入" else "已关闭 · 正常页面与按压动效",
-            checked = reduced,
-            onCheckedChange = { v ->
-                reduced = v
-                com.mimu.ui.pro.core.AppearancePrefs.setReduced(a, v)
-            }
-        )
-
         SectionTitleMx("底栏")
         HxSwitch(
             title = "悬浮底栏",
             summary = if (floating) {
-                "已开启 · 底栏悬浮并四周留白；官方控件开关决定使用官方还是自绘悬浮胶囊"
+                "已开启 · 悬浮底栏固定直接使用 MIMUX 官方悬浮控件，四周留白"
             } else {
                 "已关闭 · 底栏贴死屏幕底部，通栏实色不悬浮"
             },
@@ -1482,9 +1521,9 @@ private fun AppearanceScreen(
         HxSwitch(
             title = "使用 MIMUX 官方控件",
             summary = if (officialDock) {
-                "已启用 · 默认底栏使用官方导航控件；悬浮底栏使用官方悬浮控件"
+                "已启用 · 仅贴底底栏使用 MIMUX 官方导航控件；悬浮底栏固定使用全新自绘悬浮胶囊，不使用官方悬浮底栏"
             } else {
-                "关闭时默认底栏与悬浮底栏都使用自绘胶囊控件"
+                "已关闭 · 贴底底栏使用分段胶囊；悬浮底栏使用全新自绘悬浮胶囊（均不接液态玻璃）"
             },
             checked = officialDock,
             onCheckedChange = { onOfficialDockChange(it) }

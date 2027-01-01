@@ -150,7 +150,16 @@ object UpdateDownloader {
         if (total <= 0 || total < MIN_SEGMENT_BYTES) {
             return fetchSingle(url, out, onProgress)
         }
-        return fetchSegmented(url, out, total, onProgress)
+        return try {
+            fetchSegmented(url, out, total, onProgress)
+        } catch (t: Throwable) {
+            // 2027-01-01：分段失败（镜像忽略 Range、分段断流等）时同线路再退回单流重试一次，
+            // 避免明明能下载却因为分段协议问题直接判定更新失败。
+            Log.w(TAG, "分段下载失败，改走单流重试：${t.message}")
+            main.post { onProgress(0) }
+            if (out.exists()) out.delete()
+            fetchSingle(url, out, onProgress)
+        }
     }
 
     /** 探长度：HEAD 不行就 GET 只读响应头。返回 -1 表示未知。 */
@@ -359,8 +368,8 @@ object UpdateDownloader {
             if (Root.available()) {
                 val path = apk.absolutePath
                 val out = Root.execAndWait(
-                    // -d 允许降级安装；--user 0 明确装到主使用者
-                    "pm install -r -d --user 0 \"$path\" 2>&1"
+                    // -d 允许降级安装；兼容 Android 8.1 的 pm 参数顺序
+                    "pm install -r -d \"$path\" 2>&1"
                 )
                 Log.i(TAG, "root install → ${out.take(200)}")
                 if (out.contains("Success", ignoreCase = true)) return null

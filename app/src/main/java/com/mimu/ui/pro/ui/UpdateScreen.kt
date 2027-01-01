@@ -132,10 +132,7 @@ fun UpdateScreen(a: MainActivity) {
     }
 
     PageShell {
-        // ★ 2026-11-28 需求：**进页面就自动检测**，
-        //   检测到新版本直接浮出窗口（更新日志 + 下载按钮），不用先点一下"检查更新"。
-        //   只跑一次（LaunchedEffect(Unit)），返回再进来不会反复打接口。
-        LaunchedEffect(Unit) { check() }
+        // 2027-01-01：应用更新改为「关于页点击版本号」触发，本页不再自动检查。
 
 
         Spacer(Modifier.height(10.dp))

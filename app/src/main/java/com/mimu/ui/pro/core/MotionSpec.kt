@@ -20,7 +20,6 @@ object MotionSpec {
     const val STANDARD_MS = 220L     // 标准进出场
     const val SHEET_MS = 280L        // 面板 / 抽屉
     const val FADE_MS = 200L         // 交叉淡入
-    const val REDUCED_MS = 180L      // 减少动态效果时的短交叉淡入
 
     // 形变
     const val PRESS_SCALE = 0.97f

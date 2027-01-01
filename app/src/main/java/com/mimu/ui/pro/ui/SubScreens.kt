@@ -523,6 +523,8 @@ fun ChargeBoostContent(a: MainActivity) {
     var cur by remember { mutableStateOf<Int?>(ChargeBoost.currentMa()) }
     var temp by remember { mutableStateOf<Int?>(ChargeBoost.tempC()) }
     var status by remember { mutableStateOf(ChargeBoost.status()) }
+    var confirmBoostOn by remember { mutableStateOf(false) }
+    var pendingTarget by remember { mutableStateOf(-1) }
 
     // 2 秒刷一次读数：这几个节点都是普通 sysfs 读，代价可以忽略
     LaunchedEffect(Unit) {
@@ -546,8 +548,16 @@ fun ChargeBoostContent(a: MainActivity) {
                 checked = on && supported,
                 onCheckedChange = { v ->
                     if (supported) {
-                        on = v
-                        ChargeBoost.set(a, v, ma)
+                        if (v) {
+                            if (on) {
+                                // already on
+                            } else {
+                                confirmBoostOn = true
+                            }
+                        } else {
+                            on = false
+                            ChargeBoost.set(a, false, ma)
+                        }
                     }
                 }
             )
@@ -569,8 +579,14 @@ fun ChargeBoostContent(a: MainActivity) {
                             selected = ma == v,
                             modifier = Modifier.weight(1f),
                             onClick = {
-                                ma = v
-                                ChargeBoost.set(a, true, v)
+                                if (v != ma) {
+                                    if (v > 600) {
+                                        pendingTarget = v
+                                    } else {
+                                        ma = v
+                                        ChargeBoost.set(a, true, v)
+                                    }
+                                }
                             }
                         )
                     }
@@ -591,6 +607,34 @@ fun ChargeBoostContent(a: MainActivity) {
             )
             HxDivider()
             BasicComponent(title = "充电状态", summary = status)
+        }
+
+        if (confirmBoostOn) {
+            HardConfirmDialog(
+                title = "开启快充加速？",
+                message = "快充加速会提高充电目标电流，可能导致机身与电池发热、损耗加快或充电硬件异常，相关风险需由你自行承担。",
+                confirmLabel = "确认开启",
+                onCancel = { confirmBoostOn = false },
+                onConfirm = {
+                    confirmBoostOn = false
+                    on = true
+                    ChargeBoost.set(a, true, ma)
+                }
+            )
+        }
+        val pt = pendingTarget
+        if (pt >= 0) {
+            HardConfirmDialog(
+                title = "将目标电流调到 ${pt} mA？",
+                message = "提高目标电流会增加充电发热与电池损耗风险，可能导致充电硬件异常，相关风险需由你自行承担。",
+                confirmLabel = "确认调整",
+                onCancel = { pendingTarget = -1 },
+                onConfirm = {
+                    pendingTarget = -1
+                    ma = pt
+                    ChargeBoost.set(a, true, pt)
+                }
+            )
         }
 }
 

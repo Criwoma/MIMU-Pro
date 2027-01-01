@@ -581,11 +581,10 @@ class SidebarService : Service() {
         // 按下去的高亮，松手恢复
         cell.setOnTouchListener { v, ev ->
             runCatching {
-                val reduced = StylePref.reducedMotionSystem()
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> v.animate()
-                        .scaleX(if (reduced) 1f else MotionSpec.PRESS_SCALE)
-                        .scaleY(if (reduced) 1f else MotionSpec.PRESS_SCALE)
+                        .scaleX(MotionSpec.PRESS_SCALE)
+                        .scaleY(MotionSpec.PRESS_SCALE)
                         .alpha(0.72f)
                         .setDuration(MotionSpec.PRESS_MS)
                         .setInterpolator(easeOut())
@@ -634,7 +633,6 @@ class SidebarService : Service() {
     /**
      * Apple 风面板动画：从当前呈现值起步、强 ease-out、只动 translationX / alpha；
      * 新的手势会 cancel 上一条动画并无缝接管（可中断，不会跳变）。
-     * 减少动态效果时退化为短交叉淡入，不做位移。
      */
     private fun animate(
         v: View,
@@ -646,15 +644,14 @@ class SidebarService : Service() {
         runningAnimator?.cancel()
         animCancelled = false
         animating = true
-        val reduced = StylePref.reducedMotionSystem()
         val fromTx = v.translationX
         val fromA = v.alpha
         val va = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (reduced) MotionSpec.REDUCED_MS else MotionSpec.SHEET_MS
+            duration = MotionSpec.SHEET_MS
             interpolator = easeOut()
             addUpdateListener { a ->
                 val p = a.animatedValue as Float
-                v.translationX = if (reduced) 0f else fromTx + (txTo - fromTx) * p
+                v.translationX = fromTx + (txTo - fromTx) * p
                 v.alpha = fromA + (aTo - fromA) * p
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {

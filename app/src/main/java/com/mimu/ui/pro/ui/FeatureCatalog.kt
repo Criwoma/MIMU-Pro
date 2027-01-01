@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -104,9 +105,10 @@ object Catalog {
         title = "外观与动效",
         short = "外观",
         summary = "风格 · 动效 · 护眼",
-        icon = Icons.Rounded.Settings,
+        // 2027-01-01：外观与动效改用调色板图标（原来和「设置」共用齿轮图标，底栏里分不清）
+        icon = Icons.Rounded.Palette,
         items = listOf(
-            Feature("appearance", "界面风格", "手表版 / AI 风格 / MIMUX", Icons.Rounded.Settings),
+            Feature("appearance", "界面风格", "手表版 / AI 风格 / MIMUX", Icons.Rounded.Palette),
             Feature("eyecare", "护眼模式", "降低蓝光 · 柔和护眼", Icons.Rounded.Visibility),
             // ★ 2026-11-29 需求：加载态整体下线（含三环闸门与这个入口），
             //   不再对外暴露任何"启动加载"相关设置。
@@ -138,10 +140,9 @@ object Catalog {
             Feature("about", "关于", "版本 · 运行状态 · 致谢", Icons.Rounded.Info),
             // 2027-01-01：查看云端全部公告（保留历史公告，支持链接/图片）
             Feature("announcements", "云端公告", "查看云端全部公告 · 支持链接与图片", Icons.Rounded.Notifications),
-            // 2026-12-31 重做：设置向导v2，对外仍显示「设置向导」
+            // 2027-01-01 重做：设置向导v2，对外仍显示「设置向导」
             Feature("guide", "设置向导", "四步完成初始化与权限检查", Icons.Rounded.Info),
-            // 2026-11-20 新增：GitHub Releases 更新检查
-            Feature("update", "应用更新", "检查并安装最新版本", Icons.Rounded.Refresh),
+            // ★ 2027-01-01：应用更新改为「关于页点击版本号」触发，设置里的「应用更新」选项移除。
             // ★ 2026-12-18：实验性功能收进独立入口 —— 步数改写从设置组挪进「实验性」子页。
             // ★ 2026-12-20：主题中心、动态壁纸一并收进「实验性」。
             // ★ 2027-01-01：市场整组功能也移入「实验性」，并需要密码才能打开。

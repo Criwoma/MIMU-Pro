@@ -90,6 +90,7 @@ fun AAboutContent(a: MainActivity, onDev: () -> Unit) {
         // ── 致谢 ──
         AASection("开源致谢")
         WHint(AboutData.creditsSummary())
+        WHint(AboutData.KOTLIN_NOTE)
         aboutCreditGroups.forEach { group ->
             BasicText(
                 text = group.title,
@@ -193,7 +194,12 @@ private fun AAiHero(a: MainActivity, onDev: () -> Unit) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(WC.purple.copy(alpha = 0.18f))
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { onDev() }) }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { com.mimu.ui.pro.core.UpdateQuickCheck.start(a) },
+                        onLongPress = { onDev() }
+                    )
+                }
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween

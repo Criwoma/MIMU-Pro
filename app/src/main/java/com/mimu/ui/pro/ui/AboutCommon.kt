@@ -68,8 +68,12 @@ object AboutData {
      * 致谢统计那一行。
      * ★ 2026-12-18：只统计真实开源仓库 —— 设计参考、自研模块、在线服务都不再计入。
      */
+    /** 致谢统计那一行。 */
     fun creditsSummary(): String =
         "仅列出可溯源的开源项目 · 共 ${Credits.openSourceCount} 个"
+
+    /** Kotlin 及其内置工具不逐项列入致谢，只保留这一句说明。 */
+    const val KOTLIN_NOTE = "本项目使用 Kotlin 及其内置工具开发"
 
     /**
      * 诊断要跑的命令（三套界面的「采集状态」按钮共用）。

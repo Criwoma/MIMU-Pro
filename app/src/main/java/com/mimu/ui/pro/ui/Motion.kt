@@ -1,7 +1,6 @@
 package com.mimu.ui.pro.ui
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
@@ -15,7 +14,7 @@ import com.mimu.ui.pro.core.MotionSpec
  * 放在中性 ui 包：手表适配版与 MIMUX 共用同一套曲线与时长。
  *
  * 门禁：所有 UI 动效 < 300ms；进场/退场 ease-out；绝不 ease-in；
- * 只动 transform / opacity；减少动态效果 = 短交叉淡入（更轻柔，不是清零）。
+ * 只动 transform / opacity。
  */
 object UiMotion {
 
@@ -33,9 +32,6 @@ object UiMotion {
 
     fun <T> out(ms: Int = MotionSpec.STANDARD_MS.toInt()): TweenSpec<T> =
         tween(durationMillis = ms, easing = EaseOut)
-
-    fun <T> reduced(): TweenSpec<T> =
-        tween(durationMillis = MotionSpec.REDUCED_MS.toInt(), easing = LinearEasing)
 
     /**
      * 全局唯一按压反馈（2026-12-20 统一）：120ms 强 ease-out，缩到 0.97。

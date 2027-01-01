@@ -67,7 +67,7 @@ private fun loadRemoteBitmap(url: String): ImageBitmap? = try {
     null
 }
 
-/** 公告里设置的图片：异步下载并等比裁切显示，失败/空地址时不占位。 */
+/** 公告里设置的图片：异步下载并完整等比显示（Fit），绝不裁切，失败/空地址时不占位。 */
 @Composable
 internal fun AnnouncementImage(
     url: String,
@@ -83,7 +83,7 @@ internal fun AnnouncementImage(
     Image(
         bitmap = bmp,
         contentDescription = "公告图片",
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
         modifier = modifier.clip(RoundedCornerShape(corner.dp))
     )
 }
@@ -103,13 +103,13 @@ internal fun AnnouncementLinkPill(
             .clip(RoundedCornerShape(10.dp))
             .background(accent.copy(alpha = 0.13f))
             .clickable { openAnnouncementUrl(ctx, url) }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         BasicText(
             text = label.ifBlank { "查看详情" } + " ↗",
             style = TextStyle(
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = accent
             ),

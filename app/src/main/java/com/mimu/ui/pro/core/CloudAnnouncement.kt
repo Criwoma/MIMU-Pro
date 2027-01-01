@@ -18,7 +18,9 @@ import java.security.MessageDigest
  * - 拉取成功后把列表缓存到本地，网络失败或离线时保留上一次内容，不清空；
  * - 公告身份 = announcement_id + announcement_updated_at + 正文内容哈希：
  *   云端只要改了正文，身份就变化，会重新弹出提示；
- * - 用户点「知道了」只记录这个身份，不会影响下次云端更新公告。
+ * - 2027-01-01 新需求：公告每次启动默认都会弹出；点「知道了」只关闭本次启动的弹窗，
+ *   下次启动仍会弹出；只有点「不再提醒」才会持久关闭启动弹窗，直到用户在公告页恢复。
+ *   旧的「记住同一条公告永久已读」持久逻辑已移除，避免重启后不再弹出。
  *
  * 备注：云端目前仍用 GitHub Pages（官方地址）；Cloudflare 迁移暂时不做，
  * 以后迁移时只需要把 UpdateChecker.OFFICIAL_ANNOUNCEMENT_URL 指向新的 Cloudflare 地址。
@@ -36,7 +38,7 @@ object CloudAnnouncement {
     )
 
     private const val PREF = "mimu_settings"
-    private const val KEY_SEEN = "cloud_announcement_seen_id"
+    private const val KEY_MUTED = "cloud_announcement_muted"
     private const val KEY_CACHE = "cloud_announcement_cache"
 
     /** 当前云端公告（null = 云端没有公告或还没拉到）。Compose 可直接订阅。 */
@@ -45,8 +47,11 @@ object CloudAnnouncement {
     /** 云端全部公告（最新在前）。 */
     val all = mutableStateOf<List<Notice>>(emptyList())
 
-    /** 已读公告身份；界面据此决定是否弹出。 */
+    /** 本次启动内已关闭的公告身份（只在本次进程有效，重启后自动清空）。 */
     val dismissedId = mutableStateOf("")
+
+    /** 用户是否选择了「不再提醒」：持久保存，开启后启动时不再自动弹出公告。 */
+    val muted = mutableStateOf(false)
 
     /** 最近一次刷新是否正在进行/失败（列表页可用来显示提示，不参与弹窗判断）。 */
     val refreshing = mutableStateOf(false)
@@ -60,15 +65,38 @@ object CloudAnnouncement {
         initialized = true
         val app = c.applicationContext
         val sp = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        dismissedId.value = sp.getString(KEY_SEEN, "").orEmpty()
+        // 每次进程启动都重置本次弹窗关闭状态：只要没选「不再提醒」，公告就会再次弹出
+        dismissedId.value = ""
+        muted.value = sp.getBoolean(KEY_MUTED, false)
+        // 清理旧版遗留的持久已读键，避免干扰新的“每次启动弹出”逻辑
+        try {
+            sp.edit().remove("cloud_announcement_seen_id").apply()
+        } catch (_: Throwable) {
+        }
         loadCache(sp)
     }
 
+    /** 「知道了」：只关闭本次启动的弹窗，不持久化；下次启动仍会弹出。 */
     fun dismiss(c: Context, notice: Notice) {
+        dismissedId.value = notice.id
+    }
+
+    /** 「不再提醒」：持久关闭启动公告弹窗。 */
+    fun mute(c: Context, notice: Notice?) {
         val app = c.applicationContext
         app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .edit().putString(KEY_SEEN, notice.id).apply()
-        dismissedId.value = notice.id
+            .edit().putBoolean(KEY_MUTED, true).apply()
+        muted.value = true
+        if (notice != null) dismissedId.value = notice.id
+    }
+
+    /** 在「云端公告」页手动恢复每次启动提醒（下次启动生效）。 */
+    fun unmute(c: Context) {
+        val app = c.applicationContext
+        app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_MUTED, false).apply()
+        muted.value = false
+        dismissedId.value = current.value?.id.orEmpty()
     }
 
     /** 手动刷新（列表页「刷新」按钮也会调用）。 */

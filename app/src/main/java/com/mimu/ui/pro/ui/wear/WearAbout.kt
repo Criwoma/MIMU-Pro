@@ -102,6 +102,12 @@ fun WAboutContent(a: MainActivity, onDev: () -> Unit) {
                 color = AboutSub,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
             )
+            Text(
+                text = AboutData.KOTLIN_NOTE,
+                style = MaterialTheme.typography.caption3,
+                color = AboutSub,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+            )
         }
         var idx = 4
         aboutCreditGroups.forEach { group ->
@@ -213,7 +219,12 @@ private fun AboutHero(a: MainActivity, onDev: () -> Unit) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(AboutAccent.copy(alpha = 0.16f))
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { onDev() }) }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { com.mimu.ui.pro.core.UpdateQuickCheck.start(a) },
+                        onLongPress = { onDev() }
+                    )
+                }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

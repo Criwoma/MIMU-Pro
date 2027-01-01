@@ -2,6 +2,7 @@ package com.mimu.ui.pro.ui.wear
 
 import androidx.activity.compose.BackHandler
 import com.mimu.ui.pro.ui.rememberAppNavigation
+import com.mimu.ui.pro.ui.applyWearRoute
 import com.mimu.ui.pro.ui.AnnouncementCenterScreen
 import com.mimu.ui.pro.ui.MARKET_SUBMIT_ROUTE
 import com.mimu.ui.pro.ui.MARKET_MINE_ROUTE
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -81,6 +83,7 @@ import com.mimu.ui.pro.core.EyeCare
 import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.IslandCfg
 import com.mimu.ui.pro.core.PerfEngine
+import com.mimu.ui.pro.core.PerfSafety
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.SettingsSearch
 import com.mimu.ui.pro.core.Sidebar
@@ -94,6 +97,7 @@ import com.mimu.ui.pro.core.market.Lanzou
 import com.mimu.ui.pro.core.market.Market
 import com.mimu.ui.pro.core.market.MarketItem
 import com.mimu.ui.pro.ui.UiMotion
+import com.mimu.ui.pro.ui.HardConfirmDialog
 import com.mimu.ui.pro.ui.ChargeBoostContent
 import com.mimu.ui.pro.ui.SettingsSearchScreen
 import com.mimu.ui.pro.ui.WalkStepsScreen
@@ -131,7 +135,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
     val route = navigation.route
     val back: () -> Unit = { navigation.back() }
     BackHandler(route.isNotEmpty(), onBack = back)
-    val reduced = StylePref.reducedMotion(a)
 
     // ★ 2026-11-28：共享浮层（开发者选项）发来的跳转请求 ——
     //   浮层在三棵树外面，只能"发请求"，这里收到后落到自己的 route 上。
@@ -139,7 +142,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
     val navReq = a.navRequest.value
     LaunchedEffect(navReq) {
         val req = navReq ?: return@LaunchedEffect
-        if (req.route.isNotEmpty()) navigation.open(req.route)
+        if (req.route.isNotEmpty()) applyWearRoute(navigation, req.route)
     }
 
     // ★ 2026-11-20：Wear MD3 支持深/浅切换。
@@ -162,7 +165,7 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                         targetState = route,
                         // 2026-12-04：手表版改为纵向推入（pageVertical）——
                             // watchOS 的页面栈是上下堆叠，左右滑是手机的隐喻
-                            transitionSpec = { UiTransitions.pageVertical(navigation.forward, reduced) },
+                            transitionSpec = { UiTransitions.pageVertical(navigation.forward) },
                         label = "wearNav",
                         modifier = Modifier.fillMaxSize()
                     ) { r ->
@@ -191,7 +194,6 @@ fun WearAppRoot(a: MainActivity, initialRoute: String) {
                             // 设置里的两个新页面（2026-11-20）
                             r == "shortcut" -> WShortcut(a, back)
                             r == "mood" -> WMood(a, back)
-                            r == "update" -> WUpdate(a, back)
                             r == "announcements" -> AnnouncementCenterScreen(a)
                             // 这次补齐的六个：之前手表版没有，MIMUX 有 → 功能残缺
                             // ★ 2026-12-06：目录里的路由叫 "root-console"（FeatureCatalog），
@@ -635,7 +637,6 @@ private fun WCat(a: MainActivity, key: String, go: (String) -> Unit) {
 private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit = {}) {
     val p = a.prefs()
     val cur = a.uiStyleState.value
-    var reduced by remember { mutableStateOf(AppearancePrefs.reduced(a)) }
     var aiLight by remember { mutableStateOf(AiTheme.light) }
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
     var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
@@ -709,18 +710,6 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
         }
 
         enter(idx++) {
-            WToggle(
-                "减少动态效果",
-                if (reduced) "已开启 · 只保留 180ms 交叉淡入" else "已关闭 · 正常页面与按压动效",
-                Icons.Rounded.Visibility,
-                reduced
-            ) { v ->
-                reduced = v
-                AppearancePrefs.setReduced(a, v)
-            }
-        }
-
-        enter(idx++) {
             WNav(
                 0, "护眼模式", "琥珀遮罩 · 降蓝光 · 可调强度", Icons.Rounded.Visibility
             ) { go("eyecare") }
@@ -732,7 +721,8 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
 private fun styleIcon(s: UiStyle): ImageVector = when (s) {
     UiStyle.WATCH -> Icons.Rounded.Settings
     UiStyle.AI -> Icons.Rounded.PlayArrow
-    UiStyle.MIUIX -> Icons.Rounded.Menu
+    // 2027-01-01：MIMUX 外观选项图标由汉堡菜单换成调色板
+    UiStyle.MIUIX -> Icons.Rounded.Palette
 }
 
 // =====================================================================
@@ -820,6 +810,9 @@ private fun WPerf(a: MainActivity, back: () -> Unit) {
     var live by remember { mutableStateOf(PerfEngine.currentFreqGhz()) }
     var temp by remember { mutableStateOf(PerfEngine.cpuTemp()) }
     var cores by remember { mutableStateOf(PerfEngine.onlineCores()) }
+    var alertOn by remember { mutableStateOf(PerfSafety.alertEnabled(a)) }
+    var confirmAlertOff by remember { mutableStateOf(false) }
+    var pendingMode by remember { mutableStateOf(-1) }
 
     fun refresh() {
         live = PerfEngine.currentFreqGhz()
@@ -881,8 +874,30 @@ private fun WPerf(a: MainActivity, back: () -> Unit) {
                     sub = PerfEngine.MODE_DESC[i],
                     selected = mode == i
                 ) {
-                    mode = i
-                    PerfEngine.apply(i, a)
+                    if (mode != i) {
+                        if (i >= PerfEngine.MODE_AGGR_POWER) {
+                            pendingMode = i
+                        } else {
+                            mode = i
+                            PerfEngine.apply(i, a)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            WToggle(
+                title = "安全提醒",
+                summary = if (alertOn) "已开启 · 持续满 5 秒电流/电压大幅波动才提醒" else "已关闭 · 不再显示任何故障安全提醒",
+                icon = Icons.Rounded.Notifications,
+                checked = alertOn
+            ) { v ->
+                if (v) {
+                    alertOn = true
+                    PerfSafety.setAlertEnabled(a, true)
+                } else {
+                    confirmAlertOff = true
                 }
             }
         }
@@ -890,6 +905,34 @@ private fun WPerf(a: MainActivity, back: () -> Unit) {
         item {
             WM3Note("切档即时生效，不用重启。节能与均衡把频率锁在一个值上，耗电和发热可预期；高性能放开到本机最高频，由调度器按负载升降。")
         }
+    }
+
+    if (confirmAlertOff) {
+        HardConfirmDialog(
+            title = "关闭安全提醒？",
+            message = "关闭后，将不再显示电池电流/电压异常及「设备可能即将故障」等安全提醒。若设备持续处于异常状态，可能因过热、电压异常或硬件故障而损坏，相关风险需由你自行承担。",
+            confirmLabel = "确认关闭",
+            onCancel = { confirmAlertOff = false },
+            onConfirm = {
+                confirmAlertOff = false
+                alertOn = false
+                PerfSafety.setAlertEnabled(a, false)
+            }
+        )
+    }
+    val pend = pendingMode
+    if (pend >= 0) {
+        HardConfirmDialog(
+            title = "开启「${PerfEngine.MODE_NAME[pend]}」？",
+            message = "激进模式会锁定 CPU 频率与核心，可能导致机身发热、耗电异常或硬件损坏，相关风险需由你自行承担。",
+            confirmLabel = "确认开启",
+            onCancel = { pendingMode = -1 },
+            onConfirm = {
+                pendingMode = -1
+                mode = pend
+                PerfEngine.apply(pend, a)
+            }
+        )
     }
 }
 

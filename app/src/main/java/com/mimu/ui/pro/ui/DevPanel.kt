@@ -324,7 +324,8 @@ private fun DevGateContent(onUnlock: () -> Unit) {
 private fun DevPanelContent(
     a: MainActivity,
     go: (String) -> Unit,
-    onLock: () -> Unit
+    onLock: () -> Unit,
+    onOpenAdb: () -> Unit
 ) {
     val c = MiuixTheme.colorScheme
 
@@ -426,9 +427,9 @@ private fun DevPanelContent(
 
         DevSection("工具")
         HxRow(
-            title = "市场与后台",
-            summary = "清单 · 下载安装 · 直链解析",
-            onClick = { go("market") }
+            title = "ADB调试",
+            summary = "通过 ADB 命令直接打开或切换应用页面",
+            onClick = onOpenAdb
         )
 
         var emotionUnlock by remember {
@@ -574,27 +575,43 @@ fun DevHost(a: MainActivity) {
     //   否则会看到"面板先变空白、再淡出"。
     //   用一个「最后一次非零的 stage」保住内容，动画结束后它自然不再被组合。
     var shown by remember { mutableStateOf(0) }
-    LaunchedEffect(stage) { if (stage != 0) shown = stage }
+    // 开发者选项内部子页：空 = 主面板；"adb" = ADB调试页
+    var devSub by remember { mutableStateOf("") }
+    var lastStage by remember { mutableStateOf(0) }
+    LaunchedEffect(stage) {
+        if (stage != 0) {
+            shown = stage
+            // 每次从关闭状态重新打开开发者选项都从面板首页开始
+            if (lastStage == 0) devSub = ""
+        }
+        lastStage = stage
+    }
 
     // ★ 2026-12-05：入场/退场与其它页面统一。
     //   这里原来只写了 fadeIn/fadeOut —— 进开发者选项是整屏直接亮起来，
     //   而进任何别的页都是右侧推入，手感断层。
     //   现在走 UiTransitions.overlayEnter / overlayExit：同一套弹簧、同一方向
     //   （从右侧推入、向右退出），位移略小，因为它是"盖上来的一层"，不是换了一页。
-    val reduced = com.mimu.ui.pro.core.StylePref.reducedMotion(a)
     AnimatedVisibility(
         visible = stage != 0,
-        enter = UiTransitions.overlayEnter(reduced),
-        exit = UiTransitions.overlayExit(reduced)
+        enter = UiTransitions.overlayEnter(),
+        exit = UiTransitions.overlayExit()
     ) {
-        // 密码门 → 面板 也给一次淡入；直接替换的话，输完密码会看到内容瞬间换掉。
-        Crossfade(targetState = shown, animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.STANDARD_MS.toInt())) { s ->
-            if (s == 1) {
-                DevShell(title = "需要密码", onBack = { a.closeDev() }) {
+        // 密码门 → 面板 → ADB调试 子页也给一次淡入；直接替换的话，输完密码会看到内容瞬间换掉。
+        val pageKey = when {
+            shown == 1 -> "gate"
+            devSub == "adb" -> "adb"
+            else -> "panel"
+        }
+        Crossfade(targetState = pageKey, animationSpec = UiMotion.out(com.mimu.ui.pro.core.MotionSpec.STANDARD_MS.toInt())) { page ->
+            when (page) {
+                "gate" -> DevShell(title = "需要密码", onBack = { a.closeDev() }) {
                     DevGateContent(onUnlock = { a.unlockDev() })
                 }
-            } else {
-                DevShell(title = "开发者选项", onBack = { a.closeDev() }) {
+                "adb" -> DevShell(title = "ADB调试", onBack = { devSub = "" }) {
+                    AdbDebugContent(a)
+                }
+                else -> DevShell(title = "开发者选项", onBack = { a.closeDev() }) {
                     DevPanelContent(
                         a = a,
                         go = { route ->
@@ -603,7 +620,8 @@ fun DevHost(a: MainActivity) {
                             a.closeDev()
                             a.requestRoute(route)
                         },
-                        onLock = { a.lockDev() }
+                        onLock = { a.lockDev() },
+                        onOpenAdb = { devSub = "adb" }
                     )
                 }
             }

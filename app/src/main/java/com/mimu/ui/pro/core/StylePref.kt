@@ -1,7 +1,6 @@
 package com.mimu.ui.pro.core
 
 import android.content.Context
-import android.provider.Settings
 
 /**
  * 三套外观，彼此独立：
@@ -76,26 +75,6 @@ object StylePref {
         UiStyle.WATCH
     }
 
-    /** 系统「减少动态效果」：应用内开关或系统动画时长缩放归零都视为开启。 */
-    fun reducedMotion(c: Context): Boolean = try {
-        if (c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                .getBoolean("reduced_motion", false)) return true
-        Settings.Global.getFloat(
-            c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-        ) <= 0.01f
-    } catch (_: Throwable) {
-        false
-    }
-
-    /** 被注入进程用：TRANSITION_ANIMATION_SCALE / ANIMATOR_DURATION_SCALE 都读不到就按关闭处理。 */
-    fun reducedMotionSystem(): Boolean = try {
-        val cl = Class.forName("android.os.SystemProperties")
-        val m = cl.getMethod("get", String::class.java, String::class.java)
-        val v = m.invoke(null, "persist.mimupro.reduced_motion", "0") as? String
-        v == "1"
-    } catch (_: Throwable) {
-        false
-    }
 }
 
 /**

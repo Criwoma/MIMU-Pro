@@ -224,6 +224,14 @@ object IslandHook {
     @Volatile private var expandedAlertKey = 0L
     @Volatile private var lastCurrentMa = Int.MIN_VALUE
     @Volatile private var lastCurrentAt = 0L
+    /** 2027-01-01：连续异常监测 —— 单次开屏电流尖峰不再触发，必须连续满 5 秒波动。 */
+    @Volatile private var lastPowerW = Float.MIN_VALUE
+    @Volatile private var lastInteractive = true
+    @Volatile private var anomalySince = 0L
+    private const val PERF_ANOMALY_HOLD_MS = 5_000L
+    private const val PERF_ANOMALY_GAP_MS = 2_500L
+    private const val PERF_CURRENT_STEP_MA = 600
+    private const val PERF_POWER_STEP_W = 0.8f
     private val icons = HashMap<String, Drawable?>()
     private val firstSeen = HashMap<String, Long>()       // key -> 首次出现(uptimeMillis)
     private val hidden = HashSet<String>()                // 长按隐藏掉的通知
@@ -809,9 +817,9 @@ object IslandHook {
                 override fun onReceive(c: Context?, i: Intent?) {
                     try {
                         if (i == null || i.action != ACTION_PERF_ALERT) return
-                        val t = i.getStringExtra("title")?.takeIf { it.isNotBlank() } ?: "手表可能即将故障"
+                        val t = i.getStringExtra("title")?.takeIf { it.isNotBlank() } ?: "设备可能即将故障"
                         val b = i.getStringExtra("text")?.takeIf { it.isNotBlank() }
-                            ?: "检测到电池电流异常波动，建议立即关闭激进模式"
+                            ?: "连续 5 秒检测到电池电流异常波动，建议立即关闭激进模式"
                         alertKey = SystemClock.uptimeMillis().coerceAtLeast(1L)
                         alertTitle = t
                         alertText = b
@@ -1111,63 +1119,28 @@ object IslandHook {
     private fun refresh() {
         val a = app ?: return
         val style = IslandCfg.readStyle()
-        if (!style.on) {
-            clearAlert()
-            releaseAll()
-            return
-        }
-
-        // ★ 2026-12-19：新版岛只有一个总开关。旧版「自动隐藏 / 堆叠 / 尺寸 / 背景」
-        //   全部暂时隐藏不读；「下拉通知栏时收起」保留，否则会压住通知列表。
-        if (shadeOpen || IslandWindow.shadeExpanded(a)) {
-            releaseAll()
-            return
-        }
-
-        // 相机状态兜底：广播可能丢（system_server 被杀 / 进程重启），6 秒没心跳自动清掉假黄点
         val now = SystemClock.uptimeMillis()
-        finalizePendingUnplug()
-        if (cameraPkgs.isNotEmpty() && now - cameraAt > 6_000L) {
-            try {
-                cameraPkgs.clear()
-            } catch (_: Throwable) {
-            }
-            cameraPkg = null
-        }
-        val cam = cameraPkgs.isNotEmpty()
 
-        // 3.1.1：快充加速标志 / 激进模式电流监测
-        val boostOn = propInt(IslandCfg.P_CHARGE_BOOST, 0) == 1
+        // 2027-01-01：激进模式安全监测放在灵动岛开关之前判断。
+        // 灵动岛关闭时警告改为全屏显示；安全提醒关闭时直接停止监测并清空已有警告。
+        val alertEnabled = propInt(IslandCfg.P_PERF_ALERT, 1) == 1
         val perfMode = propInt(IslandCfg.P_PERF_MODE, 1)
-        if (perfMode == 3 || perfMode == 4) {
+        val aggressive = perfMode == 3 || perfMode == 4
+        if (!alertEnabled) {
+            resetCurrentMonitor()
+            if (alertKey != 0L) clearAlert()
+        } else if (aggressive) {
             monitorCurrent(now)
         } else {
-            lastCurrentMa = Int.MIN_VALUE
-            lastCurrentAt = 0L
-        }
-
-        // ── 充电灵动岛：弹出 3 秒后自动收起，不需先展开再点关闭 ──
-        // 充满提示同样 3 秒自动收起；拔电/重新插电会重置本次会话。
-        val fullPopupActive = plugged && pendingUnplugAt == 0L && batteryFull &&
-                !chargeDismissed && fullPopupAt != 0L &&
-                now - fullPopupAt < FULL_POPUP_MS
-        val chargeVisible = plugged && pendingUnplugAt == 0L && !batteryFull &&
-                !chargeDismissed && chargeShownAt != 0L && !fullPopupActive &&
-                now - chargeShownAt < CHARGE_SHOW_MS
-        // 快充只在「MIMU Pro 开启快充加速 + 系统支持快充 + 实际功率 >= 4W」时成立；
-        // 系统电压/电流数据不可靠时退回电流判断，避免只要有快充开关就显示“正在快充”。
-        val fastCharge = chargeVisible && boostOn && isFastChargingNow()
-        if (fastCharge != lastFastCharge) {
-            lastFastCharge = fastCharge
-            log("fast charge active=$fastCharge boost=$boostOn")
+            resetCurrentMonitor()
         }
 
         val aKey = alertKey
         val alert: IslandUi.Alert? = if (aKey != 0L) {
             IslandUi.Alert(
                 key = aKey,
-                title = alertTitle.ifEmpty { "手表可能即将故障" },
-                text = alertText.ifEmpty { "检测到电池电流异常波动，建议立即关闭激进模式" },
+                title = alertTitle.ifEmpty { "设备可能即将故障" },
+                text = alertText.ifEmpty { "连续 5 秒检测到电池电流异常波动，建议立即关闭激进模式" },
                 onDismiss = {
                     clearAlert()
                     queueRefresh()
@@ -1186,6 +1159,51 @@ object IslandHook {
                 }
             )
         } else null
+
+        if (!style.on) {
+            if (alert != null) PerfAlertWindow.show(a, alert) else PerfAlertWindow.hide()
+            releaseAll()
+            lastSubmitSig = null
+            return
+        }
+        PerfAlertWindow.hide()
+
+        // ★ 2026-12-19：新版岛只有一个总开关。旧版「自动隐藏 / 堆叠 / 尺寸 / 背景」
+        //   全部暂时隐藏不读；「下拉通知栏时收起」保留，否则会压住通知列表。
+        if (shadeOpen || IslandWindow.shadeExpanded(a)) {
+            releaseAll()
+            return
+        }
+
+        // 相机状态兜底：广播可能丢（system_server 被杀 / 进程重启），6 秒没心跳自动清掉假黄点
+        finalizePendingUnplug()
+        if (cameraPkgs.isNotEmpty() && now - cameraAt > 6_000L) {
+            try {
+                cameraPkgs.clear()
+            } catch (_: Throwable) {
+            }
+            cameraPkg = null
+        }
+        val cam = cameraPkgs.isNotEmpty()
+
+        // 3.1.1：快充加速标志 / 激进模式电流监测
+        val boostOn = propInt(IslandCfg.P_CHARGE_BOOST, 0) == 1
+
+        // ── 充电灵动岛：弹出 3 秒后自动收起，不需先展开再点关闭 ──
+        // 充满提示同样 3 秒自动收起；拔电/重新插电会重置本次会话。
+        val fullPopupActive = plugged && pendingUnplugAt == 0L && batteryFull &&
+                !chargeDismissed && fullPopupAt != 0L &&
+                now - fullPopupAt < FULL_POPUP_MS
+        val chargeVisible = plugged && pendingUnplugAt == 0L && !batteryFull &&
+                !chargeDismissed && chargeShownAt != 0L && !fullPopupActive &&
+                now - chargeShownAt < CHARGE_SHOW_MS
+        // 快充只在「MIMU Pro 开启快充加速 + 系统支持快充 + 实际功率 >= 4W」时成立；
+        // 系统电压/电流数据不可靠时退回电流判断，避免只要有快充开关就显示“正在快充”。
+        val fastCharge = chargeVisible && boostOn && isFastChargingNow()
+        if (fastCharge != lastFastCharge) {
+            lastFastCharge = fastCharge
+            log("fast charge active=$fastCharge boost=$boostOn")
+        }
 
         val raw = try {
             collect(a, style)
@@ -1292,6 +1310,17 @@ object IslandHook {
         alertTitle = ""
         alertText = ""
         expandedAlertKey = 0L
+        try {
+            PerfAlertWindow.hide()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun resetCurrentMonitor() {
+        lastCurrentMa = Int.MIN_VALUE
+        lastCurrentAt = 0L
+        lastPowerW = Float.MIN_VALUE
+        anomalySince = 0L
     }
 
     /** 电池 sticky 广播 → 记录是否在充电、电量，以及插电/充满状态机。 */
@@ -1531,8 +1560,14 @@ object IslandHook {
     }
 
     /**
-     * 激进模式（3=激进省电 / 4=激进性能）下每轮心跳读一次电流；
-     * 相邻两次差值 >= 600mA 视为剧烈突变，弹灵动岛提醒（30 秒冷却，避免连续刷屏）。
+     * 激进模式（3=激进省电 / 4=激进性能）下每轮心跳采样电池电流/电压。
+     *
+     * 2027-01-01 修复误报：关屏一段时间后点亮屏幕，瞬间电流/功率经常会到 1W 多，
+     * 这是正常的亮屏负载跳变，不是硬件故障。因此：
+     *   · 单次相邻采样突变只作为「异常开始」，不立即弹窗；
+     *   · 必须连续 5 秒（5000ms）每一轮采样都在大幅波动，才提示「设备可能即将故障」；
+     *   · 中途任意一轮恢复平稳 / 屏幕交互状态切换 / 插入充电，立即清零重新计时；
+     *   · 30 秒冷却，避免连续刷屏。
      */
     private fun monitorCurrent(nowUp: Long) {
         val ma = readCurrentMa() ?: return
@@ -1540,21 +1575,67 @@ object IslandHook {
         if (batteryCharging) {
             lastCurrentMa = ma
             lastCurrentAt = nowUp
+            lastPowerW = Float.MIN_VALUE
+            anomalySince = 0L
             return
         }
+        val interactive = try {
+            val pm = app?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            pm?.isInteractive ?: true
+        } catch (_: Throwable) {
+            true
+        }
+        if (interactive != lastInteractive) {
+            // 息屏/亮屏切换时重新建立基线，亮屏第一轮尖峰不参与判定
+            lastInteractive = interactive
+            lastCurrentMa = ma
+            lastCurrentAt = nowUp
+            lastPowerW = Float.MIN_VALUE
+            anomalySince = 0L
+            return
+        }
+        if (!interactive) {
+            lastCurrentMa = ma
+            lastCurrentAt = nowUp
+            anomalySince = 0L
+            return
+        }
+        val volts = readVoltageV()
+        val powerW = volts?.let { ma * it / 1000f }
         val prev = lastCurrentMa
         val prevAt = lastCurrentAt
+        val prevPower = lastPowerW
         lastCurrentMa = ma
         lastCurrentAt = nowUp
-        if (prev == Int.MIN_VALUE || nowUp - prevAt > 3_000L) return
-        if (kotlin.math.abs(prev) < 30 || kotlin.math.abs(ma) < 30) return
+        lastPowerW = powerW ?: Float.MIN_VALUE
+        if (prev == Int.MIN_VALUE || nowUp - prevAt > PERF_ANOMALY_GAP_MS) {
+            anomalySince = 0L
+            return
+        }
+        if (kotlin.math.abs(prev) < 30 || kotlin.math.abs(ma) < 30) {
+            anomalySince = 0L
+            return
+        }
         val delta = kotlin.math.abs(ma - prev)
-        if (delta >= 600 && nowUp >= alertCooldownUntil && alertKey == 0L) {
+        val pDelta = if (powerW != null && prevPower != Float.MIN_VALUE)
+            kotlin.math.abs(powerW - prevPower) else 0f
+        val abnormal = delta >= PERF_CURRENT_STEP_MA || pDelta >= PERF_POWER_STEP_W
+        if (!abnormal) {
+            anomalySince = 0L
+            return
+        }
+        val started = anomalySince
+        if (started == 0L) {
+            anomalySince = nowUp
+            return
+        }
+        val held = nowUp - started
+        if (held >= PERF_ANOMALY_HOLD_MS && nowUp >= alertCooldownUntil && alertKey == 0L) {
             alertKey = nowUp.coerceAtLeast(1L)
-            alertTitle = "手表可能即将故障"
-            alertText = "检测到电池电流突变 ${delta} mA，建议立即关闭激进模式"
+            alertTitle = "设备可能即将故障"
+            alertText = "已连续 ${held / 1000} 秒检测到电池电流/电压大幅波动（${delta} mA），建议立即关闭激进模式"
             alertCooldownUntil = nowUp + 30_000L
-            log("perf alert: current delta=$delta mA prev=$prev ma=$ma")
+            log("perf alert: sustained $held ms current delta=$delta mA prev=$prev ma=$ma powerDelta=${"%.2f".format(Locale.US, pDelta)}W")
         }
     }
     // ------------------------------------------------------------------

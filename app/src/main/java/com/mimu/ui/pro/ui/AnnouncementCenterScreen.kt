@@ -47,6 +47,7 @@ fun AnnouncementCenterScreen(ctx: Context) {
     val current = CloudAnnouncement.current.value
     val refreshing = CloudAnnouncement.refreshing.value
     val err = CloudAnnouncement.lastError.value
+    val muted = CloudAnnouncement.muted.value
 
     LaunchedEffect(Unit) {
         CloudAnnouncement.init(ctx)
@@ -71,7 +72,7 @@ fun AnnouncementCenterScreen(ctx: Context) {
                 BasicText(
                     text = "云端公告",
                     style = TextStyle(
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = theme.onSurface
                     )
@@ -79,8 +80,8 @@ fun AnnouncementCenterScreen(ctx: Context) {
                 BasicText(
                     text = "共 ${notices.size} 条 · 由官方地址实时下发",
                     style = TextStyle(
-                        fontSize = 10.sp,
-                        color = theme.onSurface.copy(alpha = 0.52f)
+                        fontSize = 11.5.sp,
+                        color = theme.onSurface.copy(alpha = 0.55f)
                     )
                 )
             }
@@ -94,7 +95,7 @@ fun AnnouncementCenterScreen(ctx: Context) {
                 BasicText(
                     text = if (refreshing) "刷新中…" else "刷新",
                     style = TextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = theme.primary
                     )
@@ -158,7 +159,7 @@ fun AnnouncementCenterScreen(ctx: Context) {
                         text = n.title,
                         modifier = Modifier.weight(1f),
                         style = TextStyle(
-                            fontSize = 14.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = theme.onSurface
                         ),
@@ -175,7 +176,7 @@ fun AnnouncementCenterScreen(ctx: Context) {
                             BasicText(
                                 text = "当前",
                                 style = TextStyle(
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = theme.primary
                                 )
@@ -188,8 +189,8 @@ fun AnnouncementCenterScreen(ctx: Context) {
                     BasicText(
                         text = "更新于 ${n.updatedAt}",
                         style = TextStyle(
-                            fontSize = 9.5.sp,
-                            color = theme.onSurface.copy(alpha = 0.42f)
+                            fontSize = 11.sp,
+                            color = theme.onSurface.copy(alpha = 0.46f)
                         )
                     )
                 }
@@ -206,9 +207,9 @@ fun AnnouncementCenterScreen(ctx: Context) {
                     text = n.text,
                     modifier = Modifier.fillMaxWidth(),
                     style = TextStyle(
-                        fontSize = 11.5.sp,
-                        lineHeight = 17.sp,
-                        color = theme.onSurface.copy(alpha = 0.80f)
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
+                        color = theme.onSurface.copy(alpha = 0.84f)
                     )
                 )
                 if (n.link.isNotBlank()) {
@@ -223,13 +224,46 @@ fun AnnouncementCenterScreen(ctx: Context) {
             }
         }
 
+        // 每次启动弹出公告的开关（选「不再提醒」后在这里也能重新开启）
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(theme.onSurface.copy(alpha = 0.05f))
+                .clickable {
+                    if (muted) CloudAnnouncement.unmute(ctx)
+                    else CloudAnnouncement.mute(ctx, current)
+                }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicText(
+                text = if (muted) "启动公告提醒：已关闭" else "启动公告提醒：已开启",
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = theme.onSurface
+                )
+            )
+            BasicText(
+                text = if (muted) "点此恢复" else "点此不再提醒",
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = theme.primary
+                )
+            )
+        }
+
         BasicText(
-            text = "公告来自官方地址，保留历史版本；支持在公告里设置链接与图片。",
+            text = "公告来自官方地址，保留历史版本；支持在公告里设置链接与图片。每次启动都会提醒，除非选择「不再提醒」。",
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp),
             style = TextStyle(
-                fontSize = 9.5.sp,
-                lineHeight = 14.sp,
-                color = theme.onSurface.copy(alpha = 0.40f)
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                color = theme.onSurface.copy(alpha = 0.45f)
             )
         )
     }

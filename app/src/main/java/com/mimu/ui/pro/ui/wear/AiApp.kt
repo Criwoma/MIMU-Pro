@@ -2,10 +2,10 @@ package com.mimu.ui.pro.ui.wear
 
 import androidx.activity.compose.BackHandler
 import com.mimu.ui.pro.ui.rememberAppNavigation
+import com.mimu.ui.pro.ui.applyAiRoute
 import com.mimu.ui.pro.ui.AnnouncementCenterScreen
 import com.mimu.ui.pro.ui.MARKET_SUBMIT_ROUTE
 import com.mimu.ui.pro.ui.MARKET_MINE_ROUTE
-import com.mimu.ui.pro.ui.UiMotion
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.spring
@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -63,6 +64,7 @@ import com.mimu.ui.pro.core.EyeCare
 import com.mimu.ui.pro.core.IconSwitcher
 import com.mimu.ui.pro.core.IslandCfg
 import com.mimu.ui.pro.core.PerfEngine
+import com.mimu.ui.pro.core.PerfSafety
 import com.mimu.ui.pro.core.MotionSpec
 import com.mimu.ui.pro.core.Root
 import com.mimu.ui.pro.core.SettingsSearch
@@ -87,6 +89,8 @@ import com.mimu.ui.pro.ui.SystemUiEnhanceScreen
 import com.mimu.ui.pro.ui.ROUTE_SYSTEMUI_ENHANCE
 import com.mimu.ui.pro.ui.SafetyScreen
 import com.mimu.ui.pro.ui.UiTransitions
+import com.mimu.ui.pro.ui.UiMotion
+import com.mimu.ui.pro.ui.HardConfirmDialog
 import com.mimu.ui.pro.ui.FeatureGroup
 // —— 底栏（AiDock）用到的手绘原语 ——
 import androidx.compose.foundation.Image
@@ -139,14 +143,13 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
     val route = navigation.route
     val back: () -> Unit = { navigation.back() }
     BackHandler(route.isNotEmpty(), onBack = back)
-    val reduced = StylePref.reducedMotion(a)
     val cur = groups[tab.coerceIn(0, groups.lastIndex)]
 
     // ★ 2026-11-28：开发者选项浮层发来的跳转请求（它改不了这里的 route）。
     val navReq = a.navRequest.value
     LaunchedEffect(navReq) {
         val req = navReq ?: return@LaunchedEffect
-        if (req.route.isNotEmpty()) navigation.open(req.route)
+        if (req.route.isNotEmpty()) applyAiRoute(navigation, req.route)
     }
 
     Column(
@@ -167,9 +170,9 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                 val fromSub = !initialState.startsWith("tab:")
                 val toSub = !targetState.startsWith("tab:")
                 when {
-                    fromSub || toSub -> UiTransitions.page(navigation.forward, reduced)
+                    fromSub || toSub -> UiTransitions.page(navigation.forward)
                     // 2026-12-04：AI 版自己的 tab 转场（带轻微推拉），与其他两套区分开
-                    else -> UiTransitions.tabBouncy(reduced)
+                    else -> UiTransitions.tabBouncy()
                 }
             },
             label = "aiNav",
@@ -197,7 +200,6 @@ fun AiAppRoot(a: MainActivity, initialRoute: String) {
                     // 2026-11-20 新增：设置捷径 / 应用更新（复用 MIMUX 实现）
                     "shortcut" -> WShortcut(a, back)
                     "mood" -> WMood(a, back)
-                    "update" -> WUpdate(a, back)
                     "announcements" -> AnnouncementCenterScreen(a)
                     // 补齐的六个（之前 AI 版直接落到 WTool 占位页）
 // Shared screens use one restrained motion system.
@@ -457,7 +459,6 @@ private fun AiCatPage(
 @Composable
 private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit = {}) {
     val cur = a.uiStyleState.value
-    var reduced by remember { mutableStateOf(AppearancePrefs.reduced(a)) }
     var aiLight by remember { mutableStateOf(AiTheme.light) }
     var watchTheme by remember { mutableStateOf(WatchThemePref.read(a)) }
     var appIconMode by remember { mutableStateOf(IconSwitcher.mode(a)) }
@@ -471,7 +472,7 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                     icon = when (style) {
                         UiStyle.WATCH -> Icons.Rounded.Settings
                         UiStyle.AI -> Icons.Rounded.PlayArrow
-                        UiStyle.MIUIX -> Icons.Rounded.Menu
+                        UiStyle.MIUIX -> Icons.Rounded.Palette
                     },
                     tint = when (style) {
                         UiStyle.WATCH -> WC.purple
@@ -545,20 +546,6 @@ private fun WAppearance(a: MainActivity, back: () -> Unit, go: (String) -> Unit 
                         }
                     }
                 }
-            }
-        }
-
-        WSection("动效")
-        WCard {
-            WSwitchRow(
-                title = "减少动态效果",
-                icon = Icons.Rounded.Visibility,
-                tint = WC.teal,
-                sub = if (reduced) "已开启 · 只保留 180ms 交叉淡入" else "已关闭 · 正常页面与按压动效",
-                checked = reduced
-            ) { v ->
-                reduced = v
-                AppearancePrefs.setReduced(a, v)
             }
         }
 
@@ -651,6 +638,8 @@ private fun WPerf(a: MainActivity, back: () -> Unit) {
     var mode by remember { mutableStateOf(PerfEngine.readMode(a)) }
     var freq by remember { mutableStateOf(PerfEngine.currentFreqGhz()) }
     var temp by remember { mutableStateOf(PerfEngine.cpuTemp()) }
+    var alertOn by remember { mutableStateOf(PerfSafety.alertEnabled(a)) }
+    var confirmAlertOff by remember { mutableStateOf(false) }
 
     LaunchedEffect(mode) {
         freq = PerfEngine.currentFreqGhz()
@@ -681,7 +670,38 @@ private fun WPerf(a: MainActivity, back: () -> Unit) {
                 )
             }
         }
+        WSection("安全")
+        WCard {
+            WSwitchRow(
+                title = "安全提醒",
+                icon = Icons.Rounded.Bolt,
+                tint = WC.orange,
+                sub = if (alertOn) "已开启 · 持续满 5 秒电流/电压大幅波动才提醒" else "已关闭 · 不再显示任何故障安全提醒",
+                checked = alertOn
+            ) { v ->
+                if (v) {
+                    alertOn = true
+                    PerfSafety.setAlertEnabled(a, true)
+                } else {
+                    confirmAlertOff = true
+                }
+            }
+        }
         WHint("高性能档允许 CPU 峰值 1.6 GHz，由 interactive 调度器按负载升降；节能 / 均衡档四核全程在线。")
+    }
+
+    if (confirmAlertOff) {
+        HardConfirmDialog(
+            title = "关闭安全提醒？",
+            message = "关闭后，将不再显示电池电流/电压异常及「设备可能即将故障」等安全提醒。若设备持续处于异常状态，可能因过热、电压异常或硬件故障而损坏，相关风险需由你自行承担。",
+            confirmLabel = "确认关闭",
+            onCancel = { confirmAlertOff = false },
+            onConfirm = {
+                confirmAlertOff = false
+                alertOn = false
+                PerfSafety.setAlertEnabled(a, false)
+            }
+        )
     }
 }
 

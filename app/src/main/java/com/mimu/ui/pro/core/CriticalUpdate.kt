@@ -3,6 +3,8 @@ package com.mimu.ui.pro.core
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import androidx.compose.runtime.mutableStateOf
 import com.mimu.ui.pro.BuildConfig
 
 /**
@@ -24,19 +26,34 @@ import com.mimu.ui.pro.BuildConfig
  */
 object CriticalUpdate {
 
+    private const val TAG = "MIMUPro/Critical"
     private const val DEFAULT_REPO = "Criwoma/MIMU-Pro"
     private const val PREF = "mimu_settings"
     private const val K_REPO = "update_repo"
 
-    /** 已确认的强制版本；null 表示没有（或还没查过）。 */
-    @Volatile
-    var pending: UpdateChecker.Release? = null
-        private set
+    /**
+     * 已确认的强制版本；null 表示没有（或还没查过）。
+     * ★ 2027-01-01：改为 Compose State，检测到重要更新后主界面立即重组显示强制更新页，
+     *   不用等下一次冷启动（这正是之前「检测到重要更新却不能更新」的根因）。
+     */
+    val pendingState = mutableStateOf<UpdateChecker.Release?>(null)
+    val pending: UpdateChecker.Release? get() = pendingState.value
 
-    /** 是否已经完成过一次检查（界面用它区分"灰屏等待"和"真没有"）。 */
-    @Volatile
-    var checked: Boolean = false
-        private set
+    /** 是否已经完成过一次检查（Compose State：检查结束后主界面可立即收起旧缓存锁）。 */
+    val checkedState = mutableStateOf(false)
+    val checked: Boolean get() = checkedState.value
+
+    /** 应用内检查发现重要更新时立即激活（关于页版本号点击检查走这里）。 */
+    fun activate(c: Context, release: UpdateChecker.Release) {
+        val app = c.applicationContext
+        pendingState.value = release
+        checkedState.value = true
+        saveCache(app, release)
+        Log.i(
+            TAG,
+            "激活重要更新锁：${release.tag} versionCode=${release.versionCode ?: 0} apk=${release.apkUrl}"
+        )
+    }
 
     /** 用户可以在更新页改仓库；没改就用默认。 */
     fun repo(c: Context): String =
@@ -122,8 +139,7 @@ object CriticalUpdate {
      */
     fun checkAsync(c: Context, onResult: (UpdateChecker.Release?) -> Unit = {}) {
         val app = c.applicationContext
-        // 与启动自动更新一致：只有可用 Wi-Fi 才检查；没有 Wi-Fi 时由 AutoUpdate 弹系统提示并等待恢复
-        if (!AutoUpdate.hasUsableWifi(app)) return
+        // 重要更新检查不再依赖 Wi‑Fi：应用更新手动触发方式改了，但重要更新检测必须始终可用。
         val prefs = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val last = prefs.getLong(K_LAST_CHECK, 0L)
@@ -135,8 +151,8 @@ object CriticalUpdate {
         if (last > 0 && now - last < CHECK_INTERVAL_MS) {
             // 一小时内查过了：直接用磁盘里的结论，不再打接口
             val cachedHit = cached(app)
-            pending = cachedHit
-            checked = true
+            pendingState.value = cachedHit
+            checkedState.value = true
             onResult(pending)
             return
         }
@@ -156,16 +172,18 @@ object CriticalUpdate {
             // checkAll 会把云端所有紧急版本列出来，逐个对比版本名、内部版本号、发布日期，
             // 选出比本机新的那个；日志里会输出「激活紧急更新」记录。
             val urgent = result?.urgent
-            val candidate = result?.candidate
-            if (candidate != null) {
-                Handler(Looper.getMainLooper()).post { UpdateMismatch.evaluate(candidate) }
+            Log.i(
+                TAG,
+                "重要更新检查完成：urgent=${urgent?.tag ?: "无"} apk=${urgent?.apkUrl ?: "-"} " +
+                    "code=${urgent?.versionCode ?: 0}"
+            )
+            Handler(Looper.getMainLooper()).post {
+                pendingState.value = urgent
+                checkedState.value = true
+                // 落盘：下次冷启动要能同步判断出"该不该锁"
+                saveCache(app, urgent)
+                onResult(urgent)
             }
-
-            pending = urgent
-            checked = true
-            // 落盘：下次冷启动要能同步判断出"该不该锁"
-            saveCache(app, pending)
-            Handler(Looper.getMainLooper()).post { onResult(pending) }
         }.start()
     }
 
@@ -192,7 +210,7 @@ object CriticalUpdate {
 
     /** 供测试/调试：手动清空（正式流程不使用）。 */
     fun reset() {
-        pending = null
-        checked = false
+        pendingState.value = null
+        checkedState.value = false
     }
 }

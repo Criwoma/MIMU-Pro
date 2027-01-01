@@ -131,7 +131,12 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(c.primary.copy(alpha = 0.09f))
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { onDev() }) }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { com.mimu.ui.pro.core.UpdateQuickCheck.start(a) },
+                            onLongPress = { onDev() }
+                        )
+                    }
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,6 +221,15 @@ fun AboutContent(a: MainActivity, onDev: () -> Unit = {}) {
         //   并删掉"Hook 框架 / 编译工具链"那句 —— 那是实现细节，
         //   摆在关于页等于把技术栈摊给使用者看（铁律 5）。
         text = AboutData.creditsSummary(),
+        style = TextStyle(
+            fontSize = 10.5.sp,
+            lineHeight = 15.sp,
+            color = c.onSurfaceVariantSummary
+        )
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = AboutData.KOTLIN_NOTE,
         style = TextStyle(
             fontSize = 10.5.sp,
             lineHeight = 15.sp,

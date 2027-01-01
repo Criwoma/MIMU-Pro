@@ -41,11 +41,10 @@ object Credits {
     private val REPOS = mapOf(
         "miuix for Compose" to "https://github.com/miuix-kotlin-multiplatform/miuix",
         "Jetpack Compose" to "https://github.com/androidx/androidx",
-        "AndroidX AppCompat" to "https://github.com/androidx/androidx",
         "AndroidX Activity" to "https://github.com/androidx/androidx",
+        "AndroidX Core" to "https://github.com/androidx/androidx",
         "AndroidX Lifecycle / SavedState" to "https://github.com/androidx/androidx",
         "Material Icons Extended" to "https://github.com/google/material-design-icons",
-        "Kotlin Standard Library" to "https://github.com/JetBrains/kotlin",
         "kotlinx-coroutines" to "https://github.com/Kotlin/kotlinx.coroutines",
         "Wear Compose" to "https://github.com/androidx/androidx",
         "YukiHookAPI" to "https://github.com/HighCapable/YukiHookAPI",
@@ -78,11 +77,6 @@ object Credits {
                 "Apache-2.0"
             ),
             Credit(
-                "AndroidX AppCompat",
-                "androidx.appcompat:appcompat 1.6.1\n兼容包基座（管理端上传器的界面依赖）",
-                "Apache-2.0"
-            ),
-            Credit(
                 "青音液态玻璃",
                 "github.com/Qyin24/qyin-liquid-glass\nQyin Liquid Glass 3.0.1（Android core：GlassLens / GlassStyle / GlassShader / GlassMotion）\nSystemUI 控制中心与通知栏的液态玻璃折射网格、轮廓光影与动态背景接入；直接复用其源码",
                 "MIT"
@@ -94,7 +88,12 @@ object Credits {
             ),
             Credit(
                 "AndroidX Activity",
-                "androidx.activity:activity-ktx 1.9.3\nComponentActivity：ComposeView 的 Lifecycle 宿主",
+                "androidx.activity:activity-ktx / activity-compose 1.9.3\nComponentActivity、rememberLauncherForActivityResult：ComposeView 的 Lifecycle 宿主与权限请求",
+                "Apache-2.0"
+            ),
+            Credit(
+                "AndroidX Core",
+                "androidx.core:core-ktx（AndroidX 传递依赖）\nFileProvider、ContextCompat 等核心兼容组件",
                 "Apache-2.0"
             ),
             Credit(
@@ -105,11 +104,6 @@ object Credits {
             Credit(
                 "Material Icons Extended",
                 "androidx.compose.material:material-icons-extended 1.7.6\n界面矢量图标来源",
-                "Apache-2.0"
-            ),
-            Credit(
-                "Kotlin Standard Library",
-                "org.jetbrains.kotlin:kotlin-stdlib 2.4.21\n语言运行时",
                 "Apache-2.0"
             ),
             Credit(

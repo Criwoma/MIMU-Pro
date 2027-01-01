@@ -59,6 +59,7 @@ import com.mimu.ui.pro.core.CloudAnnouncement
 @Composable
 fun CloudAnnouncementHost(ctx: Context) {
     val notice = CloudAnnouncement.current.value ?: return
+    if (CloudAnnouncement.muted.value) return
     val seen = CloudAnnouncement.dismissedId.value
     if (notice.text.isBlank() || notice.id == seen) return
     val themeId = ThemeCenter.currentId(ctx)
@@ -139,7 +140,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                         BasicText(
                             text = "云端公告",
                             style = TextStyle(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = theme.primary
                             ),
@@ -149,7 +150,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                         BasicText(
                             text = notice.title,
                             style = TextStyle(
-                                fontSize = 15.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = theme.onSurface
                             ),
@@ -187,9 +188,9 @@ fun CloudAnnouncementHost(ctx: Context) {
                         text = notice.text,
                         modifier = Modifier.fillMaxWidth(),
                         style = TextStyle(
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.5.sp,
-                            color = theme.onSurface.copy(alpha = 0.82f),
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.5.sp,
+                            color = theme.onSurface.copy(alpha = 0.84f),
                             textAlign = TextAlign.Start
                         )
                     )
@@ -211,8 +212,8 @@ fun CloudAnnouncementHost(ctx: Context) {
                     BasicText(
                         text = "更新于 ${notice.updatedAt}",
                         style = TextStyle(
-                            fontSize = 9.sp,
-                            color = theme.onSurface.copy(alpha = 0.42f)
+                            fontSize = 10.5.sp,
+                            color = theme.onSurface.copy(alpha = 0.45f)
                         ),
                         maxLines = 1
                     )
@@ -220,12 +221,12 @@ fun CloudAnnouncementHost(ctx: Context) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)
                 ) {
                     Box(
                         Modifier
-                            .weight(0.85f)
-                            .height(33.dp)
+                            .weight(0.72f)
+                            .height(36.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(theme.onSurface.copy(alpha = 0.08f))
                             .clickable { openAll() },
@@ -234,7 +235,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                         BasicText(
                             text = "全部公告",
                             style = TextStyle(
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = theme.onSurface
                             ),
@@ -243,8 +244,27 @@ fun CloudAnnouncementHost(ctx: Context) {
                     }
                     Box(
                         Modifier
-                            .weight(1f)
-                            .height(33.dp)
+                            .weight(0.82f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(theme.onSurface.copy(alpha = 0.06f))
+                            .clickable { CloudAnnouncement.mute(ctx, notice) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BasicText(
+                            text = "不再提醒",
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = theme.onSurface.copy(alpha = 0.74f)
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .weight(0.95f)
+                            .height(36.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
                                 Brush.horizontalGradient(
@@ -257,7 +277,7 @@ fun CloudAnnouncementHost(ctx: Context) {
                         BasicText(
                             text = "知道了",
                             style = TextStyle(
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
                             ),
