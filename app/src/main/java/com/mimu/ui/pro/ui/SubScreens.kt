@@ -1030,7 +1030,6 @@ fun IslandScreen(a: MainActivity) {
     }
     var hideFg by remember { mutableStateOf(propOn(IslandCfg.P_HIDE_FG, true)) }
     var light by remember { mutableStateOf(propOn(IslandCfg.P_LIGHT, false)) }
-    var qyin by remember { mutableStateOf(propOn(IslandCfg.P_QYIN, false)) }
     var excluded by remember { mutableStateOf(IslandSettings.excluded(a)) }
     var showExcludeList by remember { mutableStateOf(false) }
     val launchableApps = remember { IslandSettings.launchableApps(a) }
@@ -1115,16 +1114,6 @@ fun IslandScreen(a: MainActivity) {
                 onCheckedChange = { v ->
                     light = v
                     saveBool("island_light", IslandCfg.P_LIGHT, v)
-                }
-            )
-            HxDivider()
-            HxSwitchRow(
-                title = "青音液态玻璃",
-                summary = "独立开关，默认关闭；开启后在灵动岛上叠加青音液态玻璃材质，可覆盖深色和浅色外观",
-                checked = qyin,
-                onCheckedChange = { v ->
-                    qyin = v
-                    saveBool("island_qyin", IslandCfg.P_QYIN, v)
                 }
             )
         }

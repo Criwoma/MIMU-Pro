@@ -758,7 +758,6 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     }
     var hideFg by remember { mutableStateOf(propOn(IslandCfg.P_HIDE_FG, true)) }
     var light by remember { mutableStateOf(propOn(IslandCfg.P_LIGHT, false)) }
-    var qyin by remember { mutableStateOf(propOn(IslandCfg.P_QYIN, false)) }
     var excluded by remember { mutableStateOf(com.mimu.ui.pro.core.IslandSettings.excluded(a)) }
     val excludeApps = remember { com.mimu.ui.pro.core.IslandSettings.launchableApps(a) }
 
@@ -797,19 +796,13 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             }
         }
         enter(4) {
-            WToggle("青音液态玻璃", "默认关闭；可覆盖深色 / 浅色材质", Icons.Rounded.Visibility, qyin) {
-                qyin = it
-                saveIslandBool("island_qyin", IslandCfg.P_QYIN, it)
-            }
-        }
-        enter(5) {
             WToggle("侧滑删除通知", "只从岛上移走，默认关闭", Icons.Rounded.Notifications, swipeDel) {
                 swipeDel = it
                 saveIslandBool("island_swipe_delete", "persist.mimupro.island_swipe_delete", it)
             }
         }
         excludeApps.forEachIndexed { i, (pkg, label) ->
-            enter(6 + i) {
+            enter(5 + i) {
                 WToggle("排除 · $label", pkg, Icons.Rounded.Notifications, excluded.contains(pkg)) { v ->
                     val next = if (v) excluded + pkg else excluded - pkg
                     excluded = next
@@ -817,7 +810,7 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
                 }
             }
         }
-        val testBase = 6 + excludeApps.size
+        val testBase = 5 + excludeApps.size
         enter(testBase) {
             Button(
                 onClick = {

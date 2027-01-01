@@ -597,7 +597,6 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
     }
     var hideFg by remember { mutableStateOf(propOn(IslandCfg.P_HIDE_FG, true)) }
     var light by remember { mutableStateOf(propOn(IslandCfg.P_LIGHT, false)) }
-    var qyin by remember { mutableStateOf(propOn(IslandCfg.P_QYIN, false)) }
     var excluded by remember { mutableStateOf(IslandSettings.excluded(a)) }
     val excludeApps = remember { IslandSettings.launchableApps(a) }
 
@@ -627,10 +626,6 @@ private fun WIsland(a: MainActivity, back: () -> Unit) {
             WSwitchRow("灵动岛浅色", Icons.Rounded.Visibility, WC.accent, checked = light) {
                 light = it
                 saveIslandBool("island_light", IslandCfg.P_LIGHT, it)
-            }
-            WSwitchRow("青音液态玻璃", Icons.Rounded.Visibility, WC.accent, checked = qyin) {
-                qyin = it
-                saveIslandBool("island_qyin", IslandCfg.P_QYIN, it)
             }
             WSwitchRow("侧滑删除通知", Icons.Rounded.Notifications, WC.accent, checked = swipeDel) {
                 swipeDel = it

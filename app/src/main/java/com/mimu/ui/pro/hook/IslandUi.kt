@@ -144,9 +144,7 @@ object IslandUi {
         val cameraId: String = ID_CAMERA,
         val alertId: String = ID_ALERT,
         /** 2027-01-01：灵动岛浅色主题（独立开关；默认深色）。 */
-        val lightTheme: Boolean = false,
-        /** 2027-01-01：青音液态玻璃材质（独立开关，默认关；开启后覆盖深色/浅色的玻璃材质）。 */
-        val qyinGlass: Boolean = false
+        val lightTheme: Boolean = false
     )
 
     /** 智能 ID 匹配：收集本次模型里所有正在显示的弹窗 ID（顺序固定，去重）。 */
@@ -167,7 +165,7 @@ object IslandUi {
         append('|').append(m.charging).append(m.chargeBoost).append(',').append(m.batteryPct)
         append(',').append(m.fullNotice).append(',').append(m.camera).append(',').append(m.cameraLabel)
         append(',').append(m.alert?.key ?: 0L).append(',').append(m.swipeDelete)
-            .append(',').append(m.lightTheme).append(',').append(m.qyinGlass)
+            .append(',').append(m.lightTheme)
         for (it in m.items) {
             append(';').append(it.id).append(':').append(it.title).append(':').append(it.text)
                 .append(':').append(it.playing).append(':').append(it.paused).append(':').append(it.progressPct)
@@ -541,9 +539,8 @@ object IslandUi {
             style = Paint.Style.FILL
         }
 
-        /** 浅色主题：文字/图标变为深墨色；青音玻璃较通透时仍保证对比度。 */
+        /** 浅色主题：文字/图标变为深墨色。 */
         private val lightLook: Boolean get() = model?.lightTheme == true
-        private val qyinLook: Boolean get() = model?.qyinGlass == true
         private fun ink(alpha: Int): Int =
             if (lightLook) android.graphics.Color.argb(alpha.coerceIn(0, 255), 16, 18, 24)
             else android.graphics.Color.argb(alpha.coerceIn(0, 255), 255, 255, 255)
@@ -1048,7 +1045,7 @@ object IslandUi {
                 a.cameraId != b.cameraId || a.alertId != b.alertId) return false
             if (a.charging != b.charging || a.chargeBoost != b.chargeBoost ||
                 a.batteryPct != b.batteryPct || a.fullNotice != b.fullNotice ||
-                a.lightTheme != b.lightTheme || a.qyinGlass != b.qyinGlass ||
+                a.lightTheme != b.lightTheme ||
                 a.alert?.key != b.alert?.key || a.alert?.id != b.alert?.id) return false
             if (a.items.size != b.items.size) return false
             for (i in a.items.indices) {
@@ -1530,12 +1527,11 @@ object IslandUi {
             }
         }
 
-        /** 统一玻璃材质：深色 / 浅色 / 青音液态玻璃三套呈现共用同一份真实背景模糊图。 */
+        /** 统一玻璃材质：深色 / 浅色两套呈现共用同一份真实背景模糊图。 */
         private fun drawGlassMaterial(
             canvas: Canvas, rect: RectF, rad: Float, viewW: Float, viewH: Float, screenTop: Float
         ) {
             val light = lightLook
-            val qyin = qyinLook
             val gy0 = rect.top
             val gy1 = if (rect.bottom > gy0 + 0.5f) rect.bottom else gy0 + 0.5f
             pillPath.reset()
@@ -1559,14 +1555,6 @@ object IslandUi {
                     canvas.drawBitmap(bgb, null, RectF(0f, 0f, viewW, viewH), bgPaint)
                 }
                 val cols: IntArray = when {
-                    qyin && light -> intArrayOf(
-                        android.graphics.Color.argb(0x66, 236, 250, 255),
-                        android.graphics.Color.argb(0x55, 172, 224, 255)
-                    )
-                    qyin -> intArrayOf(
-                        android.graphics.Color.argb(0x55, 54, 118, 164),
-                        android.graphics.Color.argb(0x66, 10, 30, 56)
-                    )
                     light -> intArrayOf(
                         android.graphics.Color.argb(0xDC, 248, 250, 255),
                         android.graphics.Color.argb(0xE6, 232, 237, 246)
@@ -1578,44 +1566,14 @@ object IslandUi {
                 }
                 tintPaint.shader = LinearGradient(0f, gy0, 0f, gy1, cols, null, Shader.TileMode.CLAMP)
                 canvas.drawRect(rect, tintPaint)
-                if (qyin) {
-                    // 青音液态玻璃：斜向青蓝折射高光 + 顶部水珠反光 + 底部淡青透光
-                    sheenPaint.shader = LinearGradient(
-                        rect.left, gy0, rect.right, gy1,
-                        intArrayOf(
-                            android.graphics.Color.argb(0x38, 198, 246, 255),
-                            android.graphics.Color.argb(0x0D, 255, 255, 255),
-                            android.graphics.Color.argb(0x24, 132, 220, 255),
-                            android.graphics.Color.argb(0x00, 255, 255, 255)
-                        ),
-                        floatArrayOf(0f, 0.34f, 0.68f, 1f), Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(rect, sheenPaint)
-                    sheenPaint.shader = LinearGradient(
-                        0f, gy0, 0f, maxOf(gy0 + 0.5f, gy0 + dp(26f)),
-                        android.graphics.Color.argb(0x52, 255, 255, 255),
-                        android.graphics.Color.argb(0x00, 255, 255, 255),
-                        Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(rect, sheenPaint)
-                } else {
-                    // 顶部高光（只扫过前 30dp），给玻璃一点厚度和弧面感
-                    sheenPaint.shader = LinearGradient(
-                        0f, gy0, 0f, maxOf(gy0 + 0.5f, gy0 + dp(30f)),
-                        ink(0x26), 0x00FFFFFF, Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(rect, sheenPaint)
-                }
+                // 顶部高光（只扫过前 30dp），给玻璃一点厚度和弧面感
+                sheenPaint.shader = LinearGradient(
+                    0f, gy0, 0f, maxOf(gy0 + 0.5f, gy0 + dp(30f)),
+                    ink(0x26), 0x00FFFFFF, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(rect, sheenPaint)
             } else {
                 val matteCols = when {
-                    qyin && light -> intArrayOf(
-                        android.graphics.Color.argb(0xF2, 224, 245, 255),
-                        android.graphics.Color.argb(0xF2, 187, 224, 247)
-                    )
-                    qyin -> intArrayOf(
-                        android.graphics.Color.argb(0xF2, 58, 100, 134),
-                        android.graphics.Color.argb(0xF2, 20, 42, 70)
-                    )
                     light -> intArrayOf(
                         android.graphics.Color.argb(0xFC, 249, 251, 255),
                         android.graphics.Color.argb(0xFC, 231, 236, 245)
@@ -1629,16 +1587,11 @@ object IslandUi {
                 canvas.drawRect(rect, mattePaint)
             }
             canvas.restore()
-            // 外沿：深色/浅色是金属描边；青音液态玻璃是清透的青蓝折射边；底部都渐隐避免小白线
+            // 外沿：深色 / 浅色描边，底部渐隐避免小白线
             edgePaint.strokeWidth = dp(0.9f)
             edgePaint.shader = LinearGradient(
                 0f, gy0, 0f, gy1,
                 when {
-                    qyin -> intArrayOf(
-                        android.graphics.Color.argb(0x99, 220, 250, 255),
-                        android.graphics.Color.argb(0x4D, 148, 228, 255),
-                        0x00FFFFFF
-                    )
                     light -> intArrayOf(
                         android.graphics.Color.argb(0x3D, 20, 28, 44),
                         android.graphics.Color.argb(0x1F, 20, 28, 44),
@@ -1654,11 +1607,6 @@ object IslandUi {
             edgePaint.shader = LinearGradient(
                 0f, gy0, 0f, gy1,
                 when {
-                    qyin -> intArrayOf(
-                        android.graphics.Color.argb(0x66, 255, 255, 255),
-                        android.graphics.Color.argb(0x1F, 255, 255, 255),
-                        0x00FFFFFF
-                    )
                     light -> intArrayOf(
                         android.graphics.Color.argb(0x1A, 0, 0, 0),
                         android.graphics.Color.argb(0x0D, 0, 0, 0),

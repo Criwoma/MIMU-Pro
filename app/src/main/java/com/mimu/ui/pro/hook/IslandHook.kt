@@ -1257,7 +1257,7 @@ object IslandHook {
             append('|').append(cam).append(',')
                 .append(chargeVisible).append(',').append(fullPopupActive).append(',')
                 .append(fastCharge).append(',').append(style.light).append(',')
-                .append(style.qyinGlass).append(',').append(style.hideFg).append(',')
+                .append(style.hideFg).append(',')
                 .append(alert?.key ?: 0L)
         }
         val sigUnchanged = holding && submitSig == lastSubmitSig
@@ -1303,7 +1303,6 @@ object IslandHook {
                     batteryPct = if (chargeVisible || fullPopupActive) batteryPct else -1,
                     fullNotice = fullPopupActive,
                     lightTheme = style.light,
-                    qyinGlass = style.qyinGlass,
                     alert = alert,
                     onChargeDismiss = {
                         chargeDismissed = true

@@ -130,6 +130,51 @@ html.anim .reveal.in{opacity:1;transform:none}
 .preview-tabs button[aria-selected="true"]{background:rgba(37,99,235,.10);color:#1d4ed8;font-weight:600}
 .preview-caption{margin-top:10px;font-size:12px;color:var(--muted);min-height:18px}
 
+/* 首屏速览 */
+.hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:100%;margin-top:34px;text-align:left}
+.stat-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 16px;box-shadow:var(--shadow),var(--inset)}
+.stat-card em{display:inline-block;font-style:normal;font-family:var(--mono);font-size:10px;color:#1d4ed8;background:#eff6ff;border:1px solid #dbeafe;border-radius:999px;padding:1px 7px;margin-bottom:8px}
+.stat-card b{display:block;font-size:19px;line-height:1.25;letter-spacing:-.02em;color:var(--ink)}
+.stat-card span{display:block;margin-top:4px;font-size:12px;color:var(--muted);line-height:1.65}
+
+/* 本次更新亮点 */
+.highlight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.highlight-card{display:flex;gap:14px;padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow),var(--inset)}
+.highlight-card .h-ico{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;background:#eff6ff;border:1px solid #dbeafe;color:#2563eb}
+.highlight-card h3{margin:0 0 5px;font-size:16px;font-weight:700}
+.highlight-card p{margin:0;color:var(--muted);font-size:13.2px;line-height:1.82}
+
+/* 使用场景 */
+.scenario-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.scenario-card{border-radius:18px;border:1px solid var(--line);background:var(--panel);padding:20px;box-shadow:var(--shadow),var(--inset);display:flex;flex-direction:column}
+.scenario-card .sc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.scenario-card .sc-step{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.06em}
+.scenario-card .sc-ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#eff6ff;border:1px solid #dbeafe;color:#1d4ed8}
+.scenario-card h3{margin:0 0 7px;font-size:16.5px;font-weight:700}
+.scenario-card p{margin:0;color:var(--muted);font-size:13.3px;line-height:1.85}
+.scenario-card .sc-note{margin-top:auto;padding-top:14px;font-size:11.5px;color:#1d4ed8}
+
+/* 规格与安装前检查 */
+.spec-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:16px;align-items:start}
+.spec-card{border-radius:var(--r);border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow),var(--inset);padding:8px 22px}
+.spec-row{display:flex;justify-content:space-between;gap:24px;padding:14px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.spec-row:last-child{border-bottom:0}
+.spec-row dt{color:var(--muted);flex:none}
+.spec-row dd{margin:0;color:var(--ink-2);text-align:right;font-weight:500;line-height:1.7}
+.spec-row dd code{font-family:var(--mono);font-size:11.5px;color:#1d4ed8;background:#eff6ff;border-radius:5px;padding:1px 5px}
+.spec-side{display:grid;gap:14px}
+.check-card{border-radius:var(--r);border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow),var(--inset);padding:20px}
+.check-card h3{margin:0 0 10px;font-size:16px;font-weight:700}
+.check-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.check-list li{display:flex;gap:9px;align-items:flex-start;font-size:13.2px;color:var(--muted);line-height:1.75}
+.check-list svg{width:16px;height:16px;margin-top:3px;color:#0f9f7a;flex:none;stroke-width:2.2}
+
+/* 更新与回退补充 */
+.update-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
+.update-card{padding:18px 20px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--inset)}
+.update-card h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.update-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+
 /* 功能网格 */
 .feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .feature-card{position:relative;border-radius:var(--r);padding:24px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow),var(--inset);display:flex;flex-direction:column;transition:border-color .25s,transform .25s var(--ease),box-shadow .25s}
@@ -227,11 +272,15 @@ footer{border-top:1px solid var(--line);padding:52px 0 36px;margin-top:16px;back
 /* 响应式 */
 @media (max-width:1020px){
   .hero{padding-top:124px}
+  .hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .feature-grid{grid-template-columns:1fr}
   .feature-card.wide{grid-column:auto}
   .shot-grid,.layer-grid{grid-template-columns:1fr}
+  .scenario-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .spec-layout{grid-template-columns:1fr}
+  .update-grid{grid-template-columns:1fr}
   .install-grid{grid-template-columns:1fr}
-  .navlinks a:nth-child(4),.navlinks a:nth-child(5){display:none}
+  .navlinks a:nth-child(n+5){display:none}
 }
 @media (max-width:760px){
   .wrap{width:min(100% - 28px,1180px)}
@@ -241,10 +290,17 @@ footer{border-top:1px solid var(--line);padding:52px 0 36px;margin-top:16px;back
   .nav-cta{margin-left:auto;height:36px;padding:0 14px}
   .hero{padding:106px 0 48px}
   .section{padding:68px 0}
+  .highlight-grid{grid-template-columns:1fr}
+  .scenario-grid{grid-template-columns:1fr}
   .shot-thumb{height:240px}
   .shot-thumb img{width:152px}
+  .spec-row{flex-direction:column;gap:4px}
+  .spec-row dd{text-align:left}
   .log-row{grid-template-columns:1fr;gap:8px}
   .foot-main{grid-template-columns:1fr;gap:22px}
+}
+@media (max-width:520px){
+  .hero-stats{grid-template-columns:1fr}
 }
 @media (max-width:380px){
   .watch-zone{border-radius:22px}
@@ -257,7 +313,8 @@ html.lite .reveal{opacity:1!important;transform:none!important}
 html.lite .watch-zone{box-shadow:none!important}
 html.lite .navbar,html.lite .feature-card,html.lite .shot-card,html.lite .layer-card,html.lite .step,
 html.lite .code-card,html.lite .download-panel,html.lite .log-row,html.lite .faq details,
-html.lite .preview-tabs,html.lite .btn-ghost{background:#ffffff!important}
+html.lite .preview-tabs,html.lite .btn-ghost,html.lite .stat-card,html.lite .highlight-card,
+html.lite .scenario-card,html.lite .spec-card,html.lite .check-card,html.lite .update-card{background:#ffffff!important;box-shadow:none!important}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1!important;transform:none!important}
@@ -611,6 +668,8 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <a href="#features">能力</a>
         <a href="#shots">实拍</a>
         <a href="#layers">结构</a>
+        <a href="#scenarios">场景</a>
+        <a href="#specs">规格</a>
         <a href="#install">安装</a>
         <a href="#faq">问答</a>
       </div>
@@ -649,6 +708,42 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         </div>
         <div class="preview-caption" id="previewCaption">真机实拍 · MIMUX 系统增强主页</div>
       </div>
+
+      <div class="hero-stats" aria-label="版本与能力速览">
+        <div class="stat-card reveal" style="--i:0"><em>ISLAND</em><b>4 类状态</b><span>通知、媒体、充电与相机统一进入灵动岛</span></div>
+        <div class="stat-card reveal" style="--i:1"><em>SYSTEM ENTRY</em><b>2 个入口</b><span>悬浮设置搜索与设置捷径，常用操作少绕路</span></div>
+        <div class="stat-card reveal" style="--i:2"><em>POWER</em><b>3 档性能</b><span>节能 / 均衡 / 高性能，按需切换调度策略</span></div>
+        <div class="stat-card reveal" style="--i:3"><em>RELEASE</em><b>Beta3.2.1</b><span>versionCode 47 · Android 8.1 · 约 3.4 MB</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 本次更新亮点 ══════════ -->
+  <section class="section" id="highlights" style="padding-top:24px">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="kicker">LATEST / BETA3.2.1 HIGHLIGHTS</span>
+        <h2>这一次，先把腕上体验修稳。</h2>
+        <p>Beta3.2.1 围绕灵动岛规则、快充判定、图标选择与系统稳定性做了一轮集中调整。</p>
+      </div>
+      <div class="highlight-grid">
+        <article class="highlight-card reveal" style="--i:0">
+          <div class="h-ico"><svg class="ico"><use href="#i-island"/></svg></div>
+          <div><h3>灵动岛规则更清楚</h3><p>正在使用的应用不再重复弹出自己的灵动岛；新增应用排除列表与独立的浅色主题，按需开启即可。</p></div>
+        </article>
+        <article class="highlight-card reveal" style="--i:1">
+          <div class="h-ico"><svg class="ico"><use href="#i-bolt"/></svg></div>
+          <div><h3>快充判定更直接</h3><p>应用内开启快充加速后，灵动岛充电卡片直接按快充显示，展开标注「非系统快充」，不再反复检测功率。</p></div>
+        </article>
+        <article class="highlight-card reveal" style="--i:0">
+          <div class="h-ico"><svg class="ico"><use href="#i-grid"/></svg></div>
+          <div><h3>应用图标可选</h3><p>外观中的应用图标改为 2×2 网格，可在自动、手表适配版、AI 版与 MIMUX 版原版图标之间切换。</p></div>
+        </article>
+        <article class="highlight-card reveal" style="--i:1">
+          <div class="h-ico"><svg class="ico"><use href="#i-spark"/></svg></div>
+          <div><h3>稳定性与前台预览修复</h3><p>应用内测试通知不再被前台隐藏规则吞掉；浅色模式绘制补上异常保护，原生灵动岛也会让出位置。</p></div>
+        </article>
+      </div>
     </div>
   </section>
 
@@ -665,7 +760,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
         <article class="feature-card reveal" style="--i:0">
           <div class="f-top"><div class="f-icon"><svg class="ico"><use href="#i-island"/></svg></div><span class="f-num">01 / ISLAND</span></div>
           <h3>灵动岛</h3>
-          <p>通知、媒体、充电与相机状态统一接管；支持对应应用前台隐藏、应用排除列表、浅色主题与可选玻璃材质。充电与充满 3 秒自动收起，开启应用内快充加速后显示快充，展开卡片标注「非系统快充」。</p>
+          <p>通知、媒体、充电与相机状态统一接管；支持对应应用前台隐藏、应用排除列表与浅色主题。充电与充满 3 秒自动收起，开启应用内快充加速后显示快充，展开卡片标注「非系统快充」。</p>
           <div class="mini-tags"><span>通知 / 媒体</span><span>相机指示</span><span>应用排除</span><span>3 秒自动收起</span></div>
         </article>
 
@@ -743,7 +838,7 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
           </div>
           <div class="shot-copy">
             <h3>桌面与灵动岛</h3>
-            <p>通知、媒体、充电与相机状态收进顶部灵动岛；支持对应应用内隐藏、应用排除、浅色主题与可选玻璃材质，充电与充满 3 秒自动收起。</p>
+            <p>通知、媒体、充电与相机状态收进顶部灵动岛；支持对应应用内隐藏、应用排除与浅色主题，充电与充满 3 秒自动收起。</p>
             <div class="shot-meta">DYNAMIC ISLAND · 368 × 448</div>
           </div>
         </article>
@@ -779,11 +874,103 @@ html.maint-lock,body.maint-lock{overflow:hidden!important}
     </div>
   </section>
 
-  <!-- ══════════ 04 安装 ══════════ -->
+  <!-- ══════════ 04 使用场景 ══════════ -->
+  <section class="section" id="scenarios">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="kicker">04 / DAILY SCENARIOS</span>
+        <h2>在腕上，它具体帮你做什么？</h2>
+        <p>从收到消息到调节性能，系统增强不是一串开关，而是覆盖日常操作的一套完整流程。</p>
+      </div>
+      <div class="scenario-grid">
+        <article class="scenario-card reveal" style="--i:0">
+          <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-island"/></svg></div><span class="sc-step">01 / MESSAGE</span></div>
+          <h3>消息到达</h3>
+          <p>通知进入顶部灵动岛，轻点展开查看标题与正文，再点可跳转对应应用。正在使用某个应用时，它自己的通知默认不再重复弹出；也可以把特定应用加入排除列表。</p>
+          <div class="sc-note">对应应用隐藏 · 应用排除列表</div>
+        </article>
+        <article class="scenario-card reveal" style="--i:1">
+          <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-spark"/></svg></div><span class="sc-step">02 / MEDIA</span></div>
+          <h3>播放音乐</h3>
+          <p>识别系统媒体会话后，灵动岛显示正在播放的内容；展开卡片可看到应用、播放状态与进度，切回桌面或表盘后仍能继续查看和操作。</p>
+          <div class="sc-note">媒体会话接管 · 展开播放器卡片</div>
+        </article>
+        <article class="scenario-card reveal" style="--i:0">
+          <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-bolt"/></svg></div><span class="sc-step">03 / CHARGE</span></div>
+          <h3>插上充电</h3>
+          <p>插电时弹出充电卡片并显示电量，3 秒后自动收起；在 MIMU Pro 开启快充加速后直接按快充样式显示，展开卡片标注「非系统快充」。拔电重插会重新开始。</p>
+          <div class="sc-note">3 秒自动收起 · 非系统快充</div>
+        </article>
+        <article class="scenario-card reveal" style="--i:1">
+          <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-watch"/></svg></div><span class="sc-step">04 / CAMERA</span></div>
+          <h3>调用相机</h3>
+          <p>相机被调用时，灵动岛右侧亮起黄色小点；退出相机后立即熄灭，不残留假黄点或相机胶囊。播放音乐时，相机指示不会用整行内容挡住播放器。</p>
+          <div class="sc-note">相机隐私指示 · 退出立即清除</div>
+        </article>
+        <article class="scenario-card reveal" style="--i:0">
+          <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-search"/></svg></div><span class="sc-step">05 / SEARCH</span></div>
+          <h3>查找设置项</h3>
+          <p>系统设置首页的搜索入口改为悬浮样式：超过 3 秒未操作自动显现，下滑或接近底部时隐藏，不遮挡「存储」「关于手表」等原生项；搜索结果在独立页面展示。</p>
+          <div class="sc-note">悬浮入口 · 独立搜索页</div>
+        </article>
+        <article class="scenario-card reveal" style="--i:1">
+          <div class="sc-top"><div class="sc-ico"><svg class="ico"><use href="#i-grid"/></svg></div><span class="sc-step">06 / SHORTCUT</span></div>
+          <h3>常用应用直达</h3>
+          <p>设置捷径把常用应用放到系统设置首页，减少进入路径；侧边栏在屏幕右缘提供双列快捷入口；无线投屏可在应用内直接搜索并连接设备。</p>
+          <div class="sc-note">设置捷径 · 侧边栏 · 无线投屏</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 05 规格与安装前检查 ══════════ -->
+  <section class="section" id="specs">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="kicker">05 / SPECIFICATIONS</span>
+        <h2>安装前，先看规格。</h2>
+        <p>MIMU Pro 面向已获取 Root 的 MIMU UI 手表；不同固件版本的类名和系统界面可能存在差异，优先适配 368×448 屏幕。</p>
+      </div>
+      <div class="spec-layout">
+        <dl class="spec-card reveal" style="--i:0">
+          <div class="spec-row"><dt>适用设备</dt><dd>MIMU UI 插卡智能手表（Android 8.1 / API 27）</dd></div>
+          <div class="spec-row"><dt>屏幕适配</dt><dd>优先适配 368×448，面向腕上小屏重排</dd></div>
+          <div class="spec-row"><dt>当前版本</dt><dd>Beta3.2.1 · versionCode 47</dd></div>
+          <div class="spec-row"><dt>安装包</dt><dd>MIMU-Pro-Beta3.2.1.apk · 约 3.4 MB</dd></div>
+          <div class="spec-row"><dt>运行条件</dt><dd>Root + LSPosed 等模块框架</dd></div>
+          <div class="spec-row"><dt>模块作用域</dt><dd><code>com.android.settings</code> · <code>com.android.systemui</code> · <code>android</code></dd></div>
+          <div class="spec-row"><dt>主要权限</dt><dd>通知使用权、悬浮窗、Root 授权</dd></div>
+          <div class="spec-row"><dt>官网兼容模式</dt><dd>标准 / 轻量（<code>?compat=1</code> 强制轻量，<code>?compat=0</code> 强制标准）</dd></div>
+        </dl>
+        <div class="spec-side">
+          <div class="check-card reveal" style="--i:1">
+            <h3>安装前检查清单</h3>
+            <ul class="check-list">
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>设备为 Android 8.1（API 27）的 MIMU UI 插卡智能手表</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>已获取 Root 授权，并允许 MIMU Pro 使用 Root</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>已安装并启用 LSPosed 等模块框架</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>已授予通知使用权与悬浮窗权限</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>模块作用域勾选设置、SystemUI 与 android 三个进程</span></li>
+            </ul>
+          </div>
+          <div class="check-card reveal" style="--i:2">
+            <h3>更新与回退</h3>
+            <ul class="check-list">
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>在「关于」页点击版本号可手动检查更新，应用启动时也会自动检查</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>无可用 Wi‑Fi 时会提示，网络恢复后自动补查</span></li>
+              <li><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg><span>增强项可单独关闭；卸载模块并重启后恢复系统原生表现</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 06 安装 ══════════ -->
   <section class="section" id="install">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">04 / INSTALL</span>
+        <span class="kicker">06 / INSTALL</span>
         <h2>四步装进手表，<br>重启一次生效。</h2>
         <p>需要设备已获取 Root 并安装模块框架（如 LSPosed）。MIMU Pro 会在启动时检查 Root 与关键权限。</p>
       </div>
@@ -822,15 +1009,21 @@ adb shell logcat -d | grep MIMUPro
             </a>
           </div>
         </div>
+
+        <div class="update-grid">
+          <div class="update-card reveal" style="--i:0"><h3>检查更新</h3><p>点击「关于」页版本号即可检查更新；应用启动时自动检查，无可用 Wi‑Fi 时会提示并在网络恢复后补查。</p></div>
+          <div class="update-card reveal" style="--i:1"><h3>紧急更新比对</h3><p>全量比对云端所有紧急更新版本的版本号、内部版本号与发布日期，避免漏掉重要修复。</p></div>
+          <div class="update-card reveal" style="--i:2"><h3>随时回退</h3><p>每个增强项都可以独立关闭；卸载模块并重启后即可恢复系统原生表现。</p></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ══════════ 05 更新记录 ══════════ -->
+  <!-- ══════════ 07 更新记录 ══════════ -->
   <section class="section" id="logs">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">05 / CHANGELOG</span>
+        <span class="kicker">07 / CHANGELOG</span>
         <h2>更新记录</h2>
         <p>顶部版本与下载链接会从 GitHub Releases 实时获取；下方保留关键版本摘要。</p>
       </div>
@@ -840,7 +1033,7 @@ adb shell logcat -d | grep MIMUPro
           <div class="log-meta"><span class="ver">Beta3.2.1</span><time>2027-01-01</time></div>
           <div class="log-body">
             <h3>🎉 元旦快乐！Beta3.2.1 更新</h3>
-            <p>🎉 元旦快乐！灵动岛快充判定简化：应用内开启快充加速即按快充显示，展开标注「非系统快充」；新增对应应用前台隐藏、应用排除、浅色主题与可选玻璃材质；修复应用内测试通知被隐藏、浅色模式灵动岛闪退与原生岛抢占；外观支持自动与手表、AI、MIMUX 三个原版应用图标切换；官网整体改为白色浅色设计，不再使用青音液态玻璃网页运行时。</p>
+            <p>🎉 元旦快乐！灵动岛快充判定简化：应用内开启快充加速即按快充显示，展开标注「非系统快充」；新增对应应用前台隐藏、应用排除与浅色主题；修复应用内测试通知被隐藏、浅色模式灵动岛闪退与原生岛抢占；外观支持自动与手表、AI、MIMUX 三个原版应用图标切换；官网整体改为白色浅色设计，不再使用青音液态玻璃网页运行时。</p>
           </div>
         </article>
         <article class="log-row reveal" style="--i:1">
@@ -854,11 +1047,11 @@ adb shell logcat -d | grep MIMUPro
     </div>
   </section>
 
-  <!-- ══════════ 06 FAQ ══════════ -->
+  <!-- ══════════ 08 FAQ ══════════ -->
   <section class="section" id="faq">
     <div class="wrap">
       <div class="sec-head reveal">
-        <span class="kicker">06 / FAQ</span>
+        <span class="kicker">08 / FAQ</span>
         <h2>常见问题</h2>
         <p>更多问题可前往 GitHub Issues 反馈，附上设备型号与版本号能更快定位。</p>
       </div>
@@ -870,7 +1063,7 @@ adb shell logcat -d | grep MIMUPro
         </details>
         <details>
           <summary><span class="q">Q2</span>灵动岛的触发与隐藏规则是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
-          <div class="faq-body">通知、媒体、充电与相机状态进入灵动岛。正在使用某个应用时，对应应用自己的通知、媒体与外部卡片默认不在灵动岛重复显示；可在「灵动岛 → 应用排除」勾选永不显示的应用。还支持浅色主题、独立开关的玻璃材质（默认关闭），以及侧滑删除与普通通知自动消失。</div>
+          <div class="faq-body">通知、媒体、充电与相机状态进入灵动岛。正在使用某个应用时，对应应用自己的通知、媒体与外部卡片默认不在灵动岛重复显示；可在「灵动岛 → 应用排除」勾选永不显示的应用。还支持独立开关的「灵动岛浅色」，以及侧滑删除与普通通知自动消失。</div>
         </details>
         <details>
           <summary><span class="q">Q3</span>快充与充电灵动岛如何判定？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
@@ -891,6 +1084,18 @@ adb shell logcat -d | grep MIMUPro
         <details>
           <summary><span class="q">Q7</span>安装环境、作用域与恢复方式是什么？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
           <div class="faq-body">需要 Root 与模块框架（如 LSPosed），面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，优先适配 368×448。作用域至少勾选 <code>com.android.settings</code>、<code>com.android.systemui</code> 与 <code>android</code>。增强在运行时注入，不改写系统分区；关闭对应开关即可停用，卸载模块并重启后恢复系统原生表现。</div>
+        </details>
+        <details>
+          <summary><span class="q">Q8</span>支持哪些设备与屏幕尺寸？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">当前版本面向 Android 8.1（API 27）的 MIMU UI 插卡智能手表，优先适配 368×448 屏幕。不同固件的 SystemUI 类名与布局可能存在差异，部分增强项需要按实际固件验证；遇到不适配的页面或控件，可在系统增强中关闭对应功能。</div>
+        </details>
+        <details>
+          <summary><span class="q">Q9</span>会不会影响耗电或系统稳定性？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">灵动岛采用「有内容才挂窗口」的方式，没有通知、媒体、充电或相机状态时不会显示；空闲媒体检测日志也已收敛。激进模式需要连续 5 秒检测到异常波动才会弹出「设备可能即将故障」提醒。若遇到系统界面异常，可关闭对应增强项，或卸载模块并重启恢复原生表现。</div>
+        </details>
+        <details>
+          <summary><span class="q">Q10</span>遇到问题如何反馈更快定位？<span class="arw"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+          <div class="faq-body">前往 GitHub Issues 提交反馈，并附上设备型号、Android / 固件版本、MIMU Pro 版本号、复现步骤与截图；涉及系统界面问题时，可补充 <code>adb shell logcat -d | grep MIMUPro</code> 的输出片段，便于快速定位问题所在的增强模块。</div>
         </details>
       </div>
     </div>

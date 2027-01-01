@@ -48,8 +48,6 @@ object IslandCfg {
     const val P_PERF_ALERT = "persist.mimupro.perf_alert"
     /** 2027-01-01：灵动岛浅色主题（独立开关，默认关）。 */
     const val P_LIGHT = "persist.mimupro.island_light"
-    /** 2027-01-01：灵动岛青音液态玻璃（独立开关，默认关；开启后覆盖深色/浅色材质）。 */
-    const val P_QYIN = "persist.mimupro.island_qyin"
     /** 2027-01-01：应用排除列表（逗号分隔；SystemUI 读不到 App 私有目录，落共享文件）。 */
     const val P_EXCLUDE = "persist.mimupro.island_exclude"
     const val EXCLUDE_FILE = "/data/local/tmp/mimu_island_exclude.txt"
@@ -123,7 +121,6 @@ object IslandCfg {
     /** 默认开启：正在使用对应应用时，不在岛上重复显示它自己的通知/媒体。 */
     const val DEF_HIDE_FG = 1
     const val DEF_LIGHT = 0
-    const val DEF_QYIN = 0
     const val MIN_BG_MODE = 0
     const val MAX_BG_MODE = 2
 
@@ -170,7 +167,6 @@ object IslandCfg {
         val itemExpDp: Int = DEF_ITEM_X,
         val autoHideSec: Int = DEF_AUTO_HIDE,
         val light: Boolean = false,
-        val qyinGlass: Boolean = false,
         val excluded: Set<String> = emptySet()
     )
 
@@ -208,7 +204,6 @@ object IslandCfg {
         // 0 是合法值（永不自动隐藏），所以下限单独处理
         autoHideSec = intProp(P_AUTO_HIDE, DEF_AUTO_HIDE, 0, MAX_AUTO_HIDE),
         light = intProp(P_LIGHT, DEF_LIGHT, 0, 1) == 1,
-        qyinGlass = intProp(P_QYIN, DEF_QYIN, 0, 1) == 1,
         excluded = readExcluded()
     )
 
